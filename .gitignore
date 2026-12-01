@@ -2,6 +2,7 @@
 node_modules/
 # Notes and scratch files that stay on this machine.
 local/
+docs/
 
 # app/: Vite's single-file build, the compiled main process, and electron-builder's output
 app/dist/
