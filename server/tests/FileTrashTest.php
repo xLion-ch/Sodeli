@@ -177,7 +177,8 @@ final class FileTrashTest extends DatabaseTestCase
         $file = self::id('old');
         $this->upload($file);
         $now = (int) (microtime(true) * 1000);
-        $old = $now - 40 * 86_400_000;
+        // Noon (UTC) 40 days ago, so the hours added below stay on that day whenever the tests run.
+        $old = intdiv($now, 86_400_000) * 86_400_000 - 40 * 86_400_000 + 43_200_000;
         $snapshot = sprintf('{"blocks":[{"props":{"url":"sodeli-file:%s"}}]}', $file);
         $this->versions([sprintf('{"id":"%s","page":"p","madeAt":%d,"snapshot":%s}', self::id('morning'), $old, $snapshot)]);
         self::assertSame([null], $this->trashedAt($file));

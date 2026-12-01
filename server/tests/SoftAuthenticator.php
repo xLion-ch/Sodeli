@@ -41,7 +41,10 @@ final class SoftAuthenticator
         $this->userHandle = $user['id'];
         $details = openssl_pkey_get_details($this->key);
         assert(is_array($details) && is_array($details['ec']) && is_string($details['ec']['x']) && is_string($details['ec']['y']));
-        $cose = self::cborMap([1 => 2, 3 => -7, -1 => 1, -2 => self::bytes($details['ec']['x']), -3 => self::bytes($details['ec']['y'])]);
+        // OpenSSL drops leading zero bytes; COSE wants both coordinates at their full 32.
+        $x = str_pad($details['ec']['x'], 32, "\0", STR_PAD_LEFT);
+        $y = str_pad($details['ec']['y'], 32, "\0", STR_PAD_LEFT);
+        $cose = self::cborMap([1 => 2, 3 => -7, -1 => 1, -2 => self::bytes($x), -3 => self::bytes($y)]);
         $authData = hash('sha256', $rp['id'], true)
             . chr(0x45) // user present, user verified, attested credential data
             . pack('N', $this->signCount)

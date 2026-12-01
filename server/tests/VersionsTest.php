@@ -51,7 +51,8 @@ final class VersionsTest extends DatabaseTestCase
     public function testPrunesAPagesOldVersionsAsNewOnesArrive(): void
     {
         $now = (int) (microtime(true) * 1000);
-        $old = $now - 40 * 86_400_000;
+        // Noon (UTC) 40 days ago, so the hours added below stay on that day whenever the tests run.
+        $old = intdiv($now, 86_400_000) * 86_400_000 - 40 * 86_400_000 + 43_200_000;
         $this->push([
             self::version('morning', 'page', $old, '{"title":"a"}'),
             self::version('evening', 'page', $old + 3_600_000, '{"title":"b"}'),
