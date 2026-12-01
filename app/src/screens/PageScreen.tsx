@@ -1,0 +1,370 @@
+import {
+  ActionIcon,
+  Alert,
+  Anchor,
+  Box,
+  Breadcrumbs,
+  Button,
+  Center,
+  Group,
+  Menu,
+  Tooltip,
+  Container,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
+import {
+  IconAlertTriangle,
+  IconChevronLeft,
+  IconChevronRight,
+  IconDownload,
+  IconFileTypePdf,
+  IconFileText,
+  IconFileZip,
+  IconFolder,
+  IconHistory,
+  IconLink,
+  IconTrash,
+} from "@tabler/icons-react";
+import { useDisclosure } from "@mantine/hooks";
+import { Link, useParams, useRouterState } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { History } from "../components/History";
+import { FileProblemAlert } from "../components/FileProblemAlert";
+import { FavoriteButton } from "../components/FavoriteButton";
+import { TitleIcon } from "../components/TitleIcon";
+import { PageIcon } from "../components/PageIcon";
+import { RestoreVersionButton } from "../components/RestoreVersionButton";
+import { ShareLinks } from "../components/ShareLinks";
+import { pageTitle } from "../components/pageTitle";
+import { TitleInput } from "../components/TitleInput";
+import { DatabaseView } from "../database/DatabaseView";
+import { RowProperties } from "../database/RowProperties";
+import { PageEditor } from "../editor/PageEditor";
+import { useExport } from "../export/useExport";
+import { router } from "../router";
+import { desktop } from "../desktop";
+import { t } from "../i18n";
+import { getPage, isTrashed, linkingPages, listPages, type Page, restorePage } from "../store/pages";
+import { useShortcut } from "../shortcuts/useShortcut";
+import { isFavorite, setFavorite } from "../store/favorites";
+import { useCurrentSpace } from "../store/useCurrentSpace";
+import { canEdit as roleCanEdit, useSpaceRole } from "../store/useSpaceRole";
+import { useLocalQuery, useStore } from "../store/useStore";
+
+/**
+ * A page: its icon, its title, its blocks, and the pages that link to it. Opening it makes its space the
+ * sidebar's. A page in the trash, and every page of a space the account only reads, is shown read-only.
+ */
+export function PageScreen() {
+  const { space, page: id } = useParams({ from: "/logged-in/spaces/$space/pages/$page" });
+  const { current, select } = useCurrentSpace();
+  const [historyOpened, { open: openHistory, close: closeHistory }] = useDisclosure();
+  const [linksOpened, { open: openLinks, close: closeLinks }] = useDisclosure();
+  const exporter = useExport();
+  const [pdf, setPdf] = useState<"busy" | "failed" | null>(null);
+  const exportPdf = useCallback(
+    (subpages: boolean) => {
+      setPdf("busy");
+      exporter.pdf(space, id, subpages).then(
+        () => setPdf(null),
+        (error: unknown) => {
+          console.error(error);
+          setPdf("failed");
+        },
+      );
+    },
+    [exporter, space, id],
+  );
+  // The desktop menu's File › Export as PDF…, or Mod+Shift+P: this page, with its subpages.
+  useEffect(() => desktop?.onExport((format) => format === "pdf" && exportPdf(true)), [exportPdf]);
+  useShortcut("exportPdf", () => exportPdf(true));
+  useShortcut("history", openHistory);
+  const store = useStore();
+  const role = useSpaceRole(space);
+  const canEdit = roleCanEdit(role);
+  const state = useLocalQuery(
+    async (store) => {
+      const page = await getPage(store, space, id);
+      const pages = page ? await listPages(store, space) : [];
+      return {
+        page,
+        trashed: page ? isTrashed(pages, id) : false,
+        subpages: pages.some((other) => other.parent === id && !other.deleted),
+        // A row's database, whose properties it shows.
+        database: pages.find((other) => other.id === page?.parent && other.kind === "database")?.id ?? null,
+        ancestors: page ? ancestorsOf(pages, page) : [],
+      };
+    },
+    [space, id],
+  );
+
+  // Opening a page makes its space the sidebar's, once: the sidebar may then switch to another while it stays open.
+  const opened = useRef<string | null>(null);
+  const editorFocus = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!current || opened.current === `${space}/${id}`) return;
+    opened.current = `${space}/${id}`;
+    if (current.id !== space) select(space);
+  }, [current, space, id, select]);
+
+  // A page in the trash has no star (FavoriteButton).
+  useShortcut(
+    "toggleFavorite",
+    () => void isFavorite(store, space, id).then((favorite) => setFavorite(store, space, id, !favorite)),
+    state?.trashed === false,
+  );
+
+  // Known before the page shows, so that a new page's title takes the focus.
+  if (!state || role === undefined) return null;
+  const editable = canEdit && !state.trashed;
+  if (!state.page) {
+    return (
+      <Center h="50vh">
+        <Stack align="center" gap="xs">
+          <Title order={3}>{t("pages.missingTitle")}</Title>
+          <Text c="dimmed">{t("pages.missing")}</Text>
+        </Stack>
+      </Center>
+    );
+  }
+
+  return (
+    <Box>
+      <Group justify="space-between" gap="sm" wrap="nowrap" mb="md">
+        <PagePath space={space} ancestors={state.ancestors} page={state.page} />
+        <Group gap={6} wrap="nowrap">
+          <Menu position="bottom-end" withArrow>
+            <Menu.Target>
+              <Tooltip label={t("export.title")} withArrow>
+                <ActionIcon variant="default" aria-label={t("export.title")} loading={pdf === "busy"}>
+                  <IconDownload size={18} />
+                </ActionIcon>
+              </Tooltip>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Label>{t("export.markdown")}</Menu.Label>
+              <Menu.Item leftSection={<IconFileText size={16} />} onClick={() => void exporter.page(space, id, false)}>
+                {t("export.page")}
+              </Menu.Item>
+              {state.subpages && (
+                <Menu.Item leftSection={<IconFolder size={16} />} onClick={() => void exporter.page(space, id, true)}>
+                  {t("export.withSubpages")}
+                </Menu.Item>
+              )}
+              <Menu.Divider />
+              <Menu.Item leftSection={<IconFileZip size={16} />} onClick={() => void exporter.everything()}>
+                {t("export.everything")}
+              </Menu.Item>
+              <Menu.Divider />
+              <Menu.Label>{t("export.pdf")}</Menu.Label>
+              <Menu.Item leftSection={<IconFileTypePdf size={16} />} onClick={() => exportPdf(false)} data-export-pdf>
+                {t("export.page")}
+              </Menu.Item>
+              {state.subpages && (
+                <Menu.Item leftSection={<IconFolder size={16} />} onClick={() => exportPdf(true)}>
+                  {t("export.withSubpages")}
+                </Menu.Item>
+              )}
+            </Menu.Dropdown>
+          </Menu>
+          {!state.trashed && <FavoriteButton space={space} page={id} />}
+          {!state.trashed && (
+            <Tooltip label={t("links.title")} withArrow>
+              <ActionIcon variant="default" aria-label={t("links.title")} onClick={openLinks}>
+                <IconLink size={18} />
+              </ActionIcon>
+            </Tooltip>
+          )}
+          <Tooltip label={t("history.title")} withArrow>
+            <ActionIcon variant="default" aria-label={t("history.title")} onClick={openHistory}>
+              <IconHistory size={18} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
+      </Group>
+      <ShareLinks space={space} page={id} editable={canEdit} opened={linksOpened} onClose={closeLinks} />
+      <History
+        space={space}
+        page={id}
+        opened={historyOpened}
+        onClose={closeHistory}
+        actions={
+          // A page in the trash itself can come back with a version; one in it with a page above it can't.
+          !canEdit || (state.trashed && !state.page.deleted)
+            ? undefined
+            : (_version, snapshot) => (
+                <RestoreVersionButton
+                  space={space}
+                  page={id}
+                  snapshot={snapshot}
+                  inTrash={state.page!.deleted}
+                  onDone={closeHistory}
+                />
+              )
+        }
+      />
+      <Container size={state.page.kind === "database" ? "xl" : "md"} pb="xl">
+        <Stack>
+          {state.trashed && <TrashedNotice page={state.page} editable={canEdit} />}
+          {/* Keyed apart from TitleInput, its sibling: two children with one key make React lose track of them. */}
+          <FileProblemAlert key={`file-problem:${state.page.id}`} />
+          {pdf === "failed" && (
+            <Alert
+              color="red"
+              icon={<IconAlertTriangle />}
+              withCloseButton
+              closeButtonLabel={t("files.dismiss")}
+              onClose={() => setPdf(null)}
+            >
+              {t("export.pdfFailed")}
+            </Alert>
+          )}
+          <Group gap="sm" wrap="nowrap" align="center">
+            <TitleIcon page={state.page} editable={editable} />
+            <TitleInput
+              key={state.page.id}
+              page={state.page}
+              readOnly={!editable}
+              onEnter={() => editorFocus.current?.()}
+            />
+          </Group>
+          {state.database && <RowProperties space={space} database={state.database} row={id} editable={editable} />}
+          {state.page.kind === "database" ? (
+            <DatabaseView space={space} database={id} editable={editable} />
+          ) : (
+            <Box mx={{ base: -32, sm: -54 }} data-editor-frame>
+              <PageEditor key={state.page.id} space={space} page={id} editable={editable} focus={editorFocus} />
+            </Box>
+          )}
+          <LinkedFrom space={space} page={id} />
+        </Stack>
+      </Container>
+    </Box>
+  );
+}
+
+/** A page's ancestors, the outermost first, as far as they're known here. */
+function ancestorsOf(pages: Page[], page: Page): Page[] {
+  const byId = new Map(pages.map((other) => [other.id, other]));
+  const ancestors: Page[] = [];
+  for (let parent = page.parent; parent !== null && ancestors.length < 100;) {
+    const found = byId.get(parent);
+    if (!found) break;
+    ancestors.unshift(found);
+    parent = found.parent;
+  }
+  return ancestors;
+}
+
+/**
+ * Back and forward, as the browser's, and the path to the page: its ancestors, each a link, and its own title. Top left,
+ * level with the page's buttons on the right.
+ */
+function PagePath({ space, ancestors, page }: { space: string; ancestors: Page[]; page: Page }) {
+  // Location changes re-render it, so that Back knows whether there's anything to go back to.
+  useRouterState({ select: (state) => state.location.href });
+  return (
+    <Group gap={4} wrap="nowrap" miw={0} data-page-path>
+      <Tooltip label={t("nav.back")} withArrow>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          aria-label={t("nav.back")}
+          disabled={!router.history.canGoBack()}
+          onClick={() => router.history.back()}
+        >
+          <IconChevronLeft size={18} />
+        </ActionIcon>
+      </Tooltip>
+      <Tooltip label={t("nav.forward")} withArrow>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          aria-label={t("nav.forward")}
+          onClick={() => router.history.forward()}
+        >
+          <IconChevronRight size={18} />
+        </ActionIcon>
+      </Tooltip>
+      <Breadcrumbs
+        separator={<IconChevronRight size={12} style={{ opacity: 0.5 }} />}
+        separatorMargin={4}
+        ml={4}
+        style={{ minWidth: 0, flexWrap: "nowrap", overflow: "hidden" }}
+        aria-label={t("nav.path")}
+      >
+        {ancestors.map((ancestor) => (
+          <Anchor
+            key={ancestor.id}
+            size="sm"
+            c="dimmed"
+            underline="hover"
+            truncate
+            maw={160}
+            renderRoot={(props) => (
+              <Link to="/spaces/$space/pages/$page" params={{ space, page: ancestor.id }} {...props} />
+            )}
+          >
+            <Group gap={4} wrap="nowrap">
+              <PageIcon icon={ancestor.icon} database={ancestor.kind === "database"} />
+              <Text size="sm" truncate inherit>
+                {pageTitle(ancestor)}
+              </Text>
+            </Group>
+          </Anchor>
+        ))}
+        <Group gap={4} wrap="nowrap" maw={220} style={{ minWidth: 0 }} aria-current="page">
+          <PageIcon icon={page.icon} database={page.kind === "database"} />
+          <Text size="sm" truncate>
+            {pageTitle(page)}
+          </Text>
+        </Group>
+      </Breadcrumbs>
+    </Group>
+  );
+}
+
+/** The pages that link to this one, under it, if there are any. */
+function LinkedFrom({ space, page }: { space: string; page: string }) {
+  const pages = useLocalQuery((store) => linkingPages(store, space, page), [space, page]);
+  if (!pages || pages.length === 0) return null;
+  return (
+    <Stack gap={4} mt="xl" data-linked-from>
+      <Text size="xs" fw={600} c="dimmed">
+        {t("pages.linkedFrom")}
+      </Text>
+      {pages.map((source) => (
+        <Anchor
+          key={source.id}
+          renderRoot={(props) => (
+            <Link to="/spaces/$space/pages/$page" params={{ space, page: source.id }} {...props} />
+          )}
+          size="sm"
+        >
+          <Group gap={6} wrap="nowrap">
+            <PageIcon icon={source.icon} database={source.kind === "database"} />
+            {pageTitle(source)}
+          </Group>
+        </Anchor>
+      ))}
+    </Stack>
+  );
+}
+
+function TrashedNotice({ page, editable }: { page: Page; editable: boolean }) {
+  const store = useStore();
+  return (
+    <Alert color="orange" icon={<IconTrash />} title={t("pages.inTrash")}>
+      <Stack gap="xs" align="flex-start">
+        <Text size="sm">{page.deleted ? t("pages.inTrashText") : t("pages.parentInTrashText")}</Text>
+        {page.deleted && editable && (
+          <Button size="xs" variant="light" color="orange" onClick={() => void restorePage(store, page.space, page.id)}>
+            {t("trash.restore")}
+          </Button>
+        )}
+      </Stack>
+    </Alert>
+  );
+}

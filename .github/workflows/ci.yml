@@ -1,0 +1,454 @@
+# Tests the server and the app for every pull request into main and every push to main or dev. Only a push to main
+# goes further: it builds the desktop installers on macOS, Windows and Linux, deploys the server with the app's
+# single-file build over FTP with lftp (once the DEPLOY_* variables and secrets are set, see README.md), and then
+# publishes the installers as a GitHub release, whose version the deployed server reports too. A push that changes
+# only Markdown runs nothing, but a pull request always runs, since a required check that never runs blocks the merge.
+#
+# GitHub's own actions and shivammathur/setup-php, each pinned to the commit of its release, and the GitHub CLI.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, dev]
+    paths-ignore: ["**/*.md"]
+
+# Only the release job writes to the repository.
+permissions:
+  contents: read
+
+# A new run of a branch cancels its previous one. Runs on main share one group and never cancel a running one, so a
+# deploy or a release is never cut short.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # The lowest PHP the server supports: config.platform.php in server/composer.json. The deploy builds vendor/ for it.
+  PHP_VERSION: "8.3"
+
+jobs:
+  server:
+    name: server (PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.3", "8.5"]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: sodeli_test
+          MYSQL_USER: sodeli
+          MYSQL_PASSWORD: sodeli
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      SODELI_TEST_DSN: mysql:host=127.0.0.1;port=3306;dbname=sodeli_test;charset=utf8mb4
+      SODELI_TEST_DB_USER: sodeli
+      SODELI_TEST_DB_PASSWORD: sodeli
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql
+          coverage: none
+          tools: composer:v2
+
+      - name: Find Composer's cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php${{ matrix.php }}-${{ hashFiles('server/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-php${{ matrix.php }}-
+
+      - run: composer validate --strict
+      - run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Audit the production dependencies
+        if: matrix.php == env.PHP_VERSION
+        run: composer audit --no-dev
+
+      - name: Code style
+        if: matrix.php == env.PHP_VERSION
+        run: composer cs
+
+      - name: Static analysis
+        run: composer stan
+
+      # With the MySQL service, so the migrator's test runs too.
+      - name: Tests
+        run: composer test
+
+  # The app's checks and its builds, once, on Linux: the single-file index.html for the deploy, and with the compiled
+  # main process for the installers, so that what ships is what was tested. Also works out the version.
+  app:
+    name: app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      # The whole history, since the version counts its commits.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+
+      - name: Audit the production dependencies
+        run: npm audit --omit=dev
+
+      - run: npm run lint
+      - run: npm test
+
+      # tsc -b type-checks everything and compiles electron/ into dist-electron/, then Vite builds dist/index.html.
+      - run: npm run build
+
+      - name: Work out the version
+        id: version
+        run: echo "version=$(node scripts/version.js)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-build
+          path: |
+            app/dist/index.html
+            app/dist/sw.js
+            app/dist/manifest.webmanifest
+            app/dist/app-icons/
+            app/dist-electron/
+          if-no-files-found: error
+          retention-days: 14
+
+  # The end-to-end tests (app/e2e): the web app in Chromium and the desktop app in Electron, under Xvfb, against the
+  # server on a MySQL service, from the app job's build.
+  e2e:
+    name: e2e
+    needs: app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: sodeli_test
+          MYSQL_USER: sodeli
+          MYSQL_PASSWORD: sodeli
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_mysql
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+        working-directory: server
+      - run: npm ci
+
+      - name: Download the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-build
+          path: app
+
+      # Chromium for the web tests, and what Electron needs on Linux: its sandbox helper must be setuid root, as the
+      # .deb installs it, since the app sandboxes every renderer. Electron 45 has no install script any more and
+      # downloads its binary when first loaded, so it's downloaded here first, for the helper to exist.
+      - name: Prepare the browsers
+        run: |
+          npx playwright install --with-deps chromium
+          npx --no install-electron
+          sudo apt-get install -y -qq --no-install-recommends xvfb
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+
+      - name: End-to-end tests
+        run: xvfb-run --auto-servernum npx playwright test
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            app/playwright-report/
+            app/test-results/
+          retention-days: 14
+
+  # The installers, only for a push to main, from the app job's build.
+  desktop:
+    name: desktop (${{ matrix.platform }})
+    needs: app
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: mac, runner: macos-26, builder: --mac }
+          - { platform: windows, runner: windows-2025, builder: --win }
+          - { platform: linux, runner: ubuntu-24.04, builder: --linux }
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    env:
+      VERSION: ${{ needs.app.outputs.version }}
+      # The server the installers connect to, unless a user's settings.json names another.
+      SERVER_URL: ${{ vars.DEPLOY_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+
+      - name: Download the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-build
+          path: app
+
+      # The update files too, since electron-builder.yml has a publish section, but nothing is published here.
+      - name: Build the installers
+        run: npm run dist -- ${{ matrix.builder }} --publish never "-c.extraMetadata.version=$VERSION" "-c.extraMetadata.sodeli.serverUrl=$SERVER_URL"
+
+      - name: Upload the installers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Sodeli-${{ env.VERSION }}-${{ matrix.platform }}
+          path: |
+            app/release/Sodeli-${{ env.VERSION }}-*
+            app/release/latest*.yml
+          if-no-files-found: error
+          retention-days: 14
+
+  # The server, with the app's index.html, to the webspace, only for a push to main, and only once DEPLOY_URL is set.
+  deploy:
+    name: deploy
+    needs: [server, app, e2e]
+    # Repository variables only: an environment's variables aren't visible in a job's if.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_URL != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # The repository's settings limit this environment to main.
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ needs.app.outputs.version }}
+      # The FTP host, user and password are secrets, so that the logs mask them, and only the upload step gets them.
+      # Secrets can't gate a job, so if checks DEPLOY_URL.
+      DEPLOY_FTP_PORT: ${{ vars.DEPLOY_FTP_PORT || '21' }}
+      DEPLOY_FTP_PATH: ${{ vars.DEPLOY_FTP_PATH }}
+      DEPLOY_FTP_CA_FILE: /etc/ssl/certs/ca-certificates.crt
+      DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: none
+          tools: composer:v2
+
+      # The production vendor/ itself, kept until composer.json or composer.lock change, so most deploys install
+      # nothing, and deploy-ftp.sh finds vendor/ unchanged on the server and skips it.
+      - name: Restore the production vendor/
+        id: vendor
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: server/vendor
+          key: vendor-production-php${{ env.PHP_VERSION }}-${{ hashFiles('server/composer.json', 'server/composer.lock') }}
+
+      # Without --optimize-autoloader, whose classmap would list src/'s classes and tie vendor/ to src/. A fixed root
+      # version keeps the commit out of vendor/composer/installed.php.
+      - name: Install the production dependencies
+        if: steps.vendor.outputs.cache-hit != 'true'
+        working-directory: server
+        env:
+          COMPOSER_ROOT_VERSION: dev-main
+        run: composer install --no-dev --no-interaction --no-progress --prefer-dist
+
+      - name: Download the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-build
+          path: app-build
+
+      - name: Assemble the release
+        run: |
+          mkdir -p release/var release/ui
+          cp -R server/.htaccess server/bin server/config.example.php server/migrations server/public server/src server/vendor release/
+          cp app-build/dist/index.html release/ui/index.html
+          cp app-build/dist/sw.js app-build/dist/manifest.webmanifest release/ui/
+          cp -R app-build/dist/app-icons release/ui/app-icons
+          printf '%s\n' "$VERSION" > release/VERSION
+          test -f release/.htaccess && test -f release/public/.htaccess && test -f release/public/index.php
+
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends lftp
+
+      # The webspace offers FTP only, so the migrations run through a one-time token's endpoint.
+      - name: Upload the release and run the migrations
+        env:
+          DEPLOY_FTP_HOST: ${{ secrets.DEPLOY_FTP_HOST }}
+          DEPLOY_FTP_USER: ${{ secrets.DEPLOY_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.DEPLOY_FTP_PASSWORD }}
+        run: bash .github/scripts/deploy-ftp.sh release
+
+      - name: Smoke test
+        # Each check names itself when it fails. Into files, since grep -q on a pipe would cut curl short.
+        run: |
+          check() {
+            if ! curl --fail --silent --show-error --retry 3 --retry-delay 5 --output smoke.out "${DEPLOY_URL%/}$1" ||
+              ! grep -q "$2" smoke.out; then
+              echo "::error::$1 doesn't answer with $2."
+              exit 1
+            fi
+          }
+          check /api/health "\"version\":\"$VERSION\""
+          check / '<div id="root">'
+          check /manifest.webmanifest '"name": "Sodeli"'
+          # An icon, which a host's own /icons/ alias once kept from reaching Sodeli.
+          check /app-icons/apple-touch-icon.png 'PNG'
+          # Nothing outside public/ is served: a file in the root gets the app, not its own content.
+          check /config.example.php '<div id="root">'
+
+  # Every push to main whose checks, installers and deploy passed becomes a published release, v<version>, tagged on
+  # its commit, with every platform's installers and update files. Without a deploy configured, it still releases.
+  release:
+    name: release
+    needs: [server, app, e2e, desktop, deploy]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && github.repository == 'xLion-ch/Sodeli'
+      && needs.server.result == 'success' && needs.e2e.result == 'success' && needs.desktop.result == 'success'
+      && (needs.deploy.result == 'success' || needs.deploy.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # The repository's settings limit this environment to main.
+    environment: release
+    # The only write token: releases, and the tag publishing one makes.
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.app.outputs.version }}
+      TAG: v${{ needs.app.outputs.version }}
+    steps:
+      - name: Download the installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: Sodeli-${{ needs.app.outputs.version }}-*
+          path: release
+          merge-multiple: true
+
+      # With gh, which needs no checkout, since GH_REPO names the repository.
+      - name: Publish the release
+        working-directory: release
+        run: |
+          # A re-run, or a run for an older commit than the latest release's, which has its changes in it already.
+          latest=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          if [ "$latest" = "$TAG" ]; then
+            echo "::notice::$TAG is out already."
+            exit 0
+          fi
+          if [ -n "$latest" ] && [ "$(printf '%s\n' "$latest" "$TAG" | sort -V | tail -n 1)" = "$latest" ]; then
+            echo "::notice::$latest is out already, with this commit in it, so $TAG isn't released."
+            exit 0
+          fi
+
+          # The installers, their .blockmap files and the update files, which name them. A release missing one would
+          # break updates.
+          files=()
+          for arch in arm64 x64; do
+            for ext in dmg zip; do
+              files+=("Sodeli-$VERSION-mac-$arch.$ext" "Sodeli-$VERSION-mac-$arch.$ext.blockmap")
+            done
+          done
+          files+=(
+            "Sodeli-$VERSION-win-x64.exe" "Sodeli-$VERSION-win-x64.exe.blockmap"
+            "Sodeli-$VERSION-linux-amd64.deb"
+            latest-mac.yml latest.yml latest-linux.yml
+          )
+          for file in "${files[@]}"; do
+            if [ ! -f "$file" ]; then
+              echo "::error::$file is missing."
+              exit 1
+            fi
+          done
+
+          # Drafts left with this tag by earlier runs that failed. Assigned first, so a failed listing stops the step.
+          drafts=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.draft and .tag_name == env.TAG) | .id')
+          for id in $drafts; do
+            gh api --method DELETE "repos/$GH_REPO/releases/$id"
+          done
+
+          # A draft first, which nobody sees until it has every file, then published, which creates the tag.
+          gh release create "$TAG" "${files[@]}" --draft --target "$GITHUB_SHA" --title "Sodeli $VERSION" --generate-notes
+          gh release edit "$TAG" --draft=false --latest

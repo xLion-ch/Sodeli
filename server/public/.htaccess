@@ -1,0 +1,26 @@
+# The document root. Every request that isn't a file here goes to index.php: the API at /api, and the bundled app at
+# every other path. Security headers come from SecurityHeadersMiddleware, so `composer serve` sends them too.
+
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+
+# Dotfiles, should one ever end up here.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# The deploy's Bearer token, which PHP under FastCGI otherwise never sees.
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # HTTPS only, except locally and behind a proxy that ends TLS.
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>

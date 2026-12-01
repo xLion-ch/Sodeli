@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- icon.svg's placeholder to the edges, for the web app's icons (scripts/icons.js): iOS and Android round or mask
+       the corners themselves. The notebook keeps its size relative to icon.svg's rounded square (1024 / 824), so the
+       web app looks like the desktop app, and stays inside the central circle that a maskable icon keeps. -->
+  <rect width="1024" height="1024" fill="#0ca678"/>
+  <g fill="none" stroke="#fff" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"
+     transform="translate(512 512) scale(1.2427) translate(-512 -512)">
+    <path d="M352 276h320a56 56 0 0 1 56 56v360a56 56 0 0 1-56 56H352a56 56 0 0 1-56-56V332a56 56 0 0 1 56-56z"/>
+    <path d="M412 276v472M528 392h88M528 496h88"/>
+  </g>
+</svg>

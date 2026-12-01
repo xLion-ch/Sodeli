@@ -1,0 +1,165 @@
+import type { Space, WireChange } from "../api/client";
+import { ApiError, OfflineError } from "../api/client";
+import { apply } from "./merge";
+import type { StoredRecord } from "./db";
+import type { RecordsPage, SyncServer } from "./sync";
+
+/**
+ * The server's sync in memory, for the tests: what server/src/Sync/Changes.php does, minus the database. It numbers
+ * each space's changes, takes each change once, and can be taken offline, or made to lose its answer after storing a
+ * push, as a dropped connection would.
+ */
+export class FakeServer implements SyncServer {
+  /** Every change, numbered in the order it was stored. */
+  readonly log: { seq: number; space: string; change: WireChange }[] = [];
+  offline = false;
+  /** Store the next push, then fail as if its answer got lost. */
+  loseNextAnswer = false;
+  pushes = 0;
+  pulls = 0;
+  recordPulls = 0;
+  time = Date.now();
+  /** The account's spaces, with their roles. A push to a new one makes it. */
+  readonly members = new Map<string, Space>();
+  /** Spaces that exist, but aren't the account's: others', or ones it left or was taken out of. */
+  readonly others = new Set<string>();
+  /** At most this many changes per page of a pull. */
+  pageSize = 500;
+
+  constructor(personal = "personal") {
+    this.members.set(personal, { id: personal, role: "owner", personal: true });
+  }
+
+  /** What config.php says, as GET /api/config answers. */
+  serverConfig: unknown = { files: { blocks: ["image", "video", "audio", "file"] } };
+
+  config(): Promise<unknown> {
+    if (this.offline) return Promise.reject(new OfflineError("offline"));
+    return Promise.resolve(structuredClone(this.serverConfig));
+  }
+
+  spaces(): Promise<{ spaces: Space[] }> {
+    if (this.offline) return Promise.reject(new OfflineError("offline"));
+    return Promise.resolve({ spaces: [...this.members.values()] });
+  }
+
+  push(space: string, changes: WireChange[]): Promise<{ stored: number; now: number }> {
+    if (this.offline) return Promise.reject(new OfflineError("offline"));
+    this.pushes++;
+    const member = this.members.get(space);
+    if (!member && this.others.has(space)) return Promise.reject(new ApiError(404, "not-found"));
+    if (member?.role === "reader") return Promise.reject(new ApiError(403, "read-only"));
+    if (member?.role === "editor" && changes.some((change) => change.type === "space"))
+      return Promise.reject(new ApiError(403, "not-owner"));
+    if (!member) this.members.set(space, { id: space, role: "owner", personal: false });
+    let stored = 0;
+    for (const change of changes) {
+      if (this.log.some((entry) => entry.space === space && entry.change.id === change.id)) continue;
+      this.log.push({ seq: this.log.length + 1, space, change: structuredClone(change) });
+      stored++;
+    }
+    if (this.loseNextAnswer) {
+      this.loseNextAnswer = false;
+      return Promise.reject(new OfflineError("connection lost"));
+    }
+    return Promise.resolve({ stored, now: this.time });
+  }
+
+  /** The versions uploaded, by space and id. */
+  readonly versions = new Map<string, { id: string; page: string; madeAt: number; snapshot: unknown }>();
+
+  pushVersions(
+    space: string,
+    versions: { id: string; page: string; madeAt: number; snapshot: unknown }[],
+  ): Promise<{ stored: number }> {
+    if (this.offline) return Promise.reject(new OfflineError("offline"));
+    if (!this.members.has(space)) return Promise.reject(new ApiError(404, "not-found"));
+    if (this.members.get(space)?.role === "reader") return Promise.reject(new ApiError(403, "read-only"));
+    let stored = 0;
+    for (const version of versions) {
+      if (this.versions.has(`${space}/${version.id}`)) continue;
+      this.versions.set(`${space}/${version.id}`, structuredClone(version));
+      stored++;
+    }
+    return Promise.resolve({ stored });
+  }
+
+  /** The files uploaded, by space and id. */
+  readonly files = new Map<string, { name: string; type: string; blob: Blob }>();
+  /** Files larger than this are refused, as too large. */
+  maxFileBytes = Infinity;
+  /** How many bytes of files it still takes, as the account's or the server's total allows. */
+  room = Infinity;
+
+  uploadFile(
+    space: string,
+    id: string,
+    file: { name: string; type: string; blob: Blob },
+  ): Promise<{ stored: boolean }> {
+    if (this.offline) return Promise.reject(new OfflineError("offline"));
+    if (!this.members.has(space)) return Promise.reject(new ApiError(404, "not-found"));
+    if (this.members.get(space)?.role === "reader") return Promise.reject(new ApiError(403, "read-only"));
+    if (this.files.has(`${space}/${id}`)) return Promise.resolve({ stored: false });
+    if (file.blob.size > this.maxFileBytes) return Promise.reject(new ApiError(413, "too-large"));
+    if (file.blob.size > this.room) return Promise.reject(new ApiError(413, "no-room", "account"));
+    this.room -= file.blob.size;
+    this.files.set(`${space}/${id}`, { name: file.name, type: file.type, blob: file.blob });
+    return Promise.resolve({ stored: true });
+  }
+
+  downloadFile(space: string, id: string): Promise<{ blob: Blob; type: string; name: string }> {
+    if (this.offline) return Promise.reject(new OfflineError("offline"));
+    const file = this.files.get(`${space}/${id}`);
+    if (!this.members.has(space) || !file) return Promise.reject(new ApiError(404, "not-found"));
+    return Promise.resolve({ blob: file.blob, type: file.type, name: file.name });
+  }
+
+  pull(space: string, after: number): Promise<{ changes: WireChange[]; cursor: number; more: boolean; now: number }> {
+    if (this.offline) return Promise.reject(new OfflineError("offline"));
+    if (!this.members.has(space)) return Promise.reject(new ApiError(404, "not-found"));
+    this.pulls++;
+    const all = this.log.filter((entry) => entry.space === space && entry.seq > after);
+    const page = all.slice(0, this.pageSize);
+    return Promise.resolve({
+      changes: page.map((entry) => structuredClone(entry.change)),
+      cursor: page.at(-1)?.seq ?? after,
+      more: all.length > page.length,
+      now: this.time,
+    });
+  }
+
+  /** The records as they are now, merged from the log as Changes.php keeps them, in pages by id. */
+  records(space: string, after: string | null): Promise<RecordsPage> {
+    if (this.offline) return Promise.reject(new OfflineError("offline"));
+    if (!this.members.has(space)) return Promise.reject(new ApiError(404, "not-found"));
+    this.recordPulls++;
+    const records = new Map<string, StoredRecord>();
+    for (const entry of this.log) {
+      if (entry.space !== space) continue;
+      const merged = apply(records.get(entry.change.record), { ...entry.change, space });
+      if (merged) records.set(merged.id, merged);
+    }
+    const sorted = [...records.values()]
+      .filter((r) => after === null || r.id > after)
+      .sort((a, b) => (a.id < b.id ? -1 : 1));
+    const page = sorted.slice(0, this.pageSize);
+    const cursor = this.log.filter((entry) => entry.space === space).at(-1)?.seq ?? 0;
+    return Promise.resolve({
+      records: page.map(({ id, type, fields, stamps }) => structuredClone({ id, type, fields, stamps })),
+      next: sorted.length > page.length ? page.at(-1)!.id : null,
+      ...(after === null ? { cursor } : {}),
+      now: this.time,
+    });
+  }
+
+  /** Takes the account out of a space, as its owner would, or as it leaves. */
+  remove(space: string): void {
+    this.members.delete(space);
+    this.others.add(space);
+  }
+
+  /** The ids of the changes the space has, in order. */
+  ids(space: string): string[] {
+    return this.log.filter((entry) => entry.space === space).map((entry) => entry.change.id);
+  }
+}

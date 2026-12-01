@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Sodeli\Account;
+
+/**
+ * A device is one login: a browser or a desktop app. It holds a bearer token, of which the server keeps only the
+ * SHA-256, and lasts until it's logged out or revoked, so a device can stay offline for as long as it likes.
+ */
+final readonly class Devices
+{
+    public function __construct(private \PDO $pdo) {}
+
+    /** @return array{id: int, token: string} the new device, and its token, which is shown this once */
+    public function create(int $userId, string $name): array
+    {
+        $token = Tokens::create();
+        $this->pdo
+            ->prepare('INSERT INTO devices (user_id, name, token_hash, created_at, last_seen_at) VALUES (?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())')
+            ->execute([$userId, $name, Tokens::hash($token)]);
+
+        return ['id' => (int) $this->pdo->lastInsertId(), 'token' => $token];
+    }
+
+    /** @return array{deviceId: int, userId: int}|null */
+    public function findByToken(#[\SensitiveParameter] string $token): ?array
+    {
+        if ($token === '' || strlen($token) > 100) {
+            return null;
+        }
+        $statement = $this->pdo->prepare('SELECT id, user_id FROM devices WHERE token_hash = ?');
+        $statement->execute([Tokens::hash($token)]);
+        $row = $statement->fetch();
+        if (!is_array($row)) {
+            return null;
+        }
+
+        return ['deviceId' => (int) (is_numeric($row['id']) ? $row['id'] : 0), 'userId' => (int) (is_numeric($row['user_id']) ? $row['user_id'] : 0)];
+    }
+
+    /** Records that the device was seen, at most once a minute, to spare the database a write per request. */
+    public function touch(int $deviceId): void
+    {
+        $this->pdo
+            ->prepare('UPDATE devices SET last_seen_at = UTC_TIMESTAMP() WHERE id = ? AND last_seen_at < UTC_TIMESTAMP() - INTERVAL 1 MINUTE')
+            ->execute([$deviceId]);
+    }
+
+    /** @return list<array{id: int, name: string, createdAt: string, lastSeenAt: string}> newest first */
+    public function listForUser(int $userId): array
+    {
+        $statement = $this->pdo->prepare('SELECT id, name, created_at, last_seen_at FROM devices WHERE user_id = ? ORDER BY last_seen_at DESC, id DESC');
+        $statement->execute([$userId]);
+        $devices = [];
+        foreach ($statement->fetchAll() as $row) {
+            assert(is_array($row) && is_numeric($row['id']) && is_string($row['name']) && is_string($row['created_at']) && is_string($row['last_seen_at']));
+            $devices[] = [
+                'id' => (int) $row['id'],
+                'name' => $row['name'],
+                'createdAt' => Tokens::isoTime($row['created_at']),
+                'lastSeenAt' => Tokens::isoTime($row['last_seen_at']),
+            ];
+        }
+
+        return $devices;
+    }
+
+    /** @return bool whether the user had that device */
+    public function deleteForUser(int $userId, int $deviceId): bool
+    {
+        $statement = $this->pdo->prepare('DELETE FROM devices WHERE id = ? AND user_id = ?');
+        $statement->execute([$deviceId, $userId]);
+
+        return $statement->rowCount() === 1;
+    }
+
+    public function delete(int $deviceId): void
+    {
+        $this->pdo->prepare('DELETE FROM devices WHERE id = ?')->execute([$deviceId]);
+    }
+}

@@ -1,0 +1,78 @@
+import { Box, Button, Group, Stack, Text, UnstyledButton } from "@mantine/core";
+import { IconPlus } from "@tabler/icons-react";
+import { useNavigate } from "@tanstack/react-router";
+import { usePageRoute } from "../store/viewing";
+import { PageIcon } from "../components/PageIcon";
+import { pageTitle } from "../components/pageTitle";
+import { t } from "../i18n";
+import { type DatabaseData, isEmpty, type Row } from "../store/databases";
+import { Cell } from "./Cell";
+import { ContextMenu } from "../components/ContextMenu";
+import { RowMenuItems } from "./TableView";
+import { type Column, columnName, valueOf } from "./columns";
+
+/** Rows as a list of pages, each with the values it has, opening the row on a click. */
+export function ListView({
+  data,
+  columns,
+  rows,
+  editable,
+  newRow,
+}: {
+  data: DatabaseData;
+  columns: Column[];
+  rows: Row[];
+  editable: boolean;
+  newRow: () => Promise<string>;
+}) {
+  const navigate = useNavigate();
+  const pageRoute = usePageRoute();
+  const open = (row: string) => void navigate(pageRoute(data.database.space, row));
+  return (
+    <Stack gap={0} data-list>
+      {rows.map((row) => (
+        <ContextMenu key={row.id} items={<RowMenuItems row={row} editable={editable} />}>
+          <Group
+            gap="md"
+            wrap="nowrap"
+            py={6}
+            px={4}
+            data-list-row={row.title}
+            style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
+          >
+            <UnstyledButton onClick={() => open(row.id)} style={{ flex: 1, minWidth: 0 }}>
+              <Group gap={6} wrap="nowrap">
+                <PageIcon icon={row.icon} />
+                <Text size="sm" fw={500} truncate c={row.title.trim() === "" ? "dimmed" : undefined}>
+                  {pageTitle(row)}
+                </Text>
+              </Group>
+            </UnstyledButton>
+            <Group gap="sm" wrap="nowrap" style={{ flex: "none", maxWidth: "60%", overflow: "hidden" }}>
+              {columns
+                .filter((column) => column.kind !== "title" && !isEmpty(valueOf(data, row, column)))
+                .map((column) => (
+                  <Box key={column.key} title={columnName(column, "")} maw={200}>
+                    <Cell data={data} row={row} column={column} editable={false} />
+                  </Box>
+                ))}
+            </Group>
+          </Group>
+        </ContextMenu>
+      ))}
+      {editable && (
+        <Button
+          variant="subtle"
+          color="gray"
+          size="xs"
+          mt={4}
+          leftSection={<IconPlus size={14} />}
+          style={{ alignSelf: "flex-start" }}
+          onClick={() => void newRow().then(open)}
+        >
+          {t("database.newRow")}
+        </Button>
+      )}
+    </Stack>
+  );
+}

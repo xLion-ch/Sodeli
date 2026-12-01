@@ -1,0 +1,99 @@
+import { expect, type Page, test } from "@playwright/test";
+import { resetDatabase, setUpAdmin } from "../support/helpers";
+
+test.beforeEach(() => resetDatabase());
+
+test("on a phone, the sidebar closes once something opens from it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await setUpAdmin(page);
+  const burger = page.getByRole("button", { name: "Show or hide the sidebar" });
+  const sync = page.locator("[data-sync]");
+
+  await burger.click();
+  await expect(sync).toBeInViewport();
+  await page.getByRole("link", { name: "Tasks" }).click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(sync).not.toBeInViewport();
+
+  // The page already open, too.
+  await burger.click();
+  await expect(sync).toBeInViewport();
+  await page.getByRole("link", { name: "Tasks" }).click();
+  await expect(sync).not.toBeInViewport();
+
+  await burger.click();
+  await page.getByRole("button", { name: "New page" }).click();
+  await expect(page).toHaveURL(/\/pages\//);
+  await expect(sync).not.toBeInViewport();
+});
+
+/** A one-finger swipe, as a touch screen sends it. */
+async function swipe(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [to] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+test("in the installed web app, a swipe from the left edge opens the sidebar, and one to the left closes it", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true });
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, "standalone", { get: () => true }));
+  const page = await context.newPage();
+  await setUpAdmin(page);
+  const sync = page.locator("[data-sync]");
+  await expect(sync).not.toBeInViewport();
+
+  // Not from the middle of the page.
+  await swipe(page, { x: 150, y: 400 }, { x: 350, y: 410 });
+  await page.waitForTimeout(300);
+  await expect(sync).not.toBeInViewport();
+
+  await swipe(page, { x: 5, y: 400 }, { x: 250, y: 410 });
+  await expect(sync).toBeInViewport();
+  await swipe(page, { x: 250, y: 400 }, { x: 40, y: 405 });
+  await expect(sync).not.toBeInViewport();
+
+  // A touch at the very edge is the app's, so that iOS doesn't also go back a page; one further in isn't.
+  const prevented = (x: number) =>
+    page.evaluate(`(() => {
+      const touch = new Touch({ identifier: 1, target: document.body, clientX: ${x}, clientY: 400 });
+      const event = new TouchEvent("touchstart", { touches: [touch], changedTouches: [touch], cancelable: true, bubbles: true });
+      document.body.dispatchEvent(event);
+      document.body.dispatchEvent(new TouchEvent("touchend", { changedTouches: [touch], bubbles: true }));
+      return event.defaultPrevented;
+    })()`);
+  expect(await prevented(5)).toBe(true);
+  expect(await prevented(100)).toBe(false);
+
+  // A tap there still clicks what's under it: the burger, which opens the sidebar.
+  const burger = page.getByRole("button", { name: "Show or hide the sidebar" });
+  const box = (await burger.boundingBox())!;
+  expect(box.x).toBeLessThan(20);
+  await page.touchscreen.tap(Math.max(box.x + 2, 1), box.y + box.height / 2);
+  await expect(sync).toBeInViewport();
+  await context.close();
+});
+
+test("on a phone, nothing is wider than the screen: the page doesn't scroll sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await setUpAdmin(page);
+  const burger = page.getByRole("button", { name: "Show or hide the sidebar" });
+  const wide = () =>
+    page.evaluate<{ scroll: number; width: number }>(
+      "({ scroll: document.documentElement.scrollWidth, width: window.innerWidth })",
+    );
+
+  await burger.click();
+  await page.getByRole("button", { name: "New page" }).click();
+  await page.getByRole("textbox", { name: "Title" }).fill("A page with a rather long title that goes on and on");
+  await page.locator(".bn-editor").click();
+  await page.keyboard.type("Some text, and a long word: Donaudampfschifffahrtsgesellschaftskapitänsmütze");
+  await expect.poll(async () => (await wide()).scroll).toBeLessThanOrEqual((await wide()).width);
+
+  await burger.click();
+  await page.getByRole("button", { name: "New database" }).click();
+  await page.getByRole("textbox", { name: "Title" }).fill("Books");
+  await expect.poll(async () => (await wide()).scroll).toBeLessThanOrEqual((await wide()).width);
+});

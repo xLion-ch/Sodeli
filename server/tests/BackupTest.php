@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Sodeli\Tests;
+
+use Psr\Http\Message\ResponseInterface;
+use Sodeli\Backup\ServerBackup;
+
+final class BackupTest extends DatabaseTestCase
+{
+    private string $admin;
+    private string $space;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->admin = $this->setUpAdmin();
+        $spaces = self::json($this->as($this->admin, 'GET', '/api/spaces'))['spaces'];
+        self::assertIsArray($spaces);
+        self::assertIsArray($spaces[0]);
+        self::assertIsString($spaces[0]['id']);
+        $this->space = $spaces[0]['id'];
+        $this->push('c1', 'trip', 'page', ['title' => 'Trip', 'parent' => null], 1);
+        $this->push('c2', 'b1', 'block', ['page' => 'trip', 'props' => ['url' => 'sodeli-file:' . self::file()]], 2);
+        $upload = $this->request('PUT', "/api/spaces/{$this->space}/files/" . self::file(), [
+            'Authorization' => "Bearer {$this->admin}",
+            'Content-Type' => 'image/png',
+            'X-File-Name' => 'tent.png',
+        ], body: 'the tent');
+        self::assertSame(200, $upload->getStatusCode());
+        $versions = $this->as($this->admin, 'POST', "/api/spaces/{$this->space}/versions", ['versions' => [
+            ['id' => str_pad('v1', 22, 'x'), 'page' => 'trip', 'madeAt' => 1_700_000_000_000, 'snapshot' => ['title' => 'Trip', 'blocks' => []]],
+        ]]);
+        self::assertSame(200, $versions->getStatusCode(), (string) $versions->getBody());
+    }
+
+    public function testListsEveryVersionOfASpaceWithItsSnapshot(): void
+    {
+        $page = self::json($this->as($this->admin, 'GET', "/api/spaces/{$this->space}/versions?all=1"));
+
+        self::assertNull($page['next']);
+        self::assertIsArray($page['versions']);
+        self::assertCount(1, $page['versions']);
+        self::assertIsArray($page['versions'][0]);
+        self::assertSame(['title' => 'Trip', 'blocks' => []], $page['versions'][0]['snapshot']);
+        self::assertSame('Admin', $page['versions'][0]['author']);
+    }
+
+    public function testBacksUpTheServerAndRestoresItOntoAnEmptyOne(): void
+    {
+        $backup = self::json($this->as($this->admin, 'GET', '/api/admin/backup'));
+        self::assertSame(array_keys(ServerBackup::TABLES), $backup['tables']);
+        $tables = [];
+        foreach (array_keys(ServerBackup::TABLES) as $table) {
+            $tables[$table] = $this->fetch($table);
+        }
+        $file = $this->as($this->admin, 'GET', "/api/admin/backup/files/{$this->space}/" . self::file());
+        self::assertSame('the tent', (string) $file->getBody());
+
+        // An empty server, of the same schema.
+        (new ServerBackup($this->pdo))->clear();
+        unlink("{$this->root}/var/files/{$this->space}/" . self::file());
+
+        self::assertSame(403, $this->request('POST', '/api/setup/restore/rows', ['X-Restore-Token' => str_repeat('x', 43)], ['table' => 'users', 'rows' => []])->getStatusCode());
+        self::assertSame('schema-differs', self::json($this->request('POST', '/api/setup/restore', json: ['code' => self::SETUP_CODE, 'migrations' => ['0001_create_users']]))['error']);
+        self::assertSame('wrong-setup-code', self::json($this->request('POST', '/api/setup/restore', json: ['code' => 'wrong', 'migrations' => $backup['migrations']]))['error']);
+        $begin = $this->request('POST', '/api/setup/restore', json: ['code' => self::SETUP_CODE, 'migrations' => $backup['migrations']]);
+        self::assertSame(201, $begin->getStatusCode(), (string) $begin->getBody());
+        $token = self::json($begin)['token'];
+        self::assertIsString($token);
+        foreach ($tables as $table => $rows) {
+            $restored = $this->request('POST', '/api/setup/restore/rows', ['X-Restore-Token' => $token], ['table' => $table, 'rows' => $rows]);
+            self::assertSame(204, $restored->getStatusCode(), "{$table}: " . $restored->getBody());
+        }
+        $put = $this->request('PUT', "/api/setup/restore/files/{$this->space}/" . self::file(), ['X-Restore-Token' => $token, 'Content-Type' => 'application/octet-stream'], body: 'the tent');
+        self::assertSame(204, $put->getStatusCode());
+        self::assertSame(204, $this->request('POST', '/api/setup/restore/finish', ['X-Restore-Token' => $token])->getStatusCode());
+
+        // The same server again: the admin's device still logged in, its pages, files and versions there.
+        foreach (array_keys(ServerBackup::TABLES) as $table) {
+            self::assertSame($tables[$table], $this->fetch($table), $table);
+        }
+        $records = self::json($this->as($this->admin, 'GET', "/api/spaces/{$this->space}/records"))['records'];
+        self::assertIsArray($records);
+        self::assertCount(2, $records);
+        self::assertSame('the tent', (string) $this->as($this->admin, 'GET', "/api/spaces/{$this->space}/files/" . self::file())->getBody());
+        self::assertSame(409, $this->request('POST', '/api/setup/restore', json: ['code' => self::SETUP_CODE, 'migrations' => $backup['migrations']])->getStatusCode());
+        self::assertSame(403, $this->request('POST', '/api/setup/restore/finish', ['X-Restore-Token' => $token])->getStatusCode());
+    }
+
+    public function testRefusesRowsItDoesntKnow(): void
+    {
+        $migrations = self::json($this->as($this->admin, 'GET', '/api/admin/backup'))['migrations'];
+        (new ServerBackup($this->pdo))->clear();
+        $token = self::json($this->request('POST', '/api/setup/restore', json: ['code' => self::SETUP_CODE, 'migrations' => $migrations]))['token'];
+        self::assertIsString($token);
+
+        $unknownTable = $this->request('POST', '/api/setup/restore/rows', ['X-Restore-Token' => $token], ['table' => 'throttle', 'rows' => []]);
+        $unknownColumn = $this->request('POST', '/api/setup/restore/rows', ['X-Restore-Token' => $token], ['table' => 'users', 'rows' => [['id' => '1', 'evil' => 'x']]]);
+
+        self::assertSame('table', self::json($unknownTable)['field']);
+        self::assertSame('rows', self::json($unknownColumn)['field']);
+    }
+
+    public function testIsTheAdminsAlone(): void
+    {
+        $grace = $this->setUpUser($this->admin, 'grace@example.com', 'Grace');
+
+        self::assertSame(403, $this->as($grace['token'], 'GET', '/api/admin/backup')->getStatusCode());
+        self::assertSame(403, $this->as($grace['token'], 'GET', '/api/admin/backup/tables/users')->getStatusCode());
+        self::assertSame(404, $this->as($this->admin, 'GET', '/api/admin/backup/tables/throttle')->getStatusCode());
+        // A server with users can't be restored onto.
+        self::assertSame('setup-done', self::json($this->request('POST', '/api/setup/restore', json: ['code' => self::SETUP_CODE, 'migrations' => []]))['error']);
+    }
+
+    /** @return list<array<mixed>> every row of the table, a page at a time */
+    private function fetch(string $table): array
+    {
+        $rows = [];
+        $after = null;
+        do {
+            $page = self::json($this->as($this->admin, 'GET', "/api/admin/backup/tables/{$table}" . ($after === null ? '' : '?after=' . rawurlencode(json_encode($after, JSON_THROW_ON_ERROR)))));
+            self::assertIsArray($page['rows']);
+            foreach ($page['rows'] as $row) {
+                self::assertIsArray($row);
+                $rows[] = $row;
+            }
+            $after = $page['next'];
+        } while ($after !== null);
+
+        return $rows;
+    }
+
+    /** @param array<string, mixed> $fields */
+    private function push(string $change, string $record, string $type, array $fields, int $time): void
+    {
+        $response = $this->as($this->admin, 'POST', "/api/spaces/{$this->space}/changes", ['changes' => [[
+            'id' => str_pad($change, 22, 'x'),
+            'record' => $record,
+            'type' => $type,
+            'set' => $fields,
+            'hlc' => sprintf('%015d-0000-0000000000000001', $time),
+        ]]]);
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+    }
+
+    private static function file(): string
+    {
+        return str_pad('tent', 22, 'x');
+    }
+
+    /** @param array<mixed>|null $json */
+    private function as(string $token, string $method, string $path, ?array $json = null): ResponseInterface
+    {
+        return $this->request($method, $path, ['Authorization' => "Bearer {$token}"], $json);
+    }
+}

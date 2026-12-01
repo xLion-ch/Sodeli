@@ -1,0 +1,4 @@
+/* An inline database is used, not selected as a whole: no selection's tint over it (BlockNote's own, style.css). */
+.bn-block-content > div[data-inline-database]::after {
+  display: none;
+}

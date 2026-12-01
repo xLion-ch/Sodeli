@@ -1,0 +1,11 @@
+# For hosts whose document root is this folder rather than public/: every request goes into public/, so nothing else
+# here (config.php, src/, vendor/, var/, ui/) is ever served. public/.htaccess takes over from there.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

@@ -1,0 +1,253 @@
+> [!NOTE]
+> This project contains AI-generated code.
+
+# Sodeli
+
+Pages, notes and databases, on your own server. A web app and a desktop app for macOS, Windows and Linux, served by a small PHP server with MySQL.
+
+- `app/`: the client, React 19, TypeScript, Vite and Mantine, built into a single `index.html`, which also runs in Electron
+- `server/`: PHP with Slim 4 and MySQL, which serves that `index.html` and the API at `/api`
+
+[CLAUDE.md](CLAUDE.md) describes how everything fits together.
+
+## Development
+
+You need Node 24 (`nvm use`), PHP 8.3 or later with `pdo_mysql`, Composer, and Docker for MySQL.
+
+```sh
+docker compose up -d                    # MySQL 8.4 on localhost:3306
+
+cd server
+composer install
+cp config.example.php config.php        # matches compose.yaml's MySQL; set a setup_code for the first account
+composer migrate
+composer serve                          # http://localhost:8080
+
+cd app                                  # in a second terminal
+npm install
+npm run dev                             # http://localhost:5173, with /api proxied to the server
+npm run dev:desktop                     # the same in Electron
+```
+
+### Checks
+
+```sh
+cd server && composer test && composer stan && composer cs
+cd app && npm run lint && npm test && npm run build
+cd app && npm run e2e                   # Playwright, web and desktop, on docker compose's sodeli_test, in the
+                                        # background: SODELI_E2E_FOREGROUND=1 shows the desktop app's windows
+```
+
+The end-to-end tests run a PHP server of their own on port 8181, with a `config.php` they write to `app/e2e/.tmp/`, and empty the test database before each test. `SODELI_E2E_DB_HOST`, `_PORT`, `_NAME`, `_USER` and `_PASSWORD` point them at another MySQL. The first run needs Chromium: `npx playwright install chromium`.
+
+The server's database tests (the migrator's, and every test of the API that needs the database) run against MySQL when these are set, and are skipped otherwise:
+
+```sh
+export SODELI_TEST_DSN='mysql:host=127.0.0.1;port=3306;dbname=sodeli_test;charset=utf8mb4'
+export SODELI_TEST_DB_USER=sodeli SODELI_TEST_DB_PASSWORD=sodeli
+```
+
+### The production build, locally
+
+```sh
+cd app && npm run build && cp -R dist/. ../server/ui/         # the server serves it at http://localhost:8080
+npm start                                                     # Electron on sodeli://app/, with the server at localhost:8080
+npm run package -- --dir                                      # this platform's app in app/release/
+```
+
+## Deployment
+
+Every push to `main` that passes CI deploys the server to an FTP webspace with lftp, over TLS. It uploads `server/` with the production `vendor/` and `ui/index.html`, then runs the database migrations through a one-time token. `vendor/` is uploaded only when `composer.json` or `composer.lock` changed.
+
+### Setting up the server, once
+
+1. Create a MySQL database and user, with `utf8mb4`.
+2. Point the domain's document root at the deploy folder's `public/`. If the host doesn't allow that, point it at the deploy folder itself: its `.htaccess` sends everything into `public/`.
+3. Upload `config.php`, filled in from `server/config.example.php`, to the deploy folder. The deploy never touches it.
+4. The PHP version in the hosting panel must be 8.3 or later.
+5. PHP must be able to write to the deploy folder's `var/`, where files in pages are kept (`var/files/`, outside `public/`). The deploy never deletes anything in it: back it up with the database. `files` in `config.php` limits a file's size (50 MB by default), an account's total (2 GB) and the server's (10 GB): fit them to the hosting's disk quota. The host may limit a request's size too (Apache's `LimitRequestBody`), and PHP its time (`max_execution_time`), which large files over a slow connection can reach.
+6. After the first deploy, open the site: it asks for `setup_code` from `config.php` and creates the first account, the admin. Once that exists, the setup code does nothing more, and the admin invites everyone else.
+
+### On a phone
+
+The web app installs like an app, and then opens without the server too. On an iPhone, open the server in Safari, then Share › Add to Home Screen, with Open as Web App on. On Android, Chrome offers Install app in its menu. It keeps its own data, apart from the browser's, so it asks for the login once. Its icons are `app/public/app-icons/`, drawn from `app/resources/icon-square.svg` by `npm run icons`.
+
+### Reminders of tasks
+
+A task (a check list item) with a due date reminds of itself: at its time, or at 9:00 on its day. Browsers get the reminder as Web Push, once they turn it on in the settings (Reminders); the desktop app shows it by itself while a window is open. The webspace runs nothing by itself, so the server sends Web Push when an outside cron service calls it, every few minutes:
+
+1. Set `reminders_token` in `config.php`: at least 16 characters, such as from `php -r 'echo bin2hex(random_bytes(16)), PHP_EOL;'`.
+2. Have a cron service (cron-job.org, the host's own cron, or any scheduler) call `https://<server>/api/reminders/run` every five minutes, with the token as `Authorization: Bearer <token>`, or as `?token=<token>` where the service only takes a URL. It answers how many reminders it sent.
+
+The server makes its VAPID key on first use, in `var/push-key.pem`: keep it with `var/`, since browsers subscribed with it. PHP needs its curl and openssl extensions. A reminder more than a day late, say after the cron stopped for a while, is dropped rather than sent. On an iPhone, reminders reach the web app added to the Home Screen, not Safari's tabs.
+
+### Emails
+
+With `mail` set in `config.php`, the server sends emails through PHPMailer: an invitation's link, to the address the admin gives (the link shows in the settings either way), a note to someone a space was shared with, and tasks' reminders to those who turn on Remind me by email too in the settings (Reminders), off by default. Set `mail.from` to the sender, and `mail.smtp` to the host's SMTP server ("tls" is STARTTLS, usually on port 587; "ssl" usually on 465), or leave its host empty for PHP's `mail()`. An empty `from` sends none. An email that can't be sent goes into PHP's error log, never failing the request. Emails are written in the recipient's language where their settings name one (the device that last turned email reminders on or off), else in the sender's browser's. Reminders by email need the cron above too.
+
+### Backups and moving a server
+
+Every user can back up their spaces in the settings (Backup): a ZIP of their pages, every version and the files, which restores on any Sodeli server as new spaces. The admin can also back up the whole server there: every table and file, made by the app a page at a time, since the webspace runs nothing long. To move a server, or bring one back, set up the new one as above with its own `config.php` and a `setup_code`, deploy the same version, and on its setup screen choose to restore the backup instead of creating an admin. The backup holds the server's secrets (password hashes, OTP secrets, devices' token hashes): keep it safe. A backup is a plain ZIP without ZIP64, so it stays below 4 GB.
+
+### Setting up GitHub, once
+
+In the repository's settings:
+
+- an environment `production`, limited to `main`, and an environment `release`, limited to `main`
+- under Secrets: `DEPLOY_FTP_HOST`, `DEPLOY_FTP_USER` and `DEPLOY_FTP_PASSWORD`
+- under Variables: `DEPLOY_URL` (such as `https://sodeli.example.ch`, which also becomes the installers' server), `DEPLOY_FTP_PATH` (the deploy folder, as the FTP user sees it), and `DEPLOY_FTP_PORT` if it isn't 21
+
+Until `DEPLOY_URL` is set, the deploy job is skipped.
+
+The script also runs locally, which helps when debugging a deploy. Its header lists the variables it needs:
+
+```sh
+bash .github/scripts/deploy-ftp.sh release
+```
+
+## Releases
+
+Every push to `main` that passes CI builds the installers on macOS, Windows and Linux and publishes them as the GitHub release `v<version>`. The version is `app/package.json`'s major and minor version, with the number of commits as the patch version (`node app/scripts/version.js`). Installed copies update themselves from the releases.
+
+The builds aren't signed. On macOS, the first launch needs System Settings › Privacy & Security › Open Anyway. On Windows, it needs SmartScreen's More info › Run anyway.
+
+## License
+
+Sodeli is licensed under the [Apache License 2.0](LICENSE), as PDFLion is. What it's made of allows that: its libraries are under permissive licences, except two with a weak copyleft, which binds only their own code. BlockNote's files stay under the MPL-2.0, and PHPMailer stays under the LGPL-2.1, unchanged in the server's `vendor/`.
+
+## Credits
+
+The app is built on:
+
+- [React](https://react.dev) by Meta (MIT)
+- [Mantine](https://mantine.dev) by Vitaly Rtishchev (MIT)
+- [Tabler Icons](https://tabler.io/icons) by Paweł Kuna, the app's icons and pages' icons (MIT)
+- [BlockNote](https://github.com/TypeCellOS/BlockNote) by TypeCell, the editor (MPL-2.0)
+- [TanStack Router](https://tanstack.com/router) by Tanner Linsley, which routes the app's paths (MIT)
+- [Day.js](https://day.js.org) by iamkun, for the date pickers (MIT)
+- [pdfmake](https://github.com/bpampuch/pdfmake) by Bartek Pampuch, which makes the PDF export (MIT)
+- [Temml](https://temml.org) by Ron Kok, which draws formulas (MIT)
+- [uqr](https://github.com/unjs/uqr) by Anthony Fu, the QR code that sets up two-factor login (MIT)
+- [Electron](https://www.electronjs.org) (MIT)
+- [electron-updater](https://github.com/electron-userland/electron-builder/tree/master/packages/electron-updater), which downloads and installs the desktop app's updates (MIT)
+
+The server is built on:
+
+- [Slim](https://www.slimframework.com) (MIT)
+- [Slim-Psr7](https://github.com/slimphp/Slim-Psr7) (MIT)
+- [PHP-DI](https://php-di.org) by Matthieu Napoli (MIT)
+- [PHPMailer](https://github.com/PHPMailer/PHPMailer), which sends emails (LGPL-2.1-only)
+- [WebAuthn](https://github.com/lbuchs/WebAuthn) by Lukas Buchs, for passkeys (MIT)
+
+The app's libraries include:
+
+- [Tiptap](https://tiptap.dev) (MIT)
+- [ProseMirror](https://prosemirror.net) by Marijn Haverbeke (MIT)
+- [prosemirror-highlight](https://github.com/ocavue/prosemirror-highlight) by ocavue (MIT)
+- [@handlewithcare/prosemirror-inputrules](https://www.npmjs.com/package/@handlewithcare/prosemirror-inputrules) (MIT)
+- [lib0](https://github.com/dmonad/lib0) by Kevin Jahns (MIT)
+- [Frimousse](https://frimousse.liveblocks.io) by Liveblocks, BlockNote's emoji picker, which the editor turns off (MIT)
+- [Emojibase](https://github.com/milesj/emojibase) by Miles Johnson, whose emoji names and search words are in BlockNote's emoji data (MIT)
+- [emoji-data](https://github.com/iamcal/emoji-data) by Cal Henderson, its emoji shortcodes (MIT)
+- [Unicode CLDR](https://cldr.unicode.org) by Unicode, its emoji names in German, French and Italian (Unicode-3.0)
+- [Floating UI](https://floating-ui.com) (MIT)
+- [tabbable](https://github.com/focus-trap/tabbable) by David Clark (MIT)
+- [react-remove-scroll, react-style-singleton, use-callback-ref, use-sidecar and get-nonce](https://github.com/theKashey/react-remove-scroll) by Anton Korzunov (MIT)
+- [react-number-format](https://github.com/s-yadav/react-number-format) by Sudhanshu Yadav (MIT)
+- [clsx](https://github.com/lukeed/clsx) by Luke Edwards (MIT)
+- [klona](https://github.com/lukeed/klona) by Luke Edwards (MIT)
+- [tslib](https://github.com/microsoft/tslib) by Microsoft (0BSD)
+- [fast-deep-equal](https://github.com/epoberezkin/fast-deep-equal) by Evgeny Poberezkin (MIT)
+- [QR Code generator](https://github.com/nayuki/QR-Code-generator) by Project Nayuki, which uqr's code is modified from (MIT)
+
+pdfmake includes:
+
+- [PDFKit](https://github.com/foliojs/pdfkit) by Devon Govett (MIT)
+- [fontkit](https://github.com/foliojs/fontkit) by Devon Govett (MIT)
+- [linebreak, png.js, restructure, unicode-properties, unicode-trie, dfa, tiny-inflate and brotli.js](https://github.com/foliojs) by Devon Govett (MIT)
+- [Roboto](https://github.com/googlefonts/roboto-classic) by Google, the PDF's font (Apache-2.0)
+- [xmldoc](https://github.com/nfarina/xmldoc) by Nick Farina, which reads SVG pictures (MIT)
+- [sax](https://github.com/isaacs/sax-js) by Isaac Z. Schlueter (BlueOak-1.0.0)
+- [fflate](https://github.com/101arrowz/fflate) by Arjun Barrett (MIT)
+- [noble-hashes and noble-ciphers](https://paulmillr.com/noble/) by Paul Miller (MIT)
+- [core-js](https://github.com/zloirock/core-js) by Denis Pushkarev (MIT)
+- [SWC's helpers](https://github.com/swc-project/swc) (Apache-2.0)
+- [buffer](https://github.com/feross/buffer) by Feross Aboukhadijeh (MIT)
+- [ieee754](https://github.com/feross/ieee754) by Feross Aboukhadijeh (BSD-3-Clause)
+- [base64-js](https://github.com/beatgammit/base64-js) by T. Jameson Little (MIT)
+- [events](https://github.com/browserify/events) by Browserify (MIT)
+- [process](https://github.com/defunctzombie/node-process) by Roman Shtylman (MIT)
+- [clone](https://github.com/pvorb/node-clone) by Paul Vorbach (MIT)
+- [FileSaver.js](https://github.com/eligrey/FileSaver.js) by Eli Grey (MIT)
+- [fromcodepoint](https://mths.be/fromcodepoint) by Mathias Bynens (MIT)
+- [webpack's runtime](https://webpack.js.org) (MIT)
+
+electron-updater includes:
+
+- [builder-util-runtime](https://github.com/electron-userland/electron-builder/tree/master/packages/builder-util-runtime) (MIT)
+- [debug](https://github.com/debug-js/debug) by TJ Holowaychuk and Josh Junon (MIT)
+- [ms](https://github.com/vercel/ms) by Vercel (MIT)
+- [sax](https://github.com/isaacs/sax-js) by Isaac Z. Schlueter, which reads the release feed (BlueOak-1.0.0)
+- [fs-extra](https://github.com/jprichardson/node-fs-extra) by JP Richardson (MIT)
+- [jsonfile](https://github.com/jprichardson/node-jsonfile) by JP Richardson (MIT)
+- [graceful-fs](https://github.com/isaacs/node-graceful-fs) by Isaac Z. Schlueter and Ben Noordhuis (BlueOak-1.0.0)
+- [universalify](https://github.com/RyanZim/universalify) by Ryan Zimmerman (MIT)
+- [js-yaml](https://github.com/nodeca/js-yaml) by Vitaly Puzrin, which reads the update files (MIT)
+- [argparse](https://github.com/nodeca/argparse) (Python-2.0)
+- [lazy-val](https://github.com/develar/lazy-val) by Vladimir Krivosheev (MIT)
+- [lodash.escaperegexp and lodash.isequal](https://lodash.com) by the JS Foundation (MIT)
+- [semver](https://github.com/npm/node-semver) by Isaac Z. Schlueter, which compares versions (ISC)
+- [tiny-typed-emitter](https://github.com/binier/tiny-typed-emitter) by Zurab Benashvili (MIT)
+
+Electron includes:
+
+- [Chromium](https://www.chromium.org) (BSD-3-Clause), and the third-party code listed in its `LICENSES.chromium.html`
+- [Node.js](https://nodejs.org) (MIT)
+- [Squirrel.Mac](https://github.com/Squirrel/Squirrel.Mac) by GitHub, which installs updates on macOS (MIT)
+- [Mantle](https://github.com/Mantle/Mantle) (MIT)
+- [ReactiveObjC](https://github.com/ReactiveCocoa/ReactiveObjC) (MIT)
+
+The server's libraries include:
+
+- [FastRoute](https://github.com/nikic/FastRoute) by Nikita Popov (BSD-3-Clause)
+- [PSR interfaces and http-message-util](https://www.php-fig.org) by PHP-FIG (MIT)
+- [Invoker](https://github.com/PHP-DI/Invoker) by PHP-DI (MIT)
+- [serializable-closure](https://github.com/laravel/serializable-closure) by Laravel (MIT)
+- [getallheaders](https://github.com/ralouphie/getallheaders) by Ralph Khattar (MIT)
+- [polyfill-ctype](https://github.com/symfony/polyfill-ctype) by Symfony (MIT)
+
+Sodeli is built and tested with:
+
+- [Vite](https://vite.dev) by Evan You (MIT)
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react) (MIT)
+- [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile) by Richard Tallent (MIT)
+- [TypeScript](https://www.typescriptlang.org) by Microsoft (Apache-2.0)
+- [ESLint](https://eslint.org) (MIT)
+- [typescript-eslint](https://typescript-eslint.io) (MIT)
+- [eslint-plugin-react-hooks](https://github.com/facebook/react/tree/main/packages/eslint-plugin-react-hooks) by Meta (MIT)
+- [eslint-plugin-react-refresh](https://github.com/ArnaudBarre/eslint-plugin-react-refresh) by Arnaud Barré (MIT)
+- [globals](https://github.com/sindresorhus/globals) by Sindre Sorhus (MIT)
+- [Prettier](https://prettier.io) (MIT)
+- [Vitest](https://vitest.dev) (MIT)
+- [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) by Jeremy Scheff (Apache-2.0)
+- [Playwright](https://playwright.dev) by Microsoft (Apache-2.0)
+- [PostCSS](https://postcss.org) by Andrey Sitnik (MIT)
+- [postcss-preset-mantine](https://github.com/mantinedev/postcss-preset-mantine) (MIT)
+- [postcss-simple-vars](https://github.com/postcss/postcss-simple-vars) by Andrey Sitnik (MIT)
+- [concurrently](https://github.com/open-cli-tools/concurrently) by Kimmo Brunfeldt (MIT)
+- [wait-on](https://github.com/jeffbski/wait-on) by Jeff Barczewski (MIT)
+- [electron-builder](https://www.electron.build) (MIT)
+- [NSIS](https://nsis.sourceforge.io), which electron-builder uses for the Windows installer (Zlib)
+- [fpm](https://github.com/jordansissel/fpm) by Jordan Sissel, which electron-builder uses for the Linux package (MIT)
+- [Composer](https://getcomposer.org) (MIT)
+- [PHPUnit](https://phpunit.de) by Sebastian Bergmann (BSD-3-Clause)
+- [PHPStan](https://phpstan.org) (MIT)
+- [PHP CS Fixer](https://cs.symfony.com) (MIT)
+- [MySQL](https://www.mysql.com) by Oracle, the database of development and the tests (GPL-2.0-only)
+- [setup-php](https://github.com/shivammathur/setup-php) by Shivam Mathur, which sets up PHP there (MIT)
+- [actions/checkout, setup-node, cache, upload-artifact and download-artifact](https://github.com/actions) by GitHub, which run the tests and builds on GitHub Actions (MIT)
+- [GitHub CLI](https://cli.github.com) by GitHub, with which CI publishes the releases (MIT)
+- [lftp](https://lftp.yar.ru) by Alexander Lukyanov, which deploys the server over FTP (GPL-3.0-or-later)
+- [Xvfb](https://gitlab.freedesktop.org/xorg/xserver) by X.Org, the virtual display the end-to-end tests run on in CI (MIT)
+
+The licence texts ship with each part: the server's libraries' in `vendor/`, Electron's in the desktop app's `LICENSE.electron.txt`, and Chromium's in `LICENSES.chromium.html`. About Sodeli (the ⓘ at the sidebar's foot) lists the same projects under Licences.

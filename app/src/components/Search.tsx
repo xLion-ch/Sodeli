@@ -1,0 +1,165 @@
+import { Badge, Group, Highlight, Kbd, Modal, NavLink, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
+import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
+import { IconSearch } from "@tabler/icons-react";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { t } from "../i18n";
+import { format } from "../shortcuts/keys";
+import { apple, useShortcut } from "../shortcuts/useShortcut";
+import { searchPages, type SearchResult } from "../store/search";
+import { listSpaces } from "../store/spaces";
+import { useLocalQuery, useStore } from "../store/useStore";
+import { PageIcon } from "./PageIcon";
+import { pageTitle } from "./pageTitle";
+import { spaceLabel } from "./spaceName";
+
+/**
+ * Search, in the sidebar and with Mod+K (Cmd+K on Apple's systems, Ctrl+K elsewhere): the pages of every space on
+ * this device whose title or text has every word typed, found in the local store, so it works offline. Arrows choose a
+ * result, Enter opens it. Home has the same search on the page itself (SearchPanel, `inline`).
+ */
+export function Search() {
+  const [opened, { open, close }] = useDisclosure();
+  useShortcut("search", open);
+
+  return (
+    <>
+      <NavLink
+        component="button"
+        label={t("search.title")}
+        leftSection={<IconSearch size={16} stroke={1.5} />}
+        rightSection={
+          <Kbd size="xs" visibleFrom="sm">
+            {format("Mod+K", apple)}
+          </Kbd>
+        }
+        onClick={open}
+        py={6}
+        style={{ borderRadius: "var(--mantine-radius-sm)" }}
+      />
+      <Modal opened={opened} onClose={close} withCloseButton={false} size="lg" padding={0} yOffset="10vh">
+        {opened && <SearchPanel onDone={close} />}
+      </Modal>
+    </>
+  );
+}
+
+/** The search's field and its results: in the dialog, or `inline` in a page, as Home has it. */
+export function SearchPanel({ onDone, inline = false }: { onDone?: () => void; inline?: boolean }) {
+  const store = useStore();
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+  const [debounced] = useDebouncedValue(query, 150);
+  const [results, setResults] = useState<{ query: string; found: SearchResult[] }>({ query: "", found: [] });
+  const [selected, setSelected] = useState(0);
+  const spaces = useLocalQuery(listSpaces, []);
+
+  useEffect(() => {
+    if (!spaces) return;
+    let current = true;
+    void searchPages(
+      store,
+      spaces.map((space) => space.id),
+      debounced,
+    ).then((found) => {
+      if (!current) return;
+      setResults({ query: debounced, found });
+      setSelected(0);
+    });
+    return () => {
+      current = false;
+    };
+  }, [store, spaces, debounced]);
+
+  const openResult = (result: SearchResult) => {
+    onDone?.();
+    void navigate({ to: "/spaces/$space/pages/$page", params: { space: result.page.space, page: result.page.id } });
+  };
+  // Enter right after typing: the results may still be the last query's, so it searches for what's typed first.
+  const openSelected = async () => {
+    if (results.query === query) {
+      if (results.found[selected]) openResult(results.found[selected]);
+      return;
+    }
+    const [first] = await searchPages(
+      store,
+      (spaces ?? []).map((space) => space.id),
+      query,
+    );
+    if (first) openResult(first);
+  };
+  const words = results.query.split(/\s+/).filter(Boolean);
+  const names = new Map(spaces?.map((space) => [space.id, spaceLabel(space)]));
+
+  return (
+    <Stack gap={0}>
+      <TextInput
+        size="md"
+        variant={inline ? "default" : "unstyled"}
+        px={inline ? 0 : "md"}
+        py={inline ? 0 : 4}
+        autoFocus={!inline}
+        aria-label={t("search.title")}
+        placeholder={t("search.placeholder")}
+        leftSection={<IconSearch size={18} />}
+        value={query}
+        onChange={(event) => setQuery(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") setSelected((index) => Math.min(index + 1, results.found.length - 1));
+          else if (event.key === "ArrowUp") setSelected((index) => Math.max(index - 1, 0));
+          else if (event.key === "Enter") void openSelected();
+          else return;
+          event.preventDefault();
+        }}
+        style={inline ? undefined : { borderBottom: "1px solid var(--mantine-color-default-border)" }}
+      />
+      {words.length > 0 && (
+        <Stack
+          gap={2}
+          p="xs"
+          mah={inline ? undefined : "60vh"}
+          style={{ overflowY: "auto" }}
+          role="listbox"
+          aria-label={t("search.results")}
+        >
+          {results.found.length === 0 && (
+            <Text size="sm" c="dimmed" p="sm">
+              {t("search.none")}
+            </Text>
+          )}
+          {results.found.map((result, index) => (
+            <UnstyledButton
+              key={`${result.page.space}/${result.page.id}`}
+              role="option"
+              aria-selected={index === selected}
+              onClick={() => openResult(result)}
+              onMouseMove={() => setSelected(index)}
+              p="xs"
+              style={{
+                borderRadius: "var(--mantine-radius-sm)",
+                background: index === selected ? "var(--mantine-color-default-hover)" : undefined,
+              }}
+            >
+              <Group gap="xs" wrap="nowrap">
+                <PageIcon icon={result.page.icon} database={result.page.kind === "database"} />
+                <Highlight highlight={words} size="sm" fw={500} truncate style={{ flex: 1 }}>
+                  {pageTitle(result.page)}
+                </Highlight>
+                {(spaces?.length ?? 0) > 1 && (
+                  <Badge size="xs" variant="light" color="gray">
+                    {names.get(result.page.space)}
+                  </Badge>
+                )}
+              </Group>
+              {result.snippet && (
+                <Highlight highlight={words} size="xs" c="dimmed" lineClamp={2} pl={24}>
+                  {result.snippet}
+                </Highlight>
+              )}
+            </UnstyledButton>
+          ))}
+        </Stack>
+      )}
+    </Stack>
+  );
+}

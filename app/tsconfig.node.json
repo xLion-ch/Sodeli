@@ -1,0 +1,23 @@
+{
+  // Vite's and Playwright's configs, the main process's tests, which Vitest runs from the sources, and the
+  // end-to-end tests, which Playwright runs.
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noUncheckedIndexedAccess": true
+  },
+  "include": ["vite.config.ts", "playwright.config.ts", "electron/**/*.test.ts", "e2e/**/*.ts"]
+}

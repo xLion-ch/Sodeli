@@ -1,0 +1,128 @@
+import { _electron as electron, type Browser, expect, type ElectronApplication, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { APP_DIR, SERVER_CONFIG, SETUP_CODE, TMP_DIR } from "./env";
+
+export const ADMIN = { name: "Ada", email: "ada@example.com", password: "a long password" };
+
+/** An empty, migrated database: every test starts from a fresh server, without users. */
+export function resetDatabase(): void {
+  execFileSync("php", [path.join(APP_DIR, "e2e/support/reset-database.php")], {
+    env: { ...process.env, SODELI_CONFIG: SERVER_CONFIG },
+    stdio: "inherit",
+  });
+}
+
+/** Makes the admin on the setup screen, which a fresh server opens on. */
+export async function setUpAdmin(page: Page, path = "/"): Promise<void> {
+  await page.goto(path);
+  await expect(page).toHaveURL(/\/setup$/);
+  await page.getByLabel("Setup code").fill(SETUP_CODE);
+  await page.getByLabel("Name").fill(ADMIN.name);
+  await page.getByLabel("Email address").fill(ADMIN.email);
+  await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+  await page.getByRole("button", { name: "Create the admin account" }).click();
+  await expect(page.getByText(`Welcome, ${ADMIN.name}`)).toBeVisible();
+}
+
+export async function logIn(page: Page, email = ADMIN.email, password = ADMIN.password): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+}
+
+export async function logOut(page: Page, name = ADMIN.name): Promise<void> {
+  await page.getByRole("button", { name: new RegExp(name) }).click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+}
+
+/**
+ * Makes another account with the admin's invitation link, from the admin's page in settings, and answers its page,
+ * logged in, in a browser context of its own.
+ */
+export async function invite(admin: Page, browser: Browser, name: string, email: string): Promise<Page> {
+  await admin.goto("/settings");
+  await admin.getByRole("button", { name: "Create link" }).click();
+  const link = await admin.locator("input[readonly]").inputValue();
+  const guest = await (await browser.newContext()).newPage();
+  await guest.goto(link);
+  await guest.getByLabel("Name").fill(name);
+  await guest.getByLabel("Email address").fill(email);
+  await guest.getByLabel("Password", { exact: true }).fill("another long password");
+  await guest.getByRole("button", { name: "Create account" }).click();
+  await expect(guest.getByText(`Welcome, ${name}`)).toBeVisible();
+  return guest;
+}
+
+/** The OTP an authenticator app shows for a base32 secret now, or `steps` time steps later (RFC 6238). */
+export function totp(secret: string, steps = 0): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const bits = [...secret.replace(/\s/g, "")]
+    .map((char) => alphabet.indexOf(char).toString(2).padStart(5, "0"))
+    .join("");
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + steps));
+  const hmac = createHmac("sha1", key).update(counter).digest();
+  const offset = hmac[19]! & 0x0f;
+  return String((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+/** A passkey for the page, as Touch ID or Windows Hello would be: Chromium's virtual authenticator. */
+export async function addVirtualAuthenticator(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+}
+
+/** Adds a passkey in the settings of the logged-in page. */
+export async function addPasskey(page: Page): Promise<void> {
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(/^Added /)).toBeVisible();
+}
+
+/**
+ * Outside CI, the desktop app runs in the background (background.cjs): invisible windows that never take the focus,
+ * so the tests leave the computer usable meanwhile. SODELI_E2E_FOREGROUND=1 shows them, as on CI.
+ */
+const BACKGROUND_ARGS =
+  process.env.CI || process.env.SODELI_E2E_FOREGROUND ? [] : ["-r", path.join(APP_DIR, "e2e/support/background.cjs")];
+
+/**
+ * The desktop app, from the build (npm run build), with a userData folder of its own, and in English whatever the
+ * system's language. `settings` goes into its settings.json first; `existingUserData` starts it again on an earlier
+ * launch's.
+ */
+export async function launchDesktop(
+  settings?: Record<string, unknown>,
+  existingUserData?: string,
+): Promise<{ app: ElectronApplication; page: Page; userData: string }> {
+  fs.mkdirSync(TMP_DIR, { recursive: true });
+  const userData = existingUserData ?? fs.mkdtempSync(path.join(TMP_DIR, "user-data-"));
+  if (settings || !existingUserData) {
+    fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify(settings ?? {}));
+  }
+  const app = await electron.launch({
+    args: [...BACKGROUND_ARGS, APP_DIR, `--user-data-dir=${userData}`, "--lang=en-US"],
+    cwd: APP_DIR,
+  });
+  return { app, page: await app.firstWindow(), userData };
+}

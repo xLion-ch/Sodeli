@@ -1,0 +1,26 @@
+.DS_Store
+node_modules/
+# Notes and scratch files that stay on this machine.
+local/
+
+# app/: Vite's single-file build, the compiled main process, and electron-builder's output
+app/dist/
+app/dist-electron/
+app/release/
+
+# server/: what lives only on a machine or a server
+server/vendor/
+server/config.php
+server/ui/
+server/VERSION
+server/var/*
+!server/var/.gitkeep
+
+# What CI's deploy job assembles
+/release/
+/app-build/
+
+# app/e2e/: the end-to-end tests' config.php and user data, and Playwright's reports
+app/e2e/.tmp/
+app/test-results/
+app/playwright-report/

@@ -1,0 +1,50 @@
+/* The line beside nested blocks (BlockNote's own, style.css), fainter: it guides, the text speaks. */
+.bn-container
+  .bn-block-group
+  .bn-block:not(:has(.bn-toggle-wrapper))
+  .bn-block-group
+  .bn-block-outer:not([data-prev-depth-changed])::before {
+  border-left-color: color-mix(in srgb, var(--bn-colors-side-menu) 35%, transparent);
+}
+
+/* A done task's due date says nothing urgent any more (DueDateView). */
+[data-content-type="checkListItem"][data-checked="true"] [data-due] {
+  color: var(--mantine-color-dimmed) !important;
+}
+
+/* Done tasks out of sight, with what's nested in them, as the account's preferences say (PageEditor). */
+.sodeli-hide-done
+  .bn-block-outer:has(> .bn-block > .bn-block-content[data-content-type="checkListItem"][data-checked="true"]) {
+  display: none;
+}
+
+/* Inline code as a slight badge, as Mantine's Code is. */
+.bn-container .bn-inline-content code {
+  font-size: 0.875em;
+  padding: 0.1em 0.35em;
+  border-radius: var(--mantine-radius-sm);
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  border: 1px solid var(--mantine-color-default-border);
+}
+
+/* Headings stay below the page's title (PageScreen: Mantine's h1 size): BlockNote's own go up to 3em. */
+.bn-container [data-content-type="heading"] {
+  --level: calc(var(--mantine-h1-font-size) * 0.85);
+}
+.bn-container [data-content-type="heading"][data-level="2"] {
+  --level: var(--mantine-h3-font-size);
+}
+.bn-container [data-content-type="heading"][data-level="3"] {
+  --level: var(--mantine-h4-font-size);
+}
+
+/*
+ * On a phone, the page's frame (AppShell's and the Container's padding, 32px) is narrower than the room BlockNote keeps
+ * beside the text for its handles (54px): the editor reaches out only as far as the screen's edges (PageScreen,
+ * SharedScreen), and keeps as much room inside, so that nothing is wider than the screen.
+ */
+@media (max-width: 48em) {
+  [data-editor-frame] .bn-editor {
+    padding-inline: 32px;
+  }
+}

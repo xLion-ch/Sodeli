@@ -1,0 +1,186 @@
+import {
+  Anchor,
+  Badge,
+  Center,
+  Checkbox,
+  Container,
+  Group,
+  SegmentedControl,
+  Select,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
+import { IconCalendarDue, IconSearch } from "@tabler/icons-react";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { PageIcon } from "../components/PageIcon";
+import { pageTitle } from "../components/pageTitle";
+import { spaceLabel } from "../components/spaceName";
+import { dayString } from "../database/dates";
+import { language, t } from "../i18n";
+import { dueState, formatDue } from "../store/due";
+import { listSpaces } from "../store/spaces";
+import {
+  DEFAULT_FILTER,
+  filterTasks,
+  listTasks,
+  setTaskChecked,
+  type Task,
+  type TaskDue,
+  type TaskFilter,
+  type TaskSort,
+  type TaskStatus,
+} from "../store/tasks";
+import { useLocalQuery, useStore } from "../store/useStore";
+
+const DUE_COLORS = { overdue: "red", today: "orange", later: "gray" } as const;
+
+/**
+ * "/tasks": every space's tasks (check list items) in one list, filtered by status, due date, space and words, and
+ * sorted by due date, page or text. A task is checked here as in its page, and its page opens from it.
+ */
+export function TasksScreen() {
+  const store = useStore();
+  const tasks = useLocalQuery(listTasks, []);
+  const spaces = useLocalQuery(listSpaces, []);
+  const [filter, setFilter] = useState<TaskFilter>(DEFAULT_FILTER);
+  const set = (change: Partial<TaskFilter>) => setFilter((current) => ({ ...current, ...change }));
+  const now = new Date();
+  const shown = tasks ? filterTasks(tasks, filter, dayString(now), now.getTime()) : [];
+
+  return (
+    <Container size="md" px={0}>
+      <Stack gap="lg">
+        <Title order={2}>{t("tasks.title")}</Title>
+        <Group gap="sm" align="flex-end" wrap="wrap">
+          <SegmentedControl
+            aria-label={t("tasks.status")}
+            value={filter.status}
+            onChange={(status) => set({ status: status as TaskStatus })}
+            data={[
+              { value: "open", label: t("tasks.open") },
+              { value: "done", label: t("tasks.done") },
+              { value: "all", label: t("tasks.all") },
+            ]}
+          />
+          <Select
+            label={t("tasks.due")}
+            value={filter.due}
+            onChange={(due) => due && set({ due: due as TaskDue })}
+            allowDeselect={false}
+            w={170}
+            data={[
+              { value: "any", label: t("tasks.dueAny") },
+              { value: "overdue", label: t("tasks.dueOverdue") },
+              { value: "today", label: t("tasks.dueToday") },
+              { value: "week", label: t("tasks.dueWeek") },
+              { value: "dated", label: t("tasks.dueDated") },
+              { value: "none", label: t("tasks.dueNone") },
+            ]}
+          />
+          {spaces && spaces.length > 1 && (
+            <Select
+              label={t("tasks.space")}
+              value={filter.space ?? ""}
+              onChange={(space) => set({ space: space || null })}
+              allowDeselect={false}
+              w={170}
+              data={[
+                { value: "", label: t("tasks.allSpaces") },
+                ...spaces.map((space) => ({ value: space.id, label: spaceLabel(space) })),
+              ]}
+            />
+          )}
+          <Select
+            label={t("tasks.sort")}
+            value={filter.sort}
+            onChange={(sort) => sort && set({ sort: sort as TaskSort })}
+            allowDeselect={false}
+            w={150}
+            data={[
+              { value: "due", label: t("tasks.sortDue") },
+              { value: "page", label: t("tasks.sortPage") },
+              { value: "text", label: t("tasks.sortText") },
+            ]}
+          />
+          <TextInput
+            aria-label={t("tasks.filter")}
+            placeholder={t("tasks.filter")}
+            leftSection={<IconSearch size={16} />}
+            value={filter.query}
+            onChange={(event) => set({ query: event.currentTarget.value })}
+            style={{ flex: 1, minWidth: 160 }}
+          />
+        </Group>
+        {tasks && shown.length === 0 ? (
+          <Center py="xl">
+            <Text c="dimmed">{tasks.length === 0 ? t("tasks.none") : t("tasks.noneShown")}</Text>
+          </Center>
+        ) : (
+          <Stack gap={4} data-tasks>
+            {shown.map((task) => (
+              <TaskRow
+                key={`${task.space}/${task.id}`}
+                task={task}
+                now={now}
+                onCheck={(checked) => void setTaskChecked(store, task.space, task.id, checked)}
+              />
+            ))}
+          </Stack>
+        )}
+      </Stack>
+    </Container>
+  );
+}
+
+function TaskRow({ task, now, onCheck }: { task: Task; now: Date; onCheck: (checked: boolean) => void }) {
+  const state = task.due ? dueState(task.due, now) : null;
+  return (
+    <Group gap="sm" wrap="nowrap" align="flex-start" py={6} data-task={task.id}>
+      <Checkbox
+        mt={2}
+        checked={task.checked}
+        disabled={!task.editable}
+        onChange={(event) => onCheck(event.currentTarget.checked)}
+        aria-label={task.text || t("tasks.untitled")}
+      />
+      <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
+        <Text
+          size="sm"
+          td={task.checked ? "line-through" : undefined}
+          c={task.checked ? "dimmed" : task.text === "" ? "dimmed" : undefined}
+        >
+          {task.text || t("tasks.untitled")}
+        </Text>
+        <Group gap="xs" wrap="nowrap">
+          <Anchor
+            size="xs"
+            c="dimmed"
+            renderRoot={(props) => (
+              <Link to="/spaces/$space/pages/$page" params={{ space: task.space, page: task.page.id }} {...props} />
+            )}
+          >
+            <Group gap={4} wrap="nowrap">
+              <PageIcon icon={task.page.icon} size={12} database={task.page.kind === "database"} />
+              {pageTitle(task.page)}
+            </Group>
+          </Anchor>
+        </Group>
+      </Stack>
+      {task.due && state && (
+        <Badge
+          variant="light"
+          color={task.checked ? "gray" : DUE_COLORS[state]}
+          leftSection={<IconCalendarDue size={12} />}
+          tt="none"
+          style={{ flexShrink: 0 }}
+          data-due-state={state}
+        >
+          {formatDue(task.due, now, language)}
+        </Badge>
+      )}
+    </Group>
+  );
+}

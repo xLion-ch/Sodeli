@@ -1,0 +1,51 @@
+{
+    "name": "xlion-ch/sodeli-server",
+    "description": "Sodeli's server: the Slim API at /api, and the bundled app at every other path",
+    "type": "project",
+    "license": "Apache-2.0",
+    "require": {
+        "php": "^8.3",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "ext-openssl": "*",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "lbuchs/webauthn": "^2.2",
+        "php-di/php-di": "^7.1",
+        "phpmailer/phpmailer": "^7.3",
+        "slim/psr7": "^1.8",
+        "slim/slim": "^4.16"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "phpstan/phpstan": "^2.3",
+        "phpunit/phpunit": "^12.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Sodeli\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Sodeli\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "platform": {
+            "php": "8.3.0"
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "serve": [
+            "Composer\\Config::disableProcessTimeout",
+            "php -S localhost:8080 -t public public/index.php"
+        ],
+        "migrate": "php bin/migrate.php",
+        "test": "phpunit",
+        "stan": "phpstan analyse --memory-limit=1G",
+        "cs": "php-cs-fixer fix --dry-run --diff",
+        "cs:fix": "php-cs-fixer fix"
+    }
+}

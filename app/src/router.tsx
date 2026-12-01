@@ -1,0 +1,166 @@
+import { createRootRoute, createRoute, createRouter, isRedirect, Outlet, redirect } from "@tanstack/react-router";
+import { api, ApiError } from "./api/client";
+import { getSession } from "./auth/session";
+import { desktop, needsServer } from "./desktop";
+import { DesktopLogin } from "./screens/DesktopLogin";
+import { Home } from "./screens/Home";
+import { Join } from "./screens/Join";
+import { LoggedIn } from "./screens/LoggedIn";
+import { Login } from "./screens/Login";
+import { NotFound } from "./screens/NotFound";
+import { PageScreen } from "./screens/PageScreen";
+import { Server } from "./screens/Server";
+import { Settings } from "./screens/settings/Settings";
+import { Setup } from "./screens/Setup";
+import { SharedScreen } from "./screens/SharedScreen";
+import { TasksScreen } from "./screens/TasksScreen";
+
+/**
+ * The app's paths. The server answers every path outside /api with the app (UiAction), and the desktop app every
+ * path of sodeli://app/ (protocol.ts), so the router owns them all. Routes are made in code, not from files, and
+ * none is loaded lazily: the build is one index.html.
+ */
+const rootRoute = createRootRoute({
+  component: Outlet,
+  notFoundComponent: NotFound,
+});
+
+/** Every screen that needs a login. Without one: the setup on a fresh server, else the login. */
+const loggedInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "logged-in",
+  beforeLoad: async () => {
+    if (getSession()) return;
+    if (await needsServer()) throw redirect({ to: "/server" });
+    const status = await api.setupStatus().catch(() => null);
+    throw redirect({ to: status?.needed ? "/setup" : "/login" });
+  },
+  component: LoggedIn,
+});
+
+const homeRoute = createRoute({
+  getParentRoute: () => loggedInRoute,
+  path: "/",
+  component: Home,
+});
+
+const pageRoute = createRoute({
+  getParentRoute: () => loggedInRoute,
+  path: "/spaces/$space/pages/$page",
+  component: PageScreen,
+});
+
+const settingsRoute = createRoute({
+  getParentRoute: () => loggedInRoute,
+  path: "/settings",
+  component: Settings,
+});
+
+const tasksRoute = createRoute({
+  getParentRoute: () => loggedInRoute,
+  path: "/tasks",
+  component: TasksScreen,
+});
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/login",
+  beforeLoad: async () => {
+    if (getSession()) throw redirect({ to: "/" });
+    if (await needsServer()) throw redirect({ to: "/server" });
+  },
+  // The desktop app's server, which the login names; null in a browser.
+  loader: async () => (desktop ? (await desktop.server.get()).url : null),
+  component: Login,
+});
+
+const joinRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/join/$token",
+  loader: async ({ params, abortController }) => {
+    try {
+      const { invitedBy } = await api.joinStatus(params.token, abortController.signal);
+      return { kind: "open", invitedBy } as const;
+    } catch (error) {
+      return error instanceof ApiError ? ({ kind: "invalid" } as const) : ({ kind: "offline" } as const);
+    }
+  },
+  component: Join,
+});
+
+/** In the browser: a passkey login for the desktop app, which opens it. */
+const desktopLoginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/desktop-login",
+  validateSearch: (search: Record<string, unknown>) => ({
+    state: typeof search.state === "string" ? search.state : "",
+    challenge: typeof search.challenge === "string" ? search.challenge : "",
+  }),
+  component: DesktopLogin,
+});
+
+/** The desktop app's server, before logging in to it. */
+const serverRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/server",
+  beforeLoad: () => {
+    if (!desktop || getSession()) throw redirect({ to: "/" });
+  },
+  loader: async () => (desktop ? desktop.server.get() : { url: null, suggestion: null }),
+  component: Server,
+});
+
+const setupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/setup",
+  beforeLoad: async () => {
+    if (await needsServer()) throw redirect({ to: "/server" });
+  },
+  // The setup's state, or null when the server can't be reached.
+  loader: async () => {
+    try {
+      const status = await api.setupStatus();
+      if (!status.needed) throw redirect({ to: "/" });
+      return status;
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      return null;
+    }
+  },
+  component: Setup,
+});
+
+/** A read-only link, for anyone who has it: its page, then the subpages it shows. No login. */
+const sharedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/shared/$token",
+  component: SharedScreen,
+});
+
+const sharedIndexRoute = createRoute({
+  getParentRoute: () => sharedRoute,
+  path: "/",
+});
+
+const sharedPageRoute = createRoute({
+  getParentRoute: () => sharedRoute,
+  path: "$page",
+});
+
+const routeTree = rootRoute.addChildren([
+  loggedInRoute.addChildren([homeRoute, pageRoute, settingsRoute, tasksRoute]),
+  loginRoute,
+  joinRoute,
+  desktopLoginRoute,
+  serverRoute,
+  setupRoute,
+  sharedRoute.addChildren([sharedIndexRoute, sharedPageRoute]),
+]);
+
+export const router = createRouter({ routeTree });
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}

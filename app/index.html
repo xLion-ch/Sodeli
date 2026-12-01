@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- viewport-fit=cover: the web app on the Home Screen runs under the iPhone's status bar (src/safeArea.ts). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- The web app, installed: public/manifest.webmanifest and public/app-icons/, served beside sw.js. vite-ignore keeps
+         their paths from the root: the single-file build makes every other URL relative, for the desktop app. -->
+    <link vite-ignore rel="manifest" href="/manifest.webmanifest" />
+    <link vite-ignore rel="icon" type="image/png" sizes="192x192" href="/app-icons/icon-192.png" />
+    <link vite-ignore rel="apple-touch-icon" href="/app-icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Sodeli" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Sodeli</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

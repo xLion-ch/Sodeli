@@ -1,0 +1,21 @@
+/* A database table's cell with the keyboard's focus, between edits (TableView). */
+[data-database-table] td[data-cell]:focus {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+/* A property's name on a row's page, which opens its settings (RowProperties). */
+[data-row-properties] [data-property-name]:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+/* A row's title in a table, whose pencil shows where a pointer hovers the row (Cell's TitleCell). */
+@media (hover: hover) {
+  [data-database-table] tr .sodeli-title-cell [data-rename] {
+    opacity: 0;
+  }
+  [data-database-table] tr:hover .sodeli-title-cell [data-rename],
+  [data-database-table] .sodeli-title-cell [data-rename]:focus-visible {
+    opacity: 1;
+  }
+}

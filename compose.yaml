@@ -1,0 +1,24 @@
+# MySQL for local development and the server's tests: docker compose up -d
+# The app (npm run dev in app/) and the server (composer serve in server/) run on the host.
+services:
+  mysql:
+    image: mysql:8.4
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: sodeli
+      MYSQL_USER: sodeli
+      MYSQL_PASSWORD: sodeli
+    ports:
+      - "${SODELI_MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql:/var/lib/mysql
+      # Creates sodeli_test for the server's tests, on the first start only.
+      - ./docker/mysql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      retries: 30
+
+volumes:
+  mysql:

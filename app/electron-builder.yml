@@ -1,0 +1,66 @@
+appId: io.github.xlion-ch.sodeli
+productName: Sodeli
+# Sodeli-0.1.12-mac-arm64.dmg, Sodeli-0.1.12-win-x64.exe, Sodeli-0.1.12-linux-amd64.deb, …
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+directories:
+  buildResources: resources
+  # Not dist/, which is Vite's.
+  output: release
+# Vite bundles React, Mantine and the rest into dist/index.html, so they are devDependencies and stay out of
+# app.asar. Only "dependencies" (electron-updater) are packed from node_modules.
+files:
+  - dist/index.html
+  - dist-electron/**
+  - package.json
+# Where the releases are. With it, every build writes the update files next to its installers (latest-mac.yml,
+# latest.yml, latest-linux.yml, and the .blockmap files), and app-update.yml into the app's resources, which tells
+# electron-updater where to look. CI builds with --publish never, and its release job publishes.
+publish:
+  provider: github
+  owner: xLion-ch
+  repo: Sodeli
+# sodeli:// links, which carry a passkey login from the browser to the app (electron/handoff.ts). macOS and Linux
+# read them from here; on Windows, the app registers itself as it starts.
+protocols:
+  - name: Sodeli
+    schemes: [sodeli]
+mac:
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  # No Developer ID and no notarization, as with PDFLion, but signed ad hoc: Apple silicon runs only signed code,
+  # and flipping the fuses changes the Electron binary.
+  identity: "-"
+  hardenedRuntime: true
+# Makes the Mac app's designated requirement its bundle ID, so that Squirrel.Mac installs the next build as an update.
+afterSign: ./scripts/after-sign.js
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+# A .deb for Ubuntu and Linux Mint, as with PDFLion: no AppImage, which can't carry Chromium's setuid sandbox helper.
+linux:
+  target:
+    - target: deb
+      arch: [x64]
+  category: Office
+  icon: icon.svg
+  executableName: sodeli
+  # Names the .desktop file after desktopName in package.json, which Electron uses as the Wayland app ID and X11
+  # WM_CLASS, so the dock groups windows with their launcher.
+  syncDesktopName: true
+  synopsis: Pages, notes and databases on your own server
+  description: Pages, notes and databases on your own server
+  maintainer: "xLion-ch <181110832+xLion-ch@users.noreply.github.com>"
+# Electron's compile-time switches, flipped in the packaged binary.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  enableCookieEncryption: true
+  grantFileProtocolExtraPrivileges: false

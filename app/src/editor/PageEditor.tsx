@@ -1,0 +1,303 @@
+import { BlockNoteView } from "@blocknote/mantine";
+import { matches } from "../shortcuts/keys";
+import { apple } from "../shortcuts/useShortcut";
+import {
+  FilePanelController,
+  FormattingToolbarController,
+  SideMenuController,
+  SuggestionMenuController,
+  useCreateBlockNote,
+} from "@blocknote/react";
+import { useComputedColorScheme } from "@mantine/core";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  type Ref,
+  useCallback,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { createPortal } from "react-dom";
+import { OpenInTab } from "../components/useTabs";
+import { InlineDatabaseView } from "../database/InlineDatabaseView";
+import { loadAccountSettings } from "../store/accountSettings";
+import { createDatabase } from "../store/databases";
+import { useFileServer, usePageRoute } from "../store/viewing";
+import { type BlockState, loadBlocks, toDocument } from "../store/blocks";
+import { DEFAULT_CONFIG, isFileBlock, loadServerConfig } from "../store/serverConfig";
+import type { LocalStore } from "../store/store";
+import { useLocalQuery, useStore } from "../store/useStore";
+import { type DueChip, setChipDate, setDueContext } from "./dueDates";
+import { DUE_TRIGGER, dueMenuItems, dueMenuOpens } from "./dueMenu";
+import { DuePicker } from "./DuePicker";
+import { EditorFiles, setEditorFiles } from "./files";
+import { FileFormattingToolbar, UploadOnlyFilePanel } from "./fileUi";
+import { InlineDatabases, setInlineDatabases } from "./inlineDatabases";
+import { linkBlockMenuItems, linkMenuItems } from "./linkMenu";
+import { inlineMathTyping, leaveInlineMath, mathArrowKeys, type MathChip, setChipLatex, setMathContext } from "./math";
+import { MathEditor } from "./MathEditor";
+import { PageSideMenu } from "./blockMenu";
+import { DICTIONARY, THEMES } from "./look";
+import { PageSync } from "./pageSync";
+import { PageTitles, setLinkContext } from "./pageTitles";
+import { type Schema, schema } from "./schema";
+import { filterItems, LINK_BLOCK_TRIGGER, LINK_TRIGGER, slashMenuItems } from "./slashMenu";
+import { SuggestionList } from "./SuggestionList";
+
+/**
+ * A page's blocks in BlockNote, with its Markdown shortcuts ("# ", "- ", "[] ", "> ", "```", "---"…), a slash menu of
+ * the blocks (slashMenu.tsx), "@" for links to other pages in the text and "[[" for a block linking to one (linkMenu.tsx), "!" in a task for its due date (dueMenu.tsx), `$…$` for a formula (math.ts), and files added by the slash menu, pasting or
+ * dropping them (files.ts). Checked tasks hide, with what's nested in them, while the account's preferences say so. They load from the local store as the page opens; then every change goes into the
+ * store, and every change in the store from elsewhere comes into the editor (pageSync.ts).
+ */
+export function PageEditor({
+  space,
+  page,
+  editable,
+  focus,
+}: {
+  space: string;
+  page: string;
+  editable: boolean;
+  /** Set to move the cursor to the start of the content, as Enter in the title does. */
+  focus?: Ref<() => void>;
+}) {
+  const store = useStore();
+  const [initial, setInitial] = useState<BlockState>();
+  // The account's preference, the same on its devices: done tasks out of sight.
+  const hideDone = useLocalQuery(loadAccountSettings, [])?.hideCompletedTasks === true;
+
+  useEffect(() => {
+    let current = true;
+    void loadBlocks(store, space, page).then((state) => {
+      if (current) setInitial(state);
+    });
+    return () => {
+      current = false;
+    };
+  }, [store, space, page]);
+
+  return initial ? (
+    <Editor
+      store={store}
+      space={space}
+      page={page}
+      initial={initial}
+      editable={editable}
+      focus={focus}
+      hideDone={hideDone}
+    />
+  ) : null;
+}
+
+function Editor({
+  store,
+  space,
+  page,
+  initial,
+  editable,
+  focus,
+  hideDone,
+}: {
+  store: LocalStore;
+  space: string;
+  page: string;
+  initial: BlockState;
+  editable: boolean;
+  focus?: Ref<() => void>;
+  /** Whether checked tasks are out of sight (look.css). */
+  hideDone: boolean;
+}) {
+  const colorScheme = useComputedColorScheme("light");
+  const fileServer = useFileServer();
+  const pageRoute = usePageRoute();
+  const [initialDocument] = useState(() => toDocument(initial));
+  const [files] = useState(() => new EditorFiles(store, space, fileServer));
+  useEffect(() => {
+    files.open();
+    return () => files.close();
+  }, [files]);
+  const editor = useCreateBlockNote({
+    schema,
+    dictionary: DICTIONARY,
+    uploadFile: files.upload,
+    resolveFileUrl: files.resolve,
+    extensions: [inlineMathTyping, mathArrowKeys()],
+    // BlockNote's blocks have the same shape: kind, props and content are stored as the editor gave them.
+    initialContent: initialDocument.length > 0 ? (initialDocument as unknown as Schema["PartialBlock"][]) : undefined,
+  });
+  setEditorFiles(editor, files);
+  files.attach(editor);
+  // The same list while it says the same, so that the slash menu doesn't load its items again on every write.
+  const offered = (useLocalQuery(loadServerConfig, []) ?? DEFAULT_CONFIG).files.blocks.join(",");
+  const fileBlocks = useMemo(() => offered.split(",").filter(isFileBlock), [offered]);
+  useEffect(() => files.offer(fileBlocks), [files, fileBlocks]);
+  const slashItems = useCallback(
+    (query: string) =>
+      Promise.resolve(
+        filterItems(
+          slashMenuItems(editor, fileBlocks, () => createDatabase(store, space, page)),
+          query,
+        ),
+      ),
+    [editor, fileBlocks, store, space, page],
+  );
+  // The inline databases' blocks, each filled with its database through a portal from here.
+  const [databases] = useState(() => new InlineDatabases());
+  setInlineDatabases(editor, databases);
+  const slots = useSyncExternalStore(
+    (listener) => databases.subscribe(listener),
+    () => databases.snapshot(),
+  );
+  const navigate = useNavigate();
+  const openInTab = useContext(OpenInTab);
+  // The page links' titles, and opening their pages (pageTitles.ts).
+  const [titles] = useState(() => new PageTitles(store, space));
+  setLinkContext(editor, {
+    titles,
+    open: (target, newTab) =>
+      newTab && openInTab ? openInTab(`/spaces/${space}/pages/${target}`) : void navigate(pageRoute(space, target)),
+  });
+  useEffect(() => () => titles.close(), [titles]);
+
+  // The start of the content: the first block's text, or a new paragraph before a first block without any.
+  useImperativeHandle(
+    focus,
+    () => () => {
+      const first = editor.document[0];
+      if (!first) return;
+      const target = Array.isArray(first.content)
+        ? first
+        : editor.insertBlocks([{ type: "paragraph" }], first, "before")[0]!;
+      editor.setTextCursorPosition(target, "start");
+      editor.focus();
+    },
+    [editor],
+  );
+
+  // A due date's picker, opened by its chip (dueDates.ts).
+  const [dueChip, setDueChip] = useState<DueChip | null>(null);
+  setDueContext(editor, { edit: setDueChip });
+  const [mathChip, setMathChip] = useState<MathChip | null>(null);
+  setMathContext(editor, { edit: setMathChip });
+
+  const sync = useRef<PageSync>(null);
+  if (sync.current === null) sync.current = new PageSync(store, space, page, initial, editor);
+
+  useEffect(() => {
+    const current = sync.current!;
+    // Changes from elsewhere: another tab, or another device through the sync.
+    const unsubscribe = store.subscribe(() => void current.refresh());
+    // Saved at once when the page may be closed: IndexedDB finishes what it started. As it goes away, what isn't
+    // saved yet goes into a journal too, which the store applies as it next opens (pageSync.ts).
+    const hidden = () => {
+      if (document.visibilityState === "hidden") void current.flush();
+    };
+    const leave = () => current.leave();
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
+      void current.flush();
+    };
+  }, [store]);
+
+  return (
+    <BlockNoteView
+      editor={editor}
+      editable={editable}
+      className={hideDone ? "sodeli-hide-done" : undefined}
+      theme={THEMES[colorScheme]}
+      slashMenu={false}
+      emojiPicker={false}
+      formattingToolbar={false}
+      sideMenu={false}
+      filePanel={false}
+      onChange={() => sync.current!.changed()}
+      onKeyDownCapture={(event) => {
+        // Tab and Shift+Tab with text selected, over one block or several: they all go in or out, as one would.
+        // Mod+Enter ticks or unticks the task at the cursor (src/shortcuts): in the text, not an inline database's.
+        if (!editable || !(event.target instanceof HTMLElement) || !event.target.isContentEditable) return;
+        const plainTab = event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey;
+        if (plainTab && indentSelection(editor, event.shiftKey)) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        if (!matches("Mod+Enter", event, apple)) return;
+        const block = editor.getTextCursorPosition().block;
+        if (block.type !== "checkListItem") return;
+        event.preventDefault();
+        event.stopPropagation();
+        editor.updateBlock(block, { props: { checked: !block.props.checked } });
+      }}
+    >
+      <SideMenuController sideMenu={PageSideMenu} />
+      <FormattingToolbarController formattingToolbar={FileFormattingToolbar} />
+      <FilePanelController filePanel={UploadOnlyFilePanel} />
+      <SuggestionMenuController triggerCharacter="/" getItems={slashItems} suggestionMenuComponent={SuggestionList} />
+      <SuggestionMenuController
+        triggerCharacter={LINK_TRIGGER}
+        suggestionMenuComponent={SuggestionList}
+        getItems={(query) => linkMenuItems(editor, store, space, page, query)}
+      />
+      <SuggestionMenuController
+        triggerCharacter={DUE_TRIGGER}
+        suggestionMenuComponent={SuggestionList}
+        shouldOpen={dueMenuOpens}
+        getItems={(query) => Promise.resolve(dueMenuItems(editor, query))}
+      />
+      <SuggestionMenuController
+        triggerCharacter={LINK_BLOCK_TRIGGER}
+        suggestionMenuComponent={SuggestionList}
+        getItems={(query) => linkBlockMenuItems(editor, store, space, page, query)}
+      />
+      {mathChip && (
+        <MathEditor
+          key={`${mathChip.block}:${mathChip.index}`}
+          chip={mathChip}
+          onSet={(latex) => setChipLatex(editor, mathChip, latex)}
+          onClose={(removed, exit) => {
+            setMathChip(null);
+            if (mathChip.keyboard) leaveInlineMath(editor, mathChip.keyboard, removed, exit);
+          }}
+        />
+      )}
+      {dueChip && (
+        <DuePicker
+          key={`${dueChip.block}:${dueChip.index}`}
+          chip={dueChip}
+          onSet={(date) => setChipDate(editor, dueChip, date)}
+          onClose={() => setDueChip(null)}
+        />
+      )}
+      {[...slots].map(([block, slot]) =>
+        createPortal(
+          <InlineDatabaseView space={space} database={slot.database} editable={editable} />,
+          slot.element,
+          block,
+        ),
+      )}
+    </BlockNoteView>
+  );
+}
+
+/**
+ * Indents (or with `out`, outdents) every block a selection touches, as Tab does at a cursor: BlockNote leaves Tab to
+ * its formatting toolbar while text is selected. Not in a code block, whose Tab is its own. Whether it took the key.
+ */
+function indentSelection(editor: Schema["BlockNoteEditor"], out: boolean): boolean {
+  if (editor.prosemirrorState.selection.empty) return false;
+  if (editor.getTextCursorPosition().block.type === "codeBlock") return false;
+  if (out ? editor.canUnnestBlock() : editor.canNestBlock()) {
+    if (out) editor.unnestBlock();
+    else editor.nestBlock();
+  }
+  return true;
+}

@@ -1,0 +1,198 @@
+import { Badge, Box, Button, Group, Paper, ScrollArea, Stack, Text, UnstyledButton } from "@mantine/core";
+import { IconPlus } from "@tabler/icons-react";
+import { useNavigate } from "@tanstack/react-router";
+import { usePageRoute } from "../store/viewing";
+import { useRef, useState } from "react";
+import { PageIcon } from "../components/PageIcon";
+import { pageTitle } from "../components/pageTitle";
+import { t } from "../i18n";
+import { type CellValue, type DatabaseData, isEmpty, moveRow, type Row, setCell } from "../store/databases";
+import { useStore } from "../store/useStore";
+import { Cell } from "./Cell";
+import { ContextMenu } from "../components/ContextMenu";
+import { RowMenuItems } from "./TableView";
+import { type Column, columnName, valueOf } from "./columns";
+
+/**
+ * Rows as cards in columns, one per option of a select (and one for none): dragging a card to another column sets
+ * its option, and onto another card puts it before that one, where the view isn't sorted.
+ */
+export function BoardView({
+  data,
+  group,
+  columns,
+  rows,
+  sorted,
+  editable,
+  newRow,
+}: {
+  data: DatabaseData;
+  /** The select column to group by. */
+  group: Column | undefined;
+  /** The columns shown on the cards, the title's included. */
+  columns: Column[];
+  rows: Row[];
+  sorted: boolean;
+  editable: boolean;
+  newRow: (cells: Record<string, CellValue>) => Promise<string>;
+}) {
+  const store = useStore();
+  const dragged = useRef<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  if (!group || group.kind !== "property") {
+    return (
+      <Text size="sm" c="dimmed" py="md">
+        {t("database.boardNeedsSelect")}
+      </Text>
+    );
+  }
+  const property = group.property;
+  const lanes = [
+    { id: "", name: t("database.noValue", { name: property.name || t("database.unnamed") }), color: "gray" },
+    ...property.options,
+  ];
+  const laneOf = (row: Row) => {
+    const value = valueOf(data, row, group);
+    return typeof value === "string" ? value : "";
+  };
+
+  const drop = async (lane: string, before: Row | null) => {
+    const id = dragged.current;
+    dragged.current = null;
+    setOver(null);
+    if (!id) return;
+    const row = data.rows.find((candidate) => candidate.id === id);
+    if (!row) return;
+    if (laneOf(row) !== lane) await setCell(store, row.space, row.id, property.id, lane === "" ? null : lane);
+    if (before && !sorted && before.id !== id) {
+      const others = data.rows.filter((candidate) => candidate.id !== id);
+      const index = others.findIndex((candidate) => candidate.id === before.id);
+      await moveRow(store, row.space, id, others[index - 1]?.id ?? null, before.id);
+    }
+  };
+
+  return (
+    <ScrollArea type="auto" offsetScrollbars>
+      <Group align="flex-start" wrap="nowrap" gap="sm" pb="sm" data-board>
+        {lanes.map((lane) => {
+          const cards = rows.filter((row) => laneOf(row) === lane.id);
+          return (
+            <Stack
+              key={lane.id}
+              gap={6}
+              w={260}
+              p={6}
+              data-lane={lane.name}
+              style={{
+                flex: "none",
+                borderRadius: "var(--mantine-radius-md)",
+                background:
+                  over === lane.id ? "var(--mantine-primary-color-light)" : "var(--mantine-color-default-hover)",
+              }}
+              onDragOver={(event) => {
+                if (!editable || dragged.current === null) return;
+                event.preventDefault();
+                setOver(lane.id);
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                void drop(lane.id, null);
+              }}
+            >
+              <Group gap={6} px={4}>
+                <Badge color={lane.color} variant="light" tt="none" fw={500}>
+                  {lane.name || t("database.unnamed")}
+                </Badge>
+                <Text size="xs" c="dimmed">
+                  {cards.length}
+                </Text>
+              </Group>
+              {cards.map((row) => (
+                <Card
+                  key={row.id}
+                  data={data}
+                  row={row}
+                  columns={columns.filter((column) => column.key !== group.key)}
+                  editable={editable}
+                  onDragStart={() => {
+                    dragged.current = row.id;
+                  }}
+                  onDrop={() => void drop(lane.id, row)}
+                />
+              ))}
+              {editable && (
+                <Button
+                  variant="subtle"
+                  color="gray"
+                  size="xs"
+                  leftSection={<IconPlus size={14} />}
+                  justify="flex-start"
+                  onClick={() => void newRow(lane.id === "" ? {} : { [property.id]: lane.id })}
+                >
+                  {t("database.newRow")}
+                </Button>
+              )}
+            </Stack>
+          );
+        })}
+      </Group>
+    </ScrollArea>
+  );
+}
+
+function Card({
+  data,
+  row,
+  columns,
+  editable,
+  onDragStart,
+  onDrop,
+}: {
+  data: DatabaseData;
+  row: Row;
+  columns: Column[];
+  editable: boolean;
+  onDragStart: () => void;
+  onDrop: () => void;
+}) {
+  const navigate = useNavigate();
+  const pageRoute = usePageRoute();
+  const shown = columns.filter((column) => column.kind !== "title" && !isEmpty(valueOf(data, row, column)));
+  return (
+    <ContextMenu items={<RowMenuItems row={row} editable={editable} />}>
+      <Paper
+        withBorder
+        p="xs"
+        draggable={editable}
+        data-card={row.title}
+        onDragStart={(event) => {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", pageTitle(row));
+          onDragStart();
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onDrop();
+        }}
+      >
+        <UnstyledButton onClick={() => void navigate(pageRoute(row.space, row.id))} style={{ width: "100%" }}>
+          <Group gap={6} wrap="nowrap">
+            <PageIcon icon={row.icon} />
+            <Text size="sm" fw={500} truncate c={row.title.trim() === "" ? "dimmed" : undefined}>
+              {pageTitle(row)}
+            </Text>
+          </Group>
+        </UnstyledButton>
+        {shown.map((column) => (
+          <Box key={column.key} title={columnName(column, "")}>
+            <Cell data={data} row={row} column={column} editable={false} imageSize={72} />
+          </Box>
+        ))}
+      </Paper>
+    </ContextMenu>
+  );
+}

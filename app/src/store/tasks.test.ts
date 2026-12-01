@@ -1,0 +1,93 @@
+import "fake-indexeddb/auto";
+import { afterEach, describe, expect, it } from "vitest";
+import { compose } from "../database/dates";
+import { saveDocument, type EditorBlock, loadBlocks } from "./blocks";
+import { deleteDatabase } from "./db";
+import { createPage, renamePage, type Page, trashPage } from "./pages";
+import { LocalStore } from "./store";
+import { countDue, DEFAULT_FILTER, filterTasks, listTasks, setTaskChecked, type Task } from "./tasks";
+
+const NAME = "sodeli-tasks-test";
+const SPACE = "space-id-0000000000000";
+let store: LocalStore;
+
+afterEach(async () => {
+  store?.close();
+  await deleteDatabase(NAME);
+});
+
+function task(id: string, text: string, checked: boolean, date: string | null): EditorBlock {
+  return {
+    id,
+    type: "checkListItem",
+    props: { checked },
+    content: [{ type: "text", text, styles: {} }, ...(date ? [{ type: "dueDate", props: { date } }] : [])],
+    children: [],
+  };
+}
+
+describe("tasks", () => {
+  it("lists every space's check list items outside the trash, and checks them", async () => {
+    store = await LocalStore.openNamed(NAME);
+    await store.updateSpaces([{ id: SPACE, role: "owner", personal: true }]);
+    const list = await createPage(store, SPACE, null);
+    await renamePage(store, SPACE, list, "Groceries");
+    await saveDocument(store, SPACE, list, await loadBlocks(store, SPACE, list), [
+      task("t1", "Milk ", false, "2026-12-05"),
+      { id: "p1", type: "paragraph", props: {}, content: [], children: [] },
+      task("t2", "Bread", true, null),
+    ]);
+    const gone = await createPage(store, SPACE, null);
+    await saveDocument(store, SPACE, gone, await loadBlocks(store, SPACE, gone), [task("t3", "Old", false, null)]);
+    await trashPage(store, SPACE, gone);
+
+    const tasks = await listTasks(store);
+    expect(tasks.map(({ id, text, checked, due, editable }) => ({ id, text, checked, due, editable }))).toEqual([
+      { id: "t1", text: "Milk", checked: false, due: "2026-12-05", editable: true },
+      { id: "t2", text: "Bread", checked: true, due: null, editable: true },
+    ]);
+    expect(tasks[0]!.page.title).toBe("Groceries");
+
+    await setTaskChecked(store, SPACE, "t1", true);
+    expect((await store.get(SPACE, "t1"))!.fields).toMatchObject({ props: { checked: true }, remindAt: null });
+    await setTaskChecked(store, SPACE, "t1", false);
+    expect((await store.get(SPACE, "t1"))!.fields.remindAt).toBe(new Date(2026, 11, 5, 9).getTime());
+  });
+
+  it("filters by status, due date, space and words, and sorts", () => {
+    const page = (title: string) => ({ id: title, title }) as Page;
+    const make = (id: string, due: string | null, checked = false, space = "a", title = "P"): Task => ({
+      space,
+      id,
+      page: page(title),
+      text: id,
+      checked,
+      due,
+      editable: true,
+    });
+    const tasks = [
+      make("later", "2026-12-20"),
+      make("none", null),
+      make("past", "2026-12-01"),
+      make("earlier today", compose("2026-12-05", "08:00")),
+      make("today", "2026-12-05"),
+      make("week", "2026-12-10", false, "b", "Other"),
+      make("done", "2026-12-01", true),
+    ];
+    const now = new Date(2026, 11, 5, 12).getTime();
+    const ids = (filter: Partial<typeof DEFAULT_FILTER>) =>
+      filterTasks(tasks, { ...DEFAULT_FILTER, ...filter }, "2026-12-05", now).map((task) => task.id);
+
+    expect(ids({})).toEqual(["past", "today", "earlier today", "week", "later", "none"]);
+    expect(ids({ status: "done" })).toEqual(["done"]);
+    expect(ids({ status: "all", due: "overdue" })).toEqual(["done", "past", "earlier today"]);
+    expect(ids({ due: "today" })).toEqual(["past", "today", "earlier today"]);
+    expect(ids({ due: "week" })).toEqual(["past", "today", "earlier today", "week"]);
+    expect(ids({ due: "none" })).toEqual(["none"]);
+    expect(ids({ due: "dated" })).toEqual(["past", "today", "earlier today", "week", "later"]);
+    expect(ids({ space: "b" })).toEqual(["week"]);
+    expect(ids({ query: "other" })).toEqual(["week"]);
+    expect(countDue(tasks, "2026-12-05", now)).toBe(3);
+    expect(ids({ sort: "text" })).toEqual(["earlier today", "later", "none", "past", "today", "week"]);
+  });
+});
