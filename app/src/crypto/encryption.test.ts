@@ -126,14 +126,40 @@ describe("encryption", () => {
     expect(serverText()).not.toContain('"Late"');
   });
 
-  it("keeps a database shown as a calendar plain, with its rows, as it turns on", async () => {
+  it("keeps a database shown as a calendar plain, with its rows, as it turns on, with nothing refused", async () => {
     await a.write("personal", "db", "page", { title: "Events", parent: null, position: "V" });
     await a.write("personal", "row", "page", { title: "Party", parent: "db", position: "V" });
     await a.write("personal", "cal", "calendar", { database: "db", name: "Events", position: "V" });
     await a.write("personal", "diary", "page", { title: "Diary", parent: null, position: "W" });
+    // More pages than the rewrite writes at once, so that the space's pages and the rest go in writes of their own.
+    await a.writeMany(
+      "personal",
+      Array.from({ length: 250 }, (_, index) => ({
+        record: `filler${index}`,
+        type: "page",
+        set: { title: `Page ${index}`, parent: null, position: "X" },
+      })),
+    );
     await sync(a);
+    const refused: unknown[] = [];
+    const push = server.push.bind(server);
+    server.push = (space, changes) =>
+      push(space, changes).catch((error: unknown) => {
+        refused.push(error);
+        throw error;
+      });
+    // The background sync, which pushes a second after writes: between the rewrite's, every other one, say.
+    const writeMany = a.writeMany.bind(a);
+    let writes = 0;
+    a.writeMany = async (...args) => {
+      const changes = await writeMany(...args);
+      if (++writes % 2 === 0) await sync(a);
+      return changes;
+    };
 
     await turnOn();
+
+    expect(refused).toEqual([]);
 
     expect(server.encryption.state).toBe("on");
     expect(await loadRewrites(a)).toEqual([]);

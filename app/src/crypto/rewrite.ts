@@ -185,20 +185,29 @@ async function runStep(
       return context.sync();
     case "records": {
       const records = await recordsOf(store, job, spaceId);
-      await writeShown(store, job, spaceId, records);
+      // What calendars show first, whole, wherever this step goes on from, and not again with the rest: written again,
+      // its pages' flags would go behind the properties, views and calendars the server takes only after them.
+      const pages = calendaredOf(job, records);
+      await writeWhole(store, job, spaceId, shown(records, pages), pages);
+      const rest = records.filter((record) => !isIn(record, pages));
       let after = progress.after;
       for (;;) {
-        const chunk = records.filter((record) => after === null || order(record) > after).slice(0, CHUNK);
+        const chunk = rest.filter((record) => after === null || order(record) > after).slice(0, CHUNK);
         if (chunk.length === 0) return;
-        await writeWhole(store, job, spaceId, chunk, calendaredOf(job, records));
+        await writeWhole(store, job, spaceId, chunk, pages);
         after = order(chunk.at(-1)!);
         await save({ after, done: progress.done + chunk.length });
         progress = { ...progress, after, done: progress.done + chunk.length };
       }
     }
     case "push": {
-      // Gone on from here after an older app's records step, which sealed what calendars show.
-      await writeShown(store, job, spaceId, await recordsOf(store, job, spaceId));
+      // Gone on from here after an older app's records step, which sealed what calendars show: written as above.
+      const records = await recordsOf(store, job, spaceId);
+      const pages = calendaredOf(job, records);
+      const calendared = shown(records, pages);
+      if (calendared.some((record) => record.type === "page" && !isPlainValue(record.fields.plain))) {
+        await writeWhole(store, job, spaceId, calendared, pages);
+      }
       for (let tries = 0; (await waiting(store, spaceId)) > 0; tries++) {
         if (tries > 0 && tries % 5 === 0) throw new Error("push-stalled");
         await context.sync();
@@ -245,15 +254,11 @@ async function writeWhole(
 }
 
 /**
- * Writes what calendars show, all of it, first, while a page of it isn't plain here yet, wherever the job goes on from
- * (an older app's run sealed it): the server takes a calendar, and the plaintext of its database's pages, only once
- * those pages are plain, and those records' changes still waiting would go first otherwise.
+ * What calendars show: the records of these pages, pages first. The server takes a calendar, and the plaintext of its
+ * database's pages, only once those pages are plain on the server, so these go before anything else of theirs.
  */
-async function writeShown(store: LocalStore, job: RewriteJob, space: string, records: StoredRecord[]): Promise<void> {
-  const pages = calendaredOf(job, records);
-  const shown = records.filter((record) => isIn(record, pages));
-  if (shown.every((record) => record.type !== "page" || isPlainValue(record.fields.plain))) return;
-  await writeWhole(store, job, space, shown, pages);
+function shown(records: StoredRecord[], pages: Set<string>): StoredRecord[] {
+  return records.filter((record) => isIn(record, pages));
 }
 
 /** Marks the space, or flags the pages, as the job makes them, here and on the server. */
