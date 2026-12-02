@@ -1,17 +1,18 @@
 import {
+  ActionIcon,
   Anchor,
   Badge,
+  Button,
   Center,
   Checkbox,
   Container,
   Group,
-  SegmentedControl,
-  Select,
+  Menu,
   Stack,
   Text,
   Title,
 } from "@mantine/core";
-import { IconCalendarDue } from "@tabler/icons-react";
+import { IconCalendarDue, IconCheck, IconChevronDown, IconX } from "@tabler/icons-react";
 import { useLocalStorage } from "@mantine/hooks";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -30,10 +31,7 @@ import {
   readSavedFilter,
   type SavedTaskFilter,
   type Task,
-  type TaskDue,
   type TaskFilter,
-  type TaskSort,
-  type TaskStatus,
 } from "../store/tasks";
 import { useLocalQuery, useStore } from "../store/useStore";
 import { SearchInput } from "../components/SearchInput";
@@ -41,8 +39,9 @@ import { SearchInput } from "../components/SearchInput";
 const DUE_COLORS = { overdue: "red", today: "orange", later: "gray" } as const;
 
 /**
- * "/tasks": every space's tasks (check list items, and the rows of dates whose rows are tasks) in one list, filtered by status, due date, space and words, and
- * sorted by due date, page or text. A task is checked here as in its page, and its page opens from it.
+ * "/tasks": every space's tasks (check list items, and the rows of dates whose rows are tasks) in one list, filtered
+ * by status, due date, space and words, and sorted by due date, page or text, its filters looking as a database view's
+ * quick filters do. A task is checked here as in its page, and its page opens from it.
  */
 export function TasksScreen() {
   const store = useStore();
@@ -70,6 +69,11 @@ export function TasksScreen() {
     if (words !== undefined) setQuery(words);
     if (Object.keys(choices).length > 0) setSaved((current) => ({ ...readSavedFilter(current), ...choices }));
   };
+  const changed =
+    filter.status !== DEFAULT_FILTER.status ||
+    filter.due !== DEFAULT_FILTER.due ||
+    filter.space !== DEFAULT_FILTER.space ||
+    filter.sort !== DEFAULT_FILTER.sort;
   const now = new Date();
   const shown = tasks ? filterTasks(tasks, filter, dayString(now), now.getTime()) : [];
 
@@ -77,64 +81,70 @@ export function TasksScreen() {
     <Container size="md" px={0}>
       <Stack gap="lg">
         <Title order={2}>{t("tasks.title")}</Title>
-        <Group gap="sm" align="flex-end" wrap="wrap">
-          <SegmentedControl
-            aria-label={t("tasks.status")}
-            value={filter.status}
-            onChange={(status) => set({ status: status as TaskStatus })}
-            data={[
-              { value: "open", label: t("tasks.open") },
-              { value: "done", label: t("tasks.done") },
-              { value: "all", label: t("tasks.all") },
-            ]}
-          />
-          <Select
-            label={t("tasks.due")}
-            value={filter.due}
-            onChange={(due) => due && set({ due: due as TaskDue })}
-            allowDeselect={false}
-            w={170}
-            data={[
-              { value: "any", label: t("tasks.dueAny") },
-              { value: "overdue", label: t("tasks.dueOverdue") },
-              { value: "today", label: t("tasks.dueToday") },
-              { value: "week", label: t("tasks.dueWeek") },
-              { value: "dated", label: t("tasks.dueDated") },
-              { value: "none", label: t("tasks.dueNone") },
-            ]}
-          />
-          {spaces && spaces.length > 1 && (
-            <Select
-              label={t("tasks.space")}
-              value={filter.space ?? ""}
-              onChange={(space) => set({ space: space || null })}
-              allowDeselect={false}
-              w={170}
-              data={[
-                { value: "", label: t("tasks.allSpaces") },
-                ...spaces.map((space) => ({ value: space.id, label: spaceLabel(space) })),
+        <Group justify="space-between" align="flex-start" gap="xs" data-task-filters>
+          <Group gap={4} wrap="wrap" role="group" aria-label={t("tasks.filters")}>
+            <ChoiceFilter
+              label={t("tasks.status")}
+              value={filter.status}
+              initial={DEFAULT_FILTER.status}
+              onChange={(status) => set({ status })}
+              choices={[
+                { value: "open", label: t("tasks.open") },
+                { value: "done", label: t("tasks.done") },
+                { value: "all", label: t("tasks.all") },
               ]}
             />
-          )}
-          <Select
-            label={t("tasks.sort")}
-            value={filter.sort}
-            onChange={(sort) => sort && set({ sort: sort as TaskSort })}
-            allowDeselect={false}
-            w={150}
-            data={[
-              { value: "due", label: t("tasks.sortDue") },
-              { value: "page", label: t("tasks.sortPage") },
-              { value: "text", label: t("tasks.sortText") },
-            ]}
-          />
+            <ChoiceFilter
+              label={t("tasks.due")}
+              value={filter.due}
+              initial={DEFAULT_FILTER.due}
+              onChange={(due) => set({ due })}
+              choices={[
+                { value: "any", label: t("tasks.dueAny") },
+                { value: "overdue", label: t("tasks.dueOverdue") },
+                { value: "today", label: t("tasks.dueToday") },
+                { value: "week", label: t("tasks.dueWeek") },
+                { value: "dated", label: t("tasks.dueDated") },
+                { value: "none", label: t("tasks.dueNone") },
+              ]}
+            />
+            {spaces && spaces.length > 1 && (
+              <ChoiceFilter
+                label={t("tasks.space")}
+                value={filter.space ?? ""}
+                initial=""
+                onChange={(space) => set({ space: space || null })}
+                choices={[
+                  { value: "", label: t("tasks.allSpaces") },
+                  ...spaces.map((space) => ({ value: space.id, label: spaceLabel(space) })),
+                ]}
+              />
+            )}
+            <ChoiceFilter
+              label={t("tasks.sort")}
+              value={filter.sort}
+              initial={DEFAULT_FILTER.sort}
+              onChange={(sort) => set({ sort })}
+              choices={[
+                { value: "due", label: t("tasks.sortDue") },
+                { value: "page", label: t("tasks.sortPage") },
+                { value: "text", label: t("tasks.sortText") },
+              ]}
+            />
+            {changed && (
+              <Button variant="subtle" color="gray" size="compact-xs" onClick={() => set(readSavedFilter(null))}>
+                {t("quick.reset")}
+              </Button>
+            )}
+          </Group>
           <SearchInput
+            size="xs"
+            w={200}
             aria-label={t("tasks.filter")}
             placeholder={t("tasks.filter")}
             value={filter.query}
             onClear={() => set({ query: "" })}
             onChange={(event) => set({ query: event.currentTarget.value })}
-            style={{ flex: 1, minWidth: 160 }}
           />
         </Group>
         {tasks && shown.length === 0 ? (
@@ -155,6 +165,69 @@ export function TasksScreen() {
         )}
       </Stack>
     </Container>
+  );
+}
+
+/**
+ * One of the filter's choices, as a database view's quick filters look: a small button with its name, which opens its
+ * choices; once one other than the first is chosen, it shows it, highlighted, with a cross that goes back to the first.
+ */
+function ChoiceFilter<T extends string>({
+  label,
+  value,
+  initial,
+  choices,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  /** The choice it has unless another is chosen. */
+  initial: T;
+  choices: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  const active = value !== initial;
+  const current = choices.find((choice) => choice.value === value) ?? choices[0]!;
+  return (
+    <Group gap={0} wrap="nowrap">
+      <Menu position="bottom-start">
+        <Menu.Target>
+          <Button
+            variant={active ? "light" : "default"}
+            color={active ? undefined : "gray"}
+            size="compact-xs"
+            fw={active ? 500 : 400}
+            rightSection={<IconChevronDown size={12} />}
+            aria-label={`${label}: ${current.label}`}
+            data-task-filter={label}
+          >
+            {label}: {current.label}
+          </Button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {choices.map((choice) => (
+            <Menu.Item
+              key={choice.value}
+              rightSection={choice.value === value ? <IconCheck size={14} /> : undefined}
+              onClick={() => onChange(choice.value)}
+            >
+              {choice.label}
+            </Menu.Item>
+          ))}
+        </Menu.Dropdown>
+      </Menu>
+      {active && (
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          size="sm"
+          aria-label={t("quick.remove", { name: label })}
+          onClick={() => onChange(initial)}
+        >
+          <IconX size={12} />
+        </ActionIcon>
+      )}
+    </Group>
   );
 }
 

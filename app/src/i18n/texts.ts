@@ -282,6 +282,7 @@ const en = {
   "tasks.sortPage": "Page",
   "tasks.sortText": "Text",
   "tasks.filter": "Filter",
+  "tasks.filters": "Filters",
   "tasks.none": 'No tasks yet. A check list item in a page is one: type "[] ", and "!" for its due date.',
   "tasks.noneShown": "No task matches.",
   "tasks.untitled": "Untitled task",
@@ -967,6 +968,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "tasks.sortPage": "Seite",
     "tasks.sortText": "Text",
     "tasks.filter": "Filtern",
+    "tasks.filters": "Filter",
     "tasks.none":
       "Noch keine Aufgaben. Ein Checklisten-Eintrag auf einer Seite ist eine: «[] » tippen, und «!» für ihr Fälligkeitsdatum.",
     "tasks.noneShown": "Keine Aufgabe passt.",
@@ -1662,6 +1664,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "tasks.sortPage": "Page",
     "tasks.sortText": "Texte",
     "tasks.filter": "Filtrer",
+    "tasks.filters": "Filtres",
     "tasks.none":
       "Aucune tâche pour l'instant. Un élément de liste de contrôle dans une page en est une : tapez « [] », et « ! » pour son échéance.",
     "tasks.noneShown": "Aucune tâche ne correspond.",
@@ -2352,6 +2355,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "tasks.sortPage": "Pagina",
     "tasks.sortText": "Testo",
     "tasks.filter": "Filtra",
+    "tasks.filters": "Filtri",
     "tasks.none":
       "Ancora nessuna attività. Una voce di checklist in una pagina lo è: digita «[] », e «!» per la sua scadenza.",
     "tasks.noneShown": "Nessuna attività corrisponde.",

@@ -3,6 +3,12 @@ import { logIn, resetDatabase, setUpAdmin } from "../support/helpers";
 
 test.beforeEach(() => resetDatabase());
 
+/** Chooses one of the tasks page's filters' choices. */
+async function choose(page: Page, filter: string, choice: string): Promise<void> {
+  await page.locator(`[data-task-filter="${filter}"]`).click();
+  await page.getByRole("menuitem", { name: choice, exact: true }).click();
+}
+
 async function newPage(page: Page, title: string): Promise<void> {
   const before = page.url();
   await page.getByRole("button", { name: "New page" }).click();
@@ -54,24 +60,30 @@ test("gives tasks due dates, lists them on the tasks page, and checks them there
   await expect(rows).toHaveCount(4);
   await expect(rows.first()).toContainText("Call Bob");
   await expect(rows.first()).toContainText("Groceries");
-  await page.getByLabel("Filter").fill("bob");
+  await page.getByRole("textbox", { name: "Filter" }).fill("bob");
   await expect(rows).toHaveCount(1);
   await page.getByRole("button", { name: "Clear", exact: true }).click();
-  await expect(page.getByLabel("Filter")).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "Filter" })).toHaveValue("");
   // The sidebar counts the open tasks due today or earlier.
   await expect(page.locator("[data-due-count]")).toHaveText("1");
   await page.getByRole("checkbox", { name: "Call Bob" }).click();
   await expect(rows).toHaveCount(3);
   await expect(page.locator("[data-due-count]")).toHaveCount(0);
-  await page.getByText("Done", { exact: true }).click();
+  await choose(page, "Status", "Done");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Call Bob");
-  await page.getByRole("combobox", { name: "Due" }).click();
-  await page.getByRole("option", { name: "No date" }).click();
+  await choose(page, "Due", "No date");
   await expect(rows).toHaveCount(0);
-  await page.getByRole("combobox", { name: "Due" }).click();
-  await page.getByRole("option", { name: "With a date" }).click();
+  await choose(page, "Due", "With a date");
   await expect(rows).toHaveCount(1);
+  // As a database view's filters: a cross takes one back, Reset all of them.
+  await page.getByRole("button", { name: "Remove the filter on Due" }).click();
+  await expect(page.getByRole("button", { name: "Due: Any time" })).toBeVisible();
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(page.getByRole("button", { name: "Status: Open" })).toBeVisible();
+  await expect(rows).toHaveCount(3);
+  await choose(page, "Status", "Done");
+  await choose(page, "Due", "With a date");
 
   // Checked here, checked in its page.
   await page.locator("[data-page][data-depth]").getByRole("link", { name: "Groceries" }).click();
@@ -228,7 +240,7 @@ test("lists a database's rows with a date as tasks where the date says so, done 
   await expect(listed).toHaveCount(0);
 
   // Ticked in the database too; the row opens from its task.
-  await page.getByText("Done", { exact: true }).click();
+  await choose(page, "Status", "Done");
   await listed.first().getByRole("link", { name: "Planning" }).click();
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Planning");
   await expect(page.locator("[data-row-properties]").getByRole("checkbox", { name: "Held" })).toBeChecked();
@@ -237,16 +249,14 @@ test("lists a database's rows with a date as tasks where the date says so, done 
 test("keeps the tasks page's choices for the next visit, but not its words", async ({ page }) => {
   await setUpAdmin(page);
   await page.getByRole("link", { name: "Tasks" }).click();
-  await page.getByText("Done", { exact: true }).click();
-  await page.getByRole("combobox", { name: "Due" }).click();
-  await page.getByRole("option", { name: "No date" }).click();
-  await page.getByRole("combobox", { name: "Sort" }).click();
-  await page.getByRole("option", { name: "Text" }).click();
-  await page.getByLabel("Filter").fill("milk");
+  await choose(page, "Status", "Done");
+  await choose(page, "Due", "No date");
+  await choose(page, "Sort by", "Text");
+  await page.getByRole("textbox", { name: "Filter" }).fill("milk");
 
   await page.reload();
-  await expect(page.getByRole("radio", { name: "Done" })).toBeChecked();
-  await expect(page.getByRole("combobox", { name: "Due" })).toHaveValue("No date");
-  await expect(page.getByRole("combobox", { name: "Sort" })).toHaveValue("Text");
-  await expect(page.getByLabel("Filter")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Status: Done" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Due: No date" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sort by: Text" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Filter" })).toHaveValue("");
 });
