@@ -13,8 +13,8 @@ import { Sealer } from "./sealer";
  * resumable: what's left is kept in the store's meta, and goes on after the app was closed or the server couldn't be
  * reached. Nothing on the server runs long.
  *
- * A rewrite writes every record again, whole, with new stamps (quietly: they aren't edits), which the sync then pushes
- * sealed or not, as each record is now (crypto/sealer.ts); then it replaces the versions and files the server has,
+ * A rewrite writes every record again, whole, with new stamps (quietly: they aren't edits), in place of its changes
+ * still waiting, which the sync then pushes sealed or not, as each record is now (crypto/sealer.ts); then it replaces the versions and files the server has,
  * where they're sealed unlike they should be; then, where plaintext went, the server compacts the space, so that its
  * old changes go too. The jobs:
  *
@@ -185,14 +185,16 @@ async function runStep(
       return context.sync();
     case "records": {
       const records = await recordsOf(store, job, spaceId);
+      const calendarPages =
+        job.kind === "enable" || job.kind === "seal-space" ? calendared(records) : new Set<string>();
       let after = progress.after;
       for (;;) {
         const chunk = records.filter((record) => after === null || order(record) > after).slice(0, CHUNK);
         if (chunk.length === 0) return;
         await store.writeMany(
           spaceId,
-          chunk.map((record) => ({ record: record.id, type: record.type, set: rewritten(job, record) })),
-          { quiet: true },
+          chunk.map((record) => ({ record: record.id, type: record.type, set: rewritten(job, record, calendarPages) })),
+          { quiet: true, whole: true },
         );
         after = order(chunk.at(-1)!);
         await save({ after, done: progress.done + chunk.length });
@@ -286,10 +288,27 @@ function byOrder(a: StoredRecord, b: StoredRecord): number {
   return order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0;
 }
 
-/** A record's fields as it's written again: whole, and plain or not as the job makes its pages. */
-function rewritten(job: RewriteJob, record: StoredRecord): Record<string, unknown> {
+/**
+ * The pages a calendar shows, which stay plain in an encrypted space: every database with a calendar outside the
+ * trash, and every page under it.
+ */
+function calendared(records: StoredRecord[]): Set<string> {
+  const pages = new Set<string>();
+  for (const record of records) {
+    if (record.type !== "calendar" || record.fields.deleted === true) continue;
+    if (typeof record.fields.database !== "string") continue;
+    for (const page of subtree(records, record.fields.database)) pages.add(page);
+  }
+  return pages;
+}
+
+/**
+ * A record's fields as it's written again: whole, and plain or not as the job makes its pages. Sealing a whole space
+ * keeps the pages calendars show plain, as sharing a database as a calendar makes them: calendar apps read them.
+ */
+function rewritten(job: RewriteJob, record: StoredRecord, calendarPages: Set<string>): Record<string, unknown> {
   const fields = { ...record.fields };
-  if (record.type === "page" && job.kind === "share-page") fields.plain = true;
+  if (record.type === "page" && (job.kind === "share-page" || calendarPages.has(record.id))) fields.plain = true;
   if (record.type === "page" && job.kind === "seal-page" && isPlainValue(fields.plain)) fields.plain = null;
   return fields;
 }

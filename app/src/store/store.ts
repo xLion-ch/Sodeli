@@ -99,12 +99,13 @@ export class LocalStore {
   /**
    * Sets fields of several records of a space in one transaction, in order: all of them are saved and queued, or
    * none. Each is a change of its own, stamped after the one before, with the fields derived from what it sets
-   * (derived.ts). `quiet` writes, such as a rewrite's, aren't edits: no versions follow from them.
+   * (derived.ts). `quiet` writes, such as a rewrite's, aren't edits: no versions follow from them. `whole` writes set
+   * every field of their records, which their changes still waiting then stand for: those leave the outbox.
    */
   async writeMany(
     space: string,
     writes: { record: string; type: string; set: Record<string, unknown> }[],
-    { quiet = false }: { quiet?: boolean } = {},
+    { quiet = false, whole = false }: { quiet?: boolean; whole?: boolean } = {},
   ): Promise<Change[]> {
     if (writes.length === 0) return [];
     const pages = new Set<string>();
@@ -119,6 +120,12 @@ export class LocalStore {
       ]);
       const records = transaction.objectStore("records");
       const outbox = transaction.objectStore("outbox");
+      if (whole) {
+        const written = new Set(writes.map((write) => write.record));
+        for (const entry of (await result(outbox.index("space").getAll(space))) as OutboxEntry[]) {
+          if (written.has(entry.record)) outbox.delete(entry.seq!);
+        }
+      }
       let clock = last ?? null;
       const changes: Change[] = [];
       for (const { record, type, set } of writes) {

@@ -126,6 +126,53 @@ describe("encryption", () => {
     expect(serverText()).not.toContain('"Late"');
   });
 
+  it("keeps a database shown as a calendar plain, with its rows, as it turns on", async () => {
+    await a.write("personal", "db", "page", { title: "Events", parent: null, position: "V" });
+    await a.write("personal", "row", "page", { title: "Party", parent: "db", position: "V" });
+    await a.write("personal", "cal", "calendar", { database: "db", name: "Events", position: "V" });
+    await a.write("personal", "diary", "page", { title: "Diary", parent: null, position: "W" });
+    await sync(a);
+
+    await turnOn();
+
+    expect(server.encryption.state).toBe("on");
+    expect(await loadRewrites(a)).toEqual([]);
+    const records = (await server.records("personal", null)).records;
+    const fields = (id: string) => records.find((record) => record.id === id)?.fields;
+    expect(fields("db")).toMatchObject({ title: "Events", plain: true });
+    expect(fields("row")).toMatchObject({ title: "Party", plain: true });
+    expect(fields("cal")).toMatchObject({ name: "Events" });
+    expect(isSealed(fields("diary")?.title)).toBe(true);
+  });
+
+  it("goes on past changes the server refused, which the rewrite stands for", async () => {
+    await a.write("personal", "db", "page", { title: "Events", parent: null, position: "V" });
+    await a.write("personal", "cal", "calendar", { database: "db", name: "Events", position: "V" });
+    await sync(a);
+    const key = generateKey();
+    const salt = newSalt();
+    const keys = await deriveKeys(key, salt);
+    const check = await makeCheck(keys);
+    server.startEncryption(salt, check);
+    await keepKey(a, key, salt, check, keys);
+    await sync(a);
+    // Waiting, sealed, as an older app's rewrite left them: the server refuses the calendar of a sealed database.
+    const all = await a.all("personal");
+    await a.writeMany(
+      "personal",
+      all.map((record) => ({ record: record.id, type: record.type, set: { ...record.fields } })),
+      { quiet: true },
+    );
+    expect(await push(a, server)).toMatchObject({ locked: 1 });
+
+    await startRewrite(context(a), { kind: "enable" });
+
+    expect(server.encryption.state).toBe("on");
+    expect(await loadRewrites(a)).toEqual([]);
+    const records = (await server.records("personal", null)).records;
+    expect(records.find((record) => record.id === "db")?.fields).toMatchObject({ title: "Events", plain: true });
+  });
+
   it("seals files, and shares a page with its files in plaintext, then seals it again", async () => {
     await turnOn();
     const file = await addFile(a, "personal", new Blob(["a private picture"], { type: "image/png" }), "me.png");
