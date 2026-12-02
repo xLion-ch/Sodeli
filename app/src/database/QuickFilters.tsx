@@ -10,7 +10,6 @@ import {
   SegmentedControl,
   Stack,
   Text,
-  TextInput,
 } from "@mantine/core";
 import { DatePickerInput } from "@mantine/dates";
 import { IconChevronDown, IconX } from "@tabler/icons-react";
@@ -19,6 +18,7 @@ import { language, t } from "../i18n";
 import { type Column, columnName, columnType } from "./columns";
 import { formatDateValue } from "./dates";
 import { type QuickFilter, type QuickFilters as Filters, quickActive, quickKind } from "./query";
+import { SearchInput } from "../components/SearchInput";
 
 /**
  * Ad-hoc filters, for the visit only, never saved: a button per column, which opens what to filter it by and shows
@@ -160,12 +160,13 @@ function QuickFilterEditor({
   switch (quickKind(column)) {
     case "text":
       return (
-        <TextInput
+        <SearchInput
           size="xs"
           autoFocus
           label={name}
           placeholder={t("quick.contains")}
           value={filter?.kind === "text" ? filter.text : ""}
+          onClear={() => onChange({ kind: "text", text: "" })}
           onChange={(event) => onChange({ kind: "text", text: event.currentTarget.value })}
         />
       );

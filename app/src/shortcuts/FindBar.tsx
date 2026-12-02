@@ -1,9 +1,10 @@
-import { ActionIcon, CloseButton, Group, Paper, Text, TextInput } from "@mantine/core";
+import { ActionIcon, CloseButton, Group, Paper, Text } from "@mantine/core";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { desktop } from "../desktop";
 import { t } from "../i18n";
 import { useShortcut } from "./useShortcut";
+import { SearchInput } from "../components/SearchInput";
 
 /**
  * Find in the page, in the desktop app (Edit › Find…, Mod+F), through Chromium's findInPage (electron/find.ts): Enter
@@ -61,12 +62,16 @@ export function FindBar() {
       data-find-bar
     >
       <Group gap={4} wrap="nowrap">
-        <TextInput
+        <SearchInput
           ref={input}
           size="xs"
           w={220}
           autoFocus
           value={text}
+          onClear={() => {
+            setText("");
+            find("", { forward: true, start: true });
+          }}
           placeholder={t("find.label")}
           aria-label={t("find.label")}
           onChange={(event) => {

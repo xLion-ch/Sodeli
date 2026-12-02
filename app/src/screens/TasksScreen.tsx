@@ -9,10 +9,9 @@ import {
   Select,
   Stack,
   Text,
-  TextInput,
   Title,
 } from "@mantine/core";
-import { IconCalendarDue, IconSearch } from "@tabler/icons-react";
+import { IconCalendarDue } from "@tabler/icons-react";
 import { useLocalStorage } from "@mantine/hooks";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -37,6 +36,7 @@ import {
   type TaskStatus,
 } from "../store/tasks";
 import { useLocalQuery, useStore } from "../store/useStore";
+import { SearchInput } from "../components/SearchInput";
 
 const DUE_COLORS = { overdue: "red", today: "orange", later: "gray" } as const;
 
@@ -128,11 +128,11 @@ export function TasksScreen() {
               { value: "text", label: t("tasks.sortText") },
             ]}
           />
-          <TextInput
+          <SearchInput
             aria-label={t("tasks.filter")}
             placeholder={t("tasks.filter")}
-            leftSection={<IconSearch size={16} />}
             value={filter.query}
+            onClear={() => set({ query: "" })}
             onChange={(event) => set({ query: event.currentTarget.value })}
             style={{ flex: 1, minWidth: 160 }}
           />

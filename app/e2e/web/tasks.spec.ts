@@ -56,7 +56,8 @@ test("gives tasks due dates, lists them on the tasks page, and checks them there
   await expect(rows.first()).toContainText("Groceries");
   await page.getByLabel("Filter").fill("bob");
   await expect(rows).toHaveCount(1);
-  await page.getByLabel("Filter").fill("");
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(page.getByLabel("Filter")).toHaveValue("");
   // The sidebar counts the open tasks due today or earlier.
   await expect(page.locator("[data-due-count]")).toHaveText("1");
   await page.getByRole("checkbox", { name: "Call Bob" }).click();

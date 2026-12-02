@@ -1,4 +1,4 @@
-import { Badge, Group, Highlight, Kbd, Modal, NavLink, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
+import { Badge, Group, Highlight, Kbd, Modal, NavLink, Stack, Text, UnstyledButton } from "@mantine/core";
 import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
 import { IconSearch } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -12,6 +12,7 @@ import { useLocalQuery, useStore } from "../store/useStore";
 import { PageIcon } from "./PageIcon";
 import { pageTitle } from "./pageTitle";
 import { spaceLabel } from "./spaceName";
+import { SearchInput } from "./SearchInput";
 
 /**
  * Search, in the sidebar and with Mod+K (Cmd+K on Apple's systems, Ctrl+K elsewhere): the pages of every space on
@@ -93,7 +94,7 @@ export function SearchPanel({ onDone, inline = false }: { onDone?: () => void; i
 
   return (
     <Stack gap={0}>
-      <TextInput
+      <SearchInput
         size="md"
         variant={inline ? "default" : "unstyled"}
         px={inline ? 0 : "md"}
@@ -101,8 +102,8 @@ export function SearchPanel({ onDone, inline = false }: { onDone?: () => void; i
         autoFocus={!inline}
         aria-label={t("search.title")}
         placeholder={t("search.placeholder")}
-        leftSection={<IconSearch size={18} />}
         value={query}
+        onClear={() => setQuery("")}
         onChange={(event) => setQuery(event.currentTarget.value)}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown") setSelected((index) => Math.min(index + 1, results.found.length - 1));

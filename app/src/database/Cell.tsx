@@ -40,6 +40,7 @@ import { useStore } from "../store/useStore";
 import { type Column, columnName, columnType, relatedRows, valueOf } from "./columns";
 import { FilesEditor, FilesShown } from "./FilesCell";
 import { compose, dayOf, formatDateValue, hasTime, timeOf } from "./dates";
+import { SearchInput } from "../components/SearchInput";
 
 /** Whether the cell's value is empty and shows so, as a dash (Cell's markEmpty). */
 const EmptyMark = createContext(false);
@@ -448,9 +449,10 @@ function OptionsCell({
       }
     >
       <Stack gap={6}>
-        <TextInput
+        <SearchInput
           size="xs"
           value={query}
+          onClear={() => setQuery("")}
           placeholder={t("database.findOrCreate")}
           aria-label={t("database.findOrCreate")}
           onChange={(event) => setQuery(event.currentTarget.value)}
@@ -706,9 +708,10 @@ function RelationCell({
   return (
     <DropdownCell label={label} editable={editable} shown={shown}>
       <Stack gap={6}>
-        <TextInput
+        <SearchInput
           size="xs"
           value={query}
+          onClear={() => setQuery("")}
           placeholder={t("database.findRow")}
           aria-label={t("database.findRow")}
           onChange={(event) => setQuery(event.currentTarget.value)}

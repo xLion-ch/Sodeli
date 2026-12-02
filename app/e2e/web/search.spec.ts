@@ -37,6 +37,13 @@ test("searches titles and text on the device, offline too", async ({ page }) => 
   await input.fill("nothing like this");
   await expect(results).toContainText("No pages found.");
 
+  // The field's x empties it, and leaves the focus in it.
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(input).toHaveValue("");
+  await expect(input).toBeFocused();
+  await expect(results).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Clear", exact: true })).toHaveCount(0);
+
   // Enter right after typing opens the first result.
   await input.fill("leek");
   await input.press("Enter");
