@@ -2,15 +2,13 @@
 
 declare(strict_types=1);
 
-// Copy to config.php next to this file. config.php is never committed and never deployed: on the server it is placed
-// once by hand, and the deploy leaves it alone. The values below match the local MySQL of compose.yaml.
+// Every setting of config.php, with its default. The installer writes config.php for you; to write it by hand instead,
+// copy this file to config.php beside it (the installation's folder, or server/ in development). config.php is never
+// committed, and updates never touch it. The values below match the local MySQL of compose.yaml.
 
 return [
     // Shows error details in API responses. Never on in production.
     'debug' => false,
-    // Makes the first account, the admin, on the app's setup screen, while the server has no users. At least 16
-    // characters, such as from: php -r 'echo bin2hex(random_bytes(12)), PHP_EOL;'
-    'setup_code' => '',
     // How long pages' versions are kept: every version for keep_all_days, then the last one per day until
     // keep_daily_days, then the last one per month.
     'versions' => [
@@ -29,14 +27,15 @@ return [
         'max_server_mb' => 10240,
         'trash_days' => 30,
     ],
-    // Reminders of tasks that fall due, sent as Web Push to the devices that asked for them in the settings. The server
-    // runs nothing by itself: an outside cron service calls https://<server>/api/reminders/run every few minutes, with
-    // this token as "Authorization: Bearer <token>" or as ?token=<token>. At least 16 characters, such as from:
-    // php -r 'echo bin2hex(random_bytes(16)), PHP_EOL;'. Empty: no reminders.
-    'reminders_token' => '',
-    // Emails: invitation links, a space shared with someone, and tasks' reminders for those who ask for them in their
-    // settings. From this sender, through this SMTP server ("tls" is STARTTLS, usually on port 587; "ssl" usually on
-    // 465), or through PHP's mail() while the host is empty. An empty sender: no emails.
+    // The server runs nothing by itself: an outside cron service calls https://<server>/api/cron every five minutes,
+    // with this token as "Authorization: Bearer <token>" or as ?token=<token>. Each call sends the tasks' reminders
+    // that are due (Web Push, and emails) and, as the admin's settings say, checks for and installs updates. At least
+    // 16 characters, such as from: php -r 'echo bin2hex(random_bytes(16)), PHP_EOL;'. Empty: no reminders, and
+    // updates only from the settings. (Older configs call it reminders_token, which still works.)
+    'cron_token' => '',
+    // Emails: invitation links, a space shared with someone, tasks' reminders for those who ask for them in their
+    // settings, and new releases to the admins. From this sender, through this SMTP server ("tls" is STARTTLS, usually
+    // on port 587; "ssl" usually on 465), or through PHP's mail() while the host is empty. An empty sender: no emails.
     'mail' => [
         'from' => '',
         'from_name' => 'Sodeli',

@@ -61,11 +61,12 @@ final class BackupTest extends DatabaseTestCase
         // An empty server, of the same schema.
         (new ServerBackup($this->pdo))->clear();
         unlink("{$this->root}/var/files/{$this->space}/" . self::file());
+        $this->putInstallCode();
 
         self::assertSame(403, $this->request('POST', '/api/setup/restore/rows', ['X-Restore-Token' => str_repeat('x', 43)], ['table' => 'users', 'rows' => []])->getStatusCode());
-        self::assertSame('schema-differs', self::json($this->request('POST', '/api/setup/restore', json: ['code' => self::SETUP_CODE, 'migrations' => ['0001_create_users']]))['error']);
-        self::assertSame('wrong-setup-code', self::json($this->request('POST', '/api/setup/restore', json: ['code' => 'wrong', 'migrations' => $backup['migrations']]))['error']);
-        $begin = $this->request('POST', '/api/setup/restore', json: ['code' => self::SETUP_CODE, 'migrations' => $backup['migrations']]);
+        self::assertSame('schema-differs', self::json($this->request('POST', '/api/setup/restore', json: ['code' => self::INSTALL_CODE, 'migrations' => ['0001_create_users']]))['error']);
+        self::assertSame('wrong-install-code', self::json($this->request('POST', '/api/setup/restore', json: ['code' => 'wrong', 'migrations' => $backup['migrations']]))['error']);
+        $begin = $this->request('POST', '/api/setup/restore', json: ['code' => self::INSTALL_CODE, 'migrations' => $backup['migrations']]);
         self::assertSame(201, $begin->getStatusCode(), (string) $begin->getBody());
         $token = self::json($begin)['token'];
         self::assertIsString($token);
@@ -76,6 +77,7 @@ final class BackupTest extends DatabaseTestCase
         $put = $this->request('PUT', "/api/setup/restore/files/{$this->space}/" . self::file(), ['X-Restore-Token' => $token, 'Content-Type' => 'application/octet-stream'], body: 'the tent');
         self::assertSame(204, $put->getStatusCode());
         self::assertSame(204, $this->request('POST', '/api/setup/restore/finish', ['X-Restore-Token' => $token])->getStatusCode());
+        self::assertFileDoesNotExist("{$this->root}/var/install-code");
 
         // The same server again: the admin's device still logged in, its pages, files and versions there.
         foreach (array_keys(ServerBackup::TABLES) as $table) {
@@ -85,7 +87,7 @@ final class BackupTest extends DatabaseTestCase
         self::assertIsArray($records);
         self::assertCount(2, $records);
         self::assertSame('the tent', (string) $this->as($this->admin, 'GET', "/api/spaces/{$this->space}/files/" . self::file())->getBody());
-        self::assertSame(409, $this->request('POST', '/api/setup/restore', json: ['code' => self::SETUP_CODE, 'migrations' => $backup['migrations']])->getStatusCode());
+        self::assertSame(409, $this->request('POST', '/api/setup/restore', json: ['code' => self::INSTALL_CODE, 'migrations' => $backup['migrations']])->getStatusCode());
         self::assertSame(403, $this->request('POST', '/api/setup/restore/finish', ['X-Restore-Token' => $token])->getStatusCode());
     }
 
@@ -93,7 +95,8 @@ final class BackupTest extends DatabaseTestCase
     {
         $migrations = self::json($this->as($this->admin, 'GET', '/api/admin/backup'))['migrations'];
         (new ServerBackup($this->pdo))->clear();
-        $token = self::json($this->request('POST', '/api/setup/restore', json: ['code' => self::SETUP_CODE, 'migrations' => $migrations]))['token'];
+        $this->putInstallCode();
+        $token = self::json($this->request('POST', '/api/setup/restore', json: ['code' => self::INSTALL_CODE, 'migrations' => $migrations]))['token'];
         self::assertIsString($token);
 
         $unknownTable = $this->request('POST', '/api/setup/restore/rows', ['X-Restore-Token' => $token], ['table' => 'throttle', 'rows' => []]);
@@ -111,7 +114,7 @@ final class BackupTest extends DatabaseTestCase
         self::assertSame(403, $this->as($grace['token'], 'GET', '/api/admin/backup/tables/users')->getStatusCode());
         self::assertSame(404, $this->as($this->admin, 'GET', '/api/admin/backup/tables/throttle')->getStatusCode());
         // A server with users can't be restored onto.
-        self::assertSame('setup-done', self::json($this->request('POST', '/api/setup/restore', json: ['code' => self::SETUP_CODE, 'migrations' => []]))['error']);
+        self::assertSame('setup-done', self::json($this->request('POST', '/api/setup/restore', json: ['code' => self::INSTALL_CODE, 'migrations' => []]))['error']);
     }
 
     /** @return list<array<mixed>> every row of the table, a page at a time */

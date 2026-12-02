@@ -23,14 +23,11 @@ export function configuredServerUrl(): string | null {
 }
 
 /**
- * The server the login screen suggests before the user chose one: the one CI builds in (package.json's
- * sodeli.serverUrl, from the DEPLOY_URL variable), else in development composer serve's.
+ * The server the login screen suggests before the user chose one: in development composer serve's. A packaged app
+ * suggests none: every admin runs their own server.
  */
 export function suggestedServerUrl(): string | null {
-  return (
-    parseServerUrl(readJson(path.join(app.getAppPath(), "package.json"))?.sodeli?.serverUrl) ??
-    (app.isPackaged ? null : DEV_SERVER_URL)
-  );
+  return app.isPackaged ? null : DEV_SERVER_URL;
 }
 
 export function saveServerUrl(url: string): void {

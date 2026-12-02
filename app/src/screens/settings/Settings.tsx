@@ -9,6 +9,7 @@ import { InvitationsSection } from "./InvitationsSection";
 import { PasskeysSection } from "./PasskeysSection";
 import { PreferencesSection } from "./PreferencesSection";
 import { RemindersSection } from "./RemindersSection";
+import { ServerSection } from "./ServerSection";
 import { TwoFactorSection } from "./TwoFactorSection";
 
 /** "/settings": the account's settings, one section after another. */
@@ -28,6 +29,7 @@ export function Settings() {
         <FileTrashSection />
         <BackupSection />
         {session?.user.isAdmin && <InvitationsSection />}
+        {session?.user.isAdmin && <ServerSection />}
       </Stack>
     </Container>
   );

@@ -39,6 +39,7 @@ import { Favorites } from "./Favorites";
 import { PageTree } from "./PageTree";
 import { Search } from "./Search";
 import { SpaceSwitcher } from "./SpaceSwitcher";
+import { ServerNotices } from "./ServerNotices";
 import { SidebarFooter } from "./SyncStatus";
 import { TabBar } from "./TabBar";
 import { useEdgeSwipe } from "./useEdgeSwipe";
@@ -118,6 +119,7 @@ export function Shell({ session, children }: { session: Session; children: React
             <CurrentPageTree />
           </AppShell.Section>
           <AppShell.Section pt="sm">
+            <ServerNotices />
             <SidebarFooter />
           </AppShell.Section>
         </AppShell.Navbar>

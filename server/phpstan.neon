@@ -2,6 +2,8 @@ parameters:
     level: max
     paths:
         - bin
+        - install
+        - bootstrap.php
         - public
         - src
         - tests

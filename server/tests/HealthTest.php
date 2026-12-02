@@ -11,12 +11,12 @@ final class HealthTest extends AppTestCase
         $response = $this->request('GET', '/api/health');
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame(['status' => 'ok', 'version' => 'dev'], self::json($response));
+        self::assertSame(['status' => 'ok', 'version' => 'dev', 'api' => \Sodeli\Api::LEVEL], self::json($response));
         self::assertSame('nosniff', $response->getHeaderLine('X-Content-Type-Options'));
         self::assertSame("default-src 'none'; frame-ancestors 'none'", $response->getHeaderLine('Content-Security-Policy'));
     }
 
-    public function testReportsTheDeployedVersion(): void
+    public function testReportsTheInstalledVersion(): void
     {
         file_put_contents($this->root . '/VERSION', "0.1.42\n");
 

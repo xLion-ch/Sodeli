@@ -97,6 +97,8 @@ function filePath(space: string, id: string): string {
 export interface Health {
   status: "ok";
   version: string;
+  /** Which API the server offers (Api::LEVEL); missing on servers from before it was told. */
+  api?: number;
 }
 
 export interface User {
@@ -108,9 +110,55 @@ export interface User {
   twoFactor: boolean;
 }
 
+/** Whether the server still needs its admin, and whether it's configured: without config.php, it's the installer. */
 export interface SetupStatus {
   needed: boolean;
   configured: boolean;
+}
+
+/** One check of what the webspace offers (Install\Requirements): an id the app names, how it went, what was found. */
+export interface Requirement {
+  id: string;
+  level: "ok" | "warning" | "error";
+  value: string;
+}
+
+export interface DatabaseInput {
+  host: string;
+  port: number;
+  name: string;
+  user: string;
+  password: string;
+}
+
+export interface MailInput {
+  from: string;
+  fromName: string;
+  host: string;
+  port: number;
+  encryption: "tls" | "ssl" | "";
+  username: string;
+  password: string;
+}
+
+export type UpdatePolicy = "off" | "notify" | "automatic";
+
+/** What the admin's settings show of the server (GET /api/admin/server, Update\ServerStatus). */
+export interface ServerStatus {
+  version: string;
+  /** Why it can't update itself: "dev", "curl", "zip", "sodium", "not-writable"; null when it can. */
+  obstacle: string | null;
+  policy: UpdatePolicy;
+  available: { version: string; notes: string; sameMajor: boolean; problems: string[] } | null;
+  lastCheck: { at: string | null; error: string | null };
+  /** The update under way, or the last that failed. */
+  state: { step: string; version: string; error: string | null } | null;
+  previous: string | null;
+  /** A newer version uploaded by FTP into versions/. */
+  uploaded: string | null;
+  cron: { configured: boolean; lastRunAt: string | null };
+  log: { at: string; level: "info" | "error"; event: string; version: string; detail: string }[];
+  requirements: Requirement[];
 }
 
 /** A calendar password (CalDAV alone), as listed: the password itself is shown only as it's made. */
@@ -376,6 +424,28 @@ export const api = {
     ),
   serverBackupFile: (space: string, id: string) =>
     download(`admin/backup/files/${encodeURIComponent(space)}/${encodeURIComponent(id)}`),
+  installCode: (code: string) => request<void>("POST", "setup/code", { code }),
+  installCheck: (code: string) =>
+    request<{ checks: Requirement[]; probe: { path: string; contents: string } }>("POST", "setup/check", { code }),
+  installDatabase: (code: string, database: DatabaseInput) =>
+    request<{ ok: true; state: "empty" | "sodeli"; version: string } | { ok: false; error: string; detail: string }>(
+      "POST",
+      "setup/database",
+      { code, database },
+    ),
+  installMail: (code: string, mail: MailInput, to: string) =>
+    request<{ ok: true } | { ok: false; detail: string }>("POST", "setup/mail", { code, mail, to }),
+  installConfig: (input: {
+    code: string;
+    database: DatabaseInput;
+    mail: MailInput | null;
+    cronToken: string;
+    updates: UpdatePolicy;
+  }) => request<{ written: true } | { written: false; config: string }>("POST", "setup/config", input),
+  server: (signal?: AbortSignal) => request<ServerStatus>("GET", "admin/server", undefined, signal),
+  update: (action: "check" | "start" | "step" | "rollback") => request<ServerStatus>("POST", `admin/update/${action}`),
+  updateFromFolder: (version: string) => request<ServerStatus>("POST", "admin/update/folder", { version }),
+  updatePolicy: (policy: UpdatePolicy) => request<ServerStatus>("PUT", "admin/update/setting", { policy }),
   restoreBegin: (code: string, migrations: string[]) =>
     request<{ token: string }>("POST", "setup/restore", { code, migrations }),
   restoreRows: (token: string, table: string, rows: BackupRow[]) =>

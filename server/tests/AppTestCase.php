@@ -35,7 +35,7 @@ abstract class AppTestCase extends TestCase
         );
         foreach ($files as $file) {
             assert($file instanceof \SplFileInfo);
-            $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+            $file->isDir() && !$file->isLink() ? rmdir($file->getPathname()) : unlink($file->getPathname());
         }
         rmdir($this->root);
     }
@@ -64,7 +64,20 @@ abstract class AppTestCase extends TestCase
             }
         }
 
-        return Kernel::create($this->config(), new Paths($this->root), $this->definitions())->handle($request);
+        return $this->installer()
+            ? Kernel::createInstaller($this->paths(), $this->definitions())->handle($request)
+            : Kernel::create($this->config(), $this->paths(), $this->definitions())->handle($request);
+    }
+
+    /** Whether the requests go to the installer, as without config.php. */
+    protected function installer(): bool
+    {
+        return false;
+    }
+
+    protected function paths(): Paths
+    {
+        return new Paths($this->root);
     }
 
     protected function config(): Config

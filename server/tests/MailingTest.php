@@ -34,8 +34,7 @@ final class MailingTest extends DatabaseTestCase
         return new Config(
             false,
             new DatabaseConfig('127.0.0.1', 1, 'none', 'none', 'none'),
-            self::SETUP_CODE,
-            remindersToken: self::TOKEN,
+            cronToken: self::TOKEN,
             mail: new MailConfig('sodeli@example.com'),
         );
     }
@@ -132,7 +131,7 @@ final class MailingTest extends DatabaseTestCase
 
         $run = self::json($this->request('GET', '/api/reminders/run?token=' . self::TOKEN));
 
-        self::assertSame(['reminders' => 1, 'sent' => 0, 'failed' => 0, 'emailed' => 1], $run);
+        self::assertSame(['reminders' => 1, 'sent' => 0, 'failed' => 0, 'emailed' => 1, 'update' => 'none'], $run);
         self::assertCount(1, $this->mail->sent);
         self::assertSame(['grace@example.com', 'Rappel : Buy milk'], [$this->mail->sent[0]->to, $this->mail->sent[0]->subject]);
         self::assertStringContainsString("Dans « Groceries » :\nhttps://sodeli.test/spaces/{$space}/pages/page1\n", $this->mail->sent[0]->body);

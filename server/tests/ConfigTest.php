@@ -11,7 +11,7 @@ use Sodeli\Config;
 final class ConfigTest extends TestCase
 {
     /** @return iterable<string, array{mixed, string|null}> */
-    public static function setupCodes(): iterable
+    public static function cronTokens(): iterable
     {
         yield 'unset' => [null, null];
         yield 'empty' => ['', null];
@@ -53,10 +53,16 @@ final class ConfigTest extends TestCase
         self::assertSame(30, $this->load(['files' => ['trash_days' => 0]])->files->trashDays);
     }
 
-    #[DataProvider('setupCodes')]
-    public function testTakesASetupCodeOfSixteenCharactersOrMore(mixed $value, ?string $expected): void
+    #[DataProvider('cronTokens')]
+    public function testTakesACronTokenOfSixteenCharactersOrMore(mixed $value, ?string $expected): void
     {
-        self::assertSame($expected, $this->load(['setup_code' => $value])->setupCode);
+        self::assertSame($expected, $this->load(['cron_token' => $value])->cronToken);
+    }
+
+    public function testTakesTheRemindersTokenOfOlderConfigsAsTheCronToken(): void
+    {
+        self::assertSame('an older token, long', $this->load(['reminders_token' => 'an older token, long'])->cronToken);
+        self::assertSame('the cron token, long', $this->load(['cron_token' => 'the cron token, long', 'reminders_token' => 'an older token, long'])->cronToken);
     }
 
     /** @param array<string, mixed> $values config.php's, besides its db */

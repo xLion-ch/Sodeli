@@ -1,13 +1,16 @@
 import { expect, test } from "@playwright/test";
-import { SETUP_CODE } from "../support/env";
-import { ADMIN, logIn, logOut, resetDatabase, setUpAdmin } from "../support/helpers";
+import { ADMIN, enterInstallCode, logIn, logOut, resetDatabase, setUpAdmin } from "../support/helpers";
 
 test.beforeEach(() => resetDatabase());
 
-test("a fresh server sets up its admin with the setup code", async ({ page }) => {
+test("a fresh server sets up its admin with the install code", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/setup$/);
-  await page.getByLabel("Setup code").fill("not the code");
+  await page.getByLabel("Install code").fill("not the code");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("This isn’t the code in var/install-code.")).toBeVisible();
+
+  await enterInstallCode(page);
   await page.getByLabel("Name").fill(ADMIN.name);
   await page.getByLabel("Email address").fill(ADMIN.email);
   await page.getByLabel("Password", { exact: true }).fill("short");
@@ -15,10 +18,6 @@ test("a fresh server sets up its admin with the setup code", async ({ page }) =>
   await expect(page.getByText("The password needs at least 10 characters.")).toBeVisible();
 
   await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
-  await page.getByRole("button", { name: "Create the admin account" }).click();
-  await expect(page.getByText("This isn't the setup code in config.php.")).toBeVisible();
-
-  await page.getByLabel("Setup code").fill(SETUP_CODE);
   await page.getByRole("button", { name: "Create the admin account" }).click();
   await expect(page.getByText(`Welcome, ${ADMIN.name}`)).toBeVisible();
 

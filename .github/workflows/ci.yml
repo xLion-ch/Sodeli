@@ -1,8 +1,9 @@
-# Tests the server and the app for every pull request into main and every push to main or dev. Only a push to main
-# goes further: it builds the desktop installers on macOS, Windows and Linux, deploys the server with the app's
-# single-file build over FTP with lftp (once the DEPLOY_* variables and secrets are set, see README.md), and then
-# publishes the installers as a GitHub release, whose version the deployed server reports too. A push that changes
-# only Markdown runs nothing, but a pull request always runs, since a required check that never runs blocks the merge.
+# Tests the server and the app for every pull request into main and every push to main or dev, and builds the server
+# package (sodeli-server-<version>.zip, with sodeli-install.php beside it) and tests it as an admin uses it. A release is
+# made only by hand: "Run workflow" on main runs the same checks, builds the desktop installers on macOS, Windows and
+# Linux, and, once the release environment's reviewer approved it, signs the server package's manifest and publishes
+# everything as a GitHub release. Servers and desktop apps update themselves from there. A push that changes only
+# Markdown runs nothing, but a pull request always runs, since a required check that never runs blocks the merge.
 #
 # GitHub's own actions and shivammathur/setup-php, each pinned to the commit of its release, and the GitHub CLI.
 name: CI
@@ -13,19 +14,20 @@ on:
   push:
     branches: [main, dev]
     paths-ignore: ["**/*.md"]
+  workflow_dispatch:
 
 # Only the release job writes to the repository.
 permissions:
   contents: read
 
-# A new run of a branch cancels its previous one. Runs on main share one group and never cancel a running one, so a
-# deploy or a release is never cut short.
+# A new run of a branch cancels its previous one. Runs on main never cancel a running one, so a release is never cut
+# short.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  # The lowest PHP the server supports: config.platform.php in server/composer.json. The deploy builds vendor/ for it.
+  # The lowest PHP the server supports: config.platform.php in server/composer.json. The package's vendor/ is for it.
   PHP_VERSION: "8.3"
 
 jobs:
@@ -99,7 +101,7 @@ jobs:
       - name: Tests
         run: composer test
 
-  # The app's checks and its builds, once, on Linux: the single-file index.html for the deploy, and with the compiled
+  # The app's checks and its builds, once, on Linux: the single-file index.html for the server package, and with the compiled
   # main process for the installers, so that what ships is what was tested. Also works out the version.
   app:
     name: app
@@ -228,11 +230,11 @@ jobs:
             app/test-results/
           retention-days: 14
 
-  # The installers, only for a push to main, from the app job's build.
+  # The installers, only for a release, from the app job's build.
   desktop:
     name: desktop (${{ matrix.platform }})
     needs: app
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
@@ -248,8 +250,6 @@ jobs:
         shell: bash
     env:
       VERSION: ${{ needs.app.outputs.version }}
-      # The server the installers connect to, unless a user's settings.json names another.
-      SERVER_URL: ${{ vars.DEPLOY_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -271,7 +271,7 @@ jobs:
 
       # The update files too, since electron-builder.yml has a publish section, but nothing is published here.
       - name: Build the installers
-        run: npm run dist -- ${{ matrix.builder }} --publish never "-c.extraMetadata.version=$VERSION" "-c.extraMetadata.sodeli.serverUrl=$SERVER_URL"
+        run: npm run dist -- ${{ matrix.builder }} --publish never "-c.extraMetadata.version=$VERSION"
 
       - name: Upload the installers
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -283,27 +283,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # The server, with the app's index.html, to the webspace, only for a push to main, and only once DEPLOY_URL is set.
-  deploy:
-    name: deploy
-    needs: [server, app, e2e]
-    # Repository variables only: an environment's variables aren't visible in a job's if.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_URL != ''
+  # The server package of every run: the server with its production vendor/ for the lowest PHP, and the app's build
+  # (server/bin/package.php), its manifest, and sodeli-install.php, for the release job to publish.
+  server-package:
+    name: server package
+    needs: [server, app]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    # The repository's settings limit this environment to main.
-    environment: production
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
+    timeout-minutes: 15
     env:
       VERSION: ${{ needs.app.outputs.version }}
-      # The FTP host, user and password are secrets, so that the logs mask them, and only the upload step gets them.
-      # Secrets can't gate a job, so if checks DEPLOY_URL.
-      DEPLOY_FTP_PORT: ${{ vars.DEPLOY_FTP_PORT || '21' }}
-      DEPLOY_FTP_PATH: ${{ vars.DEPLOY_FTP_PATH }}
-      DEPLOY_FTP_CA_FILE: /etc/ssl/certs/ca-certificates.crt
-      DEPLOY_URL: ${{ vars.DEPLOY_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -312,22 +300,13 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_mysql, zip, sodium
           coverage: none
           tools: composer:v2
-
-      # The production vendor/ itself, kept until composer.json or composer.lock change, so most deploys install
-      # nothing, and deploy-ftp.sh finds vendor/ unchanged on the server and skips it.
-      - name: Restore the production vendor/
-        id: vendor
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: server/vendor
-          key: vendor-production-php${{ env.PHP_VERSION }}-${{ hashFiles('server/composer.json', 'server/composer.lock') }}
 
       # Without --optimize-autoloader, whose classmap would list src/'s classes and tie vendor/ to src/. A fixed root
       # version keeps the commit out of vendor/composer/installed.php.
       - name: Install the production dependencies
-        if: steps.vendor.outputs.cache-hit != 'true'
         working-directory: server
         env:
           COMPOSER_ROOT_VERSION: dev-main
@@ -339,55 +318,84 @@ jobs:
           name: app-build
           path: app-build
 
-      - name: Assemble the release
+      - name: Build the package
         run: |
-          mkdir -p release/var release/ui
-          cp -R server/.htaccess server/bin server/config.example.php server/migrations server/public server/src server/vendor release/
-          cp app-build/dist/index.html release/ui/index.html
-          cp app-build/dist/sw.js app-build/dist/manifest.webmanifest release/ui/
-          cp -R app-build/dist/app-icons release/ui/app-icons
-          printf '%s\n' "$VERSION" > release/VERSION
-          test -f release/.htaccess && test -f release/public/.htaccess && test -f release/public/index.php
+          php server/bin/package.php "$VERSION" app-build/dist release "https://github.com/${{ github.repository }}/releases/tag/v$VERSION"
+          cp server/install/sodeli-install.php release/
+          ls -l release
 
-      - name: Install lftp
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends lftp
+      - name: Upload the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-package
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
 
-      # The webspace offers FTP only, so the migrations run through a one-time token's endpoint.
-      - name: Upload the release and run the migrations
+  # The package as an admin uses it (.github/scripts/test-package.php): unpacked, served through its loader, installed
+  # through the installer's API onto an empty database; and the latest release's package, installed and updated to it.
+  server-package-test:
+    name: server package test
+    needs: server-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
         env:
-          DEPLOY_FTP_HOST: ${{ secrets.DEPLOY_FTP_HOST }}
-          DEPLOY_FTP_USER: ${{ secrets.DEPLOY_FTP_USER }}
-          LFTP_PASSWORD: ${{ secrets.DEPLOY_FTP_PASSWORD }}
-        run: bash .github/scripts/deploy-ftp.sh release
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: sodeli_test
+          MYSQL_USER: sodeli
+          MYSQL_PASSWORD: sodeli
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Smoke test
-        # Each check names itself when it fails. Into files, since grep -q on a pipe would cut curl short.
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_mysql, zip, sodium, curl
+          coverage: none
+
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: server-package
+          path: release
+
+      # The latest release's, if it has one: releases from before the server package have none.
+      - name: Download the latest release's package
         run: |
-          check() {
-            if ! curl --fail --silent --show-error --retry 3 --retry-delay 5 --output smoke.out "${DEPLOY_URL%/}$1" ||
-              ! grep -q "$2" smoke.out; then
-              echo "::error::$1 doesn't answer with $2."
-              exit 1
-            fi
-          }
-          check /api/health "\"version\":\"$VERSION\""
-          check / '<div id="root">'
-          check /manifest.webmanifest '"name": "Sodeli"'
-          # An icon, which a host's own /icons/ alias once kept from reaching Sodeli.
-          check /app-icons/apple-touch-icon.png 'PNG'
-          # Nothing outside public/ is served: a file in the root gets the app, not its own content.
-          check /config.example.php '<div id="root">'
+          mkdir previous
+          gh release download --pattern 'sodeli-server-*.zip' --dir previous 2>/dev/null || echo "::notice::No release with a server package yet."
+          ls previous
 
-  # Every push to main whose checks, installers and deploy passed becomes a published release, v<version>, tagged on
-  # its commit, with every platform's installers and update files. Without a deploy configured, it still releases.
+      - name: Test the package
+        run: php .github/scripts/test-package.php release/sodeli-server-*.zip $(ls previous/sodeli-server-*.zip 2>/dev/null)
+
+  # A release, made by hand ("Run workflow" on main), once its checks, installers and package passed, and the release
+  # environment's reviewer approved it: v<version>, tagged on its commit, with every platform's installers and update
+  # files, and the server package with its manifest, signed with SODELI_RELEASE_KEY, which only this environment has
+  # (server/src/Update/ReleaseKey.php has its public key), and sodeli-install.php.
   release:
     name: release
-    needs: [server, app, e2e, desktop, deploy]
+    needs: [server, app, e2e, desktop, server-package, server-package-test]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
       && github.repository == 'xLion-ch/Sodeli'
       && needs.server.result == 'success' && needs.e2e.result == 'success' && needs.desktop.result == 'success'
-      && (needs.deploy.result == 'success' || needs.deploy.result == 'skipped') }}
+      && needs.server-package-test.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # The repository's settings limit this environment to main.
@@ -408,6 +416,34 @@ jobs:
           path: release
           merge-multiple: true
 
+      - name: Download the server package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: server-package
+          path: release
+
+      # Only the public key's file, to check the signature against what servers check it with.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: server/src/Update/ReleaseKey.php
+          sparse-checkout-cone-mode: false
+          path: source
+
+      # Ed25519, as servers check it with sodium. The key is in a file of this job's alone, and only while it signs.
+      - name: Sign the server package's manifest
+        working-directory: release
+        env:
+          SODELI_RELEASE_KEY: ${{ secrets.SODELI_RELEASE_KEY }}
+        run: |
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SODELI_RELEASE_KEY" > "$key"
+          openssl pkeyutl -sign -rawin -inkey "$key" -in sodeli-server.json | base64 -w0 > sodeli-server.json.sig
+          php -r 'require $argv[1]; exit(Sodeli\Update\ReleaseKey::verifies(file_get_contents("sodeli-server.json"), file_get_contents("sodeli-server.json.sig")) ? 0 : 1);' ../source/server/src/Update/ReleaseKey.php \
+            || { echo "::error::The signature doesn't verify with ReleaseKey.php's keys: SODELI_RELEASE_KEY isn't the release key."; exit 1; }
+
       # With gh, which needs no checkout, since GH_REPO names the repository.
       - name: Publish the release
         working-directory: release
@@ -423,8 +459,8 @@ jobs:
             exit 0
           fi
 
-          # The installers, their .blockmap files and the update files, which name them. A release missing one would
-          # break updates.
+          # The installers, their .blockmap files and the update files, which name them, and the server package with its
+          # signed manifest. A release missing one would break updates.
           files=()
           for arch in arm64 x64; do
             for ext in dmg zip; do
@@ -435,6 +471,7 @@ jobs:
             "Sodeli-$VERSION-win-x64.exe" "Sodeli-$VERSION-win-x64.exe.blockmap"
             "Sodeli-$VERSION-linux-amd64.deb"
             latest-mac.yml latest.yml latest-linux.yml
+            "sodeli-server-$VERSION.zip" sodeli-server.json sodeli-server.json.sig sodeli-install.php
           )
           for file in "${files[@]}"; do
             if [ ! -f "$file" ]; then

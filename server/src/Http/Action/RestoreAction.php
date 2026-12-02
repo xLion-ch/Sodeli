@@ -7,12 +7,11 @@ namespace Sodeli\Http\Action;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Account\Setup;
-use Sodeli\Account\Throttle;
 use Sodeli\Backup\RestoreToken;
 use Sodeli\Backup\ServerBackup;
-use Sodeli\Http\ClientAddress;
 use Sodeli\Http\ClientError;
 use Sodeli\Http\Input;
+use Sodeli\Http\InstallGate;
 use Sodeli\Http\Json;
 use Sodeli\Sync\Files;
 use Sodeli\Sync\Spaces;
@@ -21,11 +20,11 @@ use Sodeli\Sync\Spaces;
  * Restoring the admin's backup onto an empty server, which the app does a request at a time.
  *
  * POST /api/setup/restore {code, migrations}: begins, while the server has no users (or a restore is under way, which
- * starts over, emptied), with config.php's setup code, as setup does. The backup's migrations must be the server's:
+ * starts over, emptied), with the install code, as setup does, after migrating the database. The backup's migrations must be the server's:
  * 409 "schema-differs" otherwise. Answers {token}, for the requests that follow, in X-Restore-Token.
  * POST /api/setup/restore/rows {table, rows}: puts rows back into a table, in ServerBackup::TABLES' order.
  * PUT /api/setup/restore/files/{space}/{file}: a file's contents, the request's body.
- * POST /api/setup/restore/finish: ends the restore; the server is the backup's from now on.
+ * POST /api/setup/restore/finish: ends the restore; the server is the backup's from now on, and the install code goes.
  *
  * Without a restore under way, or with a wrong token: 403 "no-restore".
  */
@@ -33,7 +32,7 @@ final readonly class RestoreAction
 {
     public function __construct(
         private Setup $setup,
-        private Throttle $throttle,
+        private InstallGate $gate,
         private RestoreToken $token,
         private ServerBackup $backup,
         private Files $files,
@@ -59,6 +58,7 @@ final readonly class RestoreAction
         }
         if ($step === 'finish') {
             $this->token->finish();
+            $this->setup->finish();
 
             return $response->withStatus(204);
         }
@@ -85,19 +85,8 @@ final readonly class RestoreAction
         if (!$this->setup->isNeeded() && !$this->token->isPending()) {
             throw new ClientError($request, 409, 'setup-done');
         }
-        if (!$this->setup->isConfigured()) {
-            throw new ClientError($request, 403, 'setup-not-configured');
-        }
-        $input = Input::of($request);
-        $byAddress = 'setup-address:' . ClientAddress::of($request);
-        if ($this->throttle->isBlocked($byAddress, SetupAction::MAX_FAILURES_PER_ADDRESS)) {
-            throw new ClientError($request, 429, 'too-many-attempts');
-        }
-        if (!$this->setup->checkCode($input->string('code', 200))) {
-            $this->throttle->fail($byAddress);
-
-            throw new ClientError($request, 403, 'wrong-setup-code', 'code');
-        }
+        $this->gate->require($request, Input::of($request));
+        $this->setup->migrate();
         $body = $request->getParsedBody();
         $migrations = is_array($body) ? ($body['migrations'] ?? null) : null;
         if ($migrations !== $this->backup->migrations()) {

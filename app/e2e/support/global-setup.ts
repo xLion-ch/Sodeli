@@ -4,7 +4,7 @@ import { APP_DIR, SERVER_DIR } from "./env";
 
 /**
  * The server serves the app's build, which `npm run e2e` makes first, from ui/: index.html, sw.js, the web app's
- * manifest and its icons, as the deploy puts them.
+ * manifest and its icons, as a version's folder holds them.
  */
 export default function globalSetup(): void {
   const dist = path.join(APP_DIR, "dist");

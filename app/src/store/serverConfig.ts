@@ -5,13 +5,14 @@ import type { LocalStore } from "./store";
  * What the server's config.php tells the app (GET /api/config): the file blocks the editor offers, the largest file
  * it may upload, and how many bytes this account may still upload (null for no limit). The sync fetches it as it
  * pulls, and the device keeps it, so that it holds offline too. Until then, no limits and every block. And whether it
- * sends tasks' reminders, with the key browsers subscribe to them with (base64url), or null; and whether it sends
- * emails (config.php's mail).
+ * sends tasks' reminders, with the key browsers subscribe to them with (base64url), or null; whether it sends
+ * emails (config.php's mail); and, for an admin, a newer release the server found, or null.
  */
 export interface ServerConfig {
   files: { blocks: FileBlock[]; maxFileBytes: number | null; room: number | null };
   reminders: { publicKey: string } | null;
   mail: boolean;
+  update: string | null;
 }
 
 /** The editor's file blocks, in the order it offers them. */
@@ -22,6 +23,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   files: { blocks: [...FILE_BLOCKS], maxFileBytes: null, room: null },
   reminders: null,
   mail: false,
+  update: null,
 };
 
 export function isFileBlock(type: string): type is FileBlock {
@@ -54,6 +56,7 @@ function parse(value: unknown): ServerConfig {
   const files = (value as { files?: { blocks?: unknown; maxFileBytes?: unknown; room?: unknown } } | undefined)?.files;
   const blocks = files?.blocks;
   const publicKey = (value as { reminders?: { publicKey?: unknown } | null } | undefined)?.reminders?.publicKey;
+  const update = (value as { update?: unknown } | undefined)?.update;
   return {
     files: {
       blocks: Array.isArray(blocks) ? FILE_BLOCKS.filter((block) => blocks.includes(block)) : [...FILE_BLOCKS],
@@ -62,6 +65,7 @@ function parse(value: unknown): ServerConfig {
     },
     reminders: typeof publicKey === "string" && /^[A-Za-z0-9_-]{80,100}$/.test(publicKey) ? { publicKey } : null,
     mail: (value as { mail?: unknown } | undefined)?.mail === true,
+    update: typeof update === "string" && /^[0-9]+\.[0-9]+\.[0-9]+$/.test(update) ? update : null,
   };
 }
 

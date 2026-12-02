@@ -17,7 +17,7 @@ server/VERSION
 server/var/*
 !server/var/.gitkeep
 
-# What CI's deploy job assembles
+# What CI's server-package job builds (server/bin/package.php)
 /release/
 /app-build/
 

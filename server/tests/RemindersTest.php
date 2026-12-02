@@ -44,7 +44,7 @@ final class RemindersTest extends DatabaseTestCase
 
     protected function config(): Config
     {
-        return new Config(false, new DatabaseConfig('127.0.0.1', 1, 'none', 'none', 'none'), self::SETUP_CODE, remindersToken: self::TOKEN);
+        return new Config(false, new DatabaseConfig('127.0.0.1', 1, 'none', 'none', 'none'), cronToken: self::TOKEN);
     }
 
     protected function definitions(): array
@@ -95,7 +95,7 @@ final class RemindersTest extends DatabaseTestCase
         self::assertSame(401, $this->request('GET', '/api/reminders/run?token=wrong-but-long-enough')->getStatusCode());
         $run = $this->request('POST', '/api/reminders/run', ['Authorization' => 'Bearer ' . self::TOKEN]);
         self::assertSame(200, $run->getStatusCode(), (string) $run->getBody());
-        self::assertSame(['reminders' => 1, 'sent' => 1, 'failed' => 0, 'emailed' => 0], self::json($run));
+        self::assertSame(['reminders' => 1, 'sent' => 1, 'failed' => 0, 'emailed' => 0, 'update' => 'none'], self::json($run));
         self::assertCount(1, $this->transport->sent);
         self::assertSame(self::ENDPOINT, $this->transport->sent[0]['url']);
         self::assertSame(
@@ -104,7 +104,7 @@ final class RemindersTest extends DatabaseTestCase
         );
 
         // Once: sent is sent.
-        self::assertSame(['reminders' => 0, 'sent' => 0, 'failed' => 0, 'emailed' => 0], $this->runReminders());
+        self::assertSame(['reminders' => 0, 'sent' => 0, 'failed' => 0, 'emailed' => 0, 'update' => 'none'], $this->runReminders());
 
         // A new time makes it due again; checked, it's gone.
         $this->push([self::change('c5', 'task1', 5, ['remindAt' => $now - 500])]);
@@ -113,7 +113,7 @@ final class RemindersTest extends DatabaseTestCase
             self::change('c6', 'task1', 6, ['remindAt' => $now - 400]),
             self::change('c7', 'task1', 7, ['props' => ['checked' => true]]),
         ]);
-        self::assertSame(['reminders' => 0, 'sent' => 0, 'failed' => 0, 'emailed' => 0], $this->runReminders());
+        self::assertSame(['reminders' => 0, 'sent' => 0, 'failed' => 0, 'emailed' => 0, 'update' => 'none'], $this->runReminders());
         self::assertSame(['task2'], $this->column('SELECT record_id FROM reminders'));
     }
 
@@ -126,7 +126,7 @@ final class RemindersTest extends DatabaseTestCase
             self::change('c2', 'row1', 2, ['title' => 'Planning', 'parent' => 'db1', 'remindAt' => $now - 1000], 'page'),
             self::change('c3', 'row2', 3, ['title' => 'Review', 'parent' => 'db1', 'remindAt' => $now + 3_600_000], 'page'),
         ]);
-        self::assertSame(['reminders' => 1, 'sent' => 1, 'failed' => 0, 'emailed' => 0], $this->runReminders());
+        self::assertSame(['reminders' => 1, 'sent' => 1, 'failed' => 0, 'emailed' => 0, 'update' => 'none'], $this->runReminders());
         self::assertSame(
             ['title' => 'Planning', 'body' => '', 'url' => "/spaces/{$this->space}/pages/row1", 'tag' => "{$this->space}:row1"],
             json_decode($this->decrypt($this->transport->sent[0]['body']), true),
@@ -147,11 +147,11 @@ final class RemindersTest extends DatabaseTestCase
             self::change('c3', 'task1', 3, self::task('Long ago', $now - 2 * 86_400_000)),
             self::change('c4', 'task2', 4, self::task('In the trash', $now - 1000, 'page2')),
         ]);
-        self::assertSame(['reminders' => 0, 'sent' => 0, 'failed' => 0, 'emailed' => 0], $this->runReminders());
+        self::assertSame(['reminders' => 0, 'sent' => 0, 'failed' => 0, 'emailed' => 0, 'update' => 'none'], $this->runReminders());
 
         $this->push([self::change('c5', 'task3', 5, self::task('Now', $now - 1000))]);
         $this->transport->status = 410;
-        self::assertSame(['reminders' => 1, 'sent' => 0, 'failed' => 1, 'emailed' => 0], $this->runReminders());
+        self::assertSame(['reminders' => 1, 'sent' => 0, 'failed' => 1, 'emailed' => 0, 'update' => 'none'], $this->runReminders());
         self::assertSame([0], $this->column('SELECT COUNT(*) FROM push_subscriptions'));
     }
 

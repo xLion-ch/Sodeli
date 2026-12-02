@@ -290,8 +290,8 @@ export const CREDITS: CreditsGroup[] = [
         url: "https://github.com/actions",
       },
       { name: "GitHub CLI", by: "GitHub", license: "MIT", url: "https://cli.github.com" },
-      // The deploy's FTP client (.github/scripts/deploy-ftp.sh).
-      { name: "lftp", by: "Alexander Lukyanov", license: "GPL-3.0-or-later", url: "https://lftp.yar.ru" },
+      // The release job's signature of the server package's manifest.
+      { name: "OpenSSL", by: "the OpenSSL Project", license: "Apache-2.0", url: "https://www.openssl.org" },
       { name: "Xvfb", by: "X.Org", license: "MIT", url: "https://gitlab.freedesktop.org/xorg/xserver" },
     ],
   },

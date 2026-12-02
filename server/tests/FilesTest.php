@@ -85,7 +85,7 @@ final class FilesTest extends DatabaseTestCase
     {
         $this->files = new FilesConfig(maxFileBytes: null, maxAccountBytes: 10, maxServerBytes: 100);
         self::assertSame(200, $this->upload(self::id('a'), 'eight888', 'text/plain', 'a.txt')->getStatusCode());
-        self::assertSame(['files' => ['blocks' => FilesConfig::BLOCKS, 'maxFileBytes' => null, 'room' => 2], 'reminders' => null, 'mail' => false], self::json($this->request('GET', '/api/config', $this->auth())));
+        self::assertSame(['files' => ['blocks' => FilesConfig::BLOCKS, 'maxFileBytes' => null, 'room' => 2], 'reminders' => null, 'mail' => false, 'update' => null], self::json($this->request('GET', '/api/config', $this->auth())));
 
         $account = $this->upload(self::id('b'), 'three', 'text/plain', 'b.txt');
         self::assertSame(413, $account->getStatusCode());
@@ -96,7 +96,7 @@ final class FilesTest extends DatabaseTestCase
         $this->files = new FilesConfig(maxFileBytes: null, maxAccountBytes: 100, maxServerBytes: 9);
         $server = $this->upload(self::id('b'), 'xx', 'text/plain', 'b.txt');
         self::assertSame(['no-room', 'server'], [self::json($server)['error'], self::json($server)['field']]);
-        self::assertSame(['files' => ['blocks' => FilesConfig::BLOCKS, 'maxFileBytes' => null, 'room' => 1], 'reminders' => null, 'mail' => false], self::json($this->request('GET', '/api/config', $this->auth())));
+        self::assertSame(['files' => ['blocks' => FilesConfig::BLOCKS, 'maxFileBytes' => null, 'room' => 1], 'reminders' => null, 'mail' => false, 'update' => null], self::json($this->request('GET', '/api/config', $this->auth())));
 
         // A file the server has already takes no more room.
         self::assertFalse(self::json($this->upload(self::id('a'), 'eight888', 'text/plain', 'a.txt'))['stored']);
@@ -124,13 +124,13 @@ final class FilesTest extends DatabaseTestCase
     public function testTellsTheAppWhichFileBlocksTheEditorOffers(): void
     {
         $config = self::json($this->request('GET', '/api/config', $this->auth()));
-        self::assertSame(['files' => ['blocks' => ['image', 'video', 'audio', 'file'], 'maxFileBytes' => 50 * FilesConfig::MB, 'room' => 2048 * FilesConfig::MB], 'reminders' => null, 'mail' => false], $config);
+        self::assertSame(['files' => ['blocks' => ['image', 'video', 'audio', 'file'], 'maxFileBytes' => 50 * FilesConfig::MB, 'room' => 2048 * FilesConfig::MB], 'reminders' => null, 'mail' => false, 'update' => null], $config);
         self::assertSame(401, $this->request('GET', '/api/config')->getStatusCode());
     }
 
     protected function config(): Config
     {
-        return new Config(false, new DatabaseConfig('127.0.0.1', 1, 'none', 'none', 'none'), self::SETUP_CODE, files: $this->files);
+        return new Config(false, new DatabaseConfig('127.0.0.1', 1, 'none', 'none', 'none'), files: $this->files);
     }
 
     /** @return array<string, string> */

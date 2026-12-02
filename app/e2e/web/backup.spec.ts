@@ -1,6 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { SETUP_CODE } from "../support/env";
-import { ADMIN, logIn, resetDatabase, setUpAdmin } from "../support/helpers";
+import { ADMIN, enterInstallCode, logIn, resetDatabase, setUpAdmin } from "../support/helpers";
 
 test.beforeEach(() => resetDatabase());
 
@@ -54,13 +53,13 @@ test("the admin backs up the server, which restores onto an empty one", async ({
   const backup = await download(page, "Back up the server", info.outputDir);
   expect(backup).toMatch(/Sodeli server backup \d{4}-\d{2}-\d{2}\.zip$/);
 
-  // A new server: empty, with the same setup code.
+  // A new server: empty, with the same install code.
   resetDatabase();
   const other = await (await browser.newContext()).newPage();
   await other.goto("/");
   await expect(other).toHaveURL(/\/setup$/);
+  await enterInstallCode(other);
   await other.getByRole("button", { name: "Moving a server? Restore its backup instead." }).click();
-  await other.getByLabel("Setup code").fill(SETUP_CODE);
   await other.locator("input[type=file]").setInputFiles(backup);
   await other.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(other.getByText("The server is restored.")).toBeVisible();

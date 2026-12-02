@@ -13,6 +13,7 @@ final class SetupTest extends DatabaseTestCase
         $this->setUpAdmin();
 
         self::assertSame(['needed' => false, 'configured' => true], self::json($this->request('GET', '/api/setup')));
+        self::assertFileDoesNotExist($this->root . '/var/install-code');
         self::assertSame([1], $this->column('SELECT is_admin FROM users'));
         self::assertCount(1, $this->column('SELECT id FROM devices'));
     }
@@ -33,7 +34,7 @@ final class SetupTest extends DatabaseTestCase
         $response = $this->request('POST', '/api/setup', json: ['code' => 'wrong'] + $this->input());
 
         self::assertSame(403, $response->getStatusCode());
-        self::assertSame('wrong-setup-code', self::json($response)['error']);
+        self::assertSame('wrong-install-code', self::json($response)['error']);
         self::assertSame([], $this->column('SELECT id FROM users'));
     }
 
@@ -64,11 +65,48 @@ final class SetupTest extends DatabaseTestCase
         self::assertSame(['ada@example.com'], $this->column('SELECT email FROM users'));
     }
 
+    public function testMakesTheInstallCodeWhileTheAdminIsMissing(): void
+    {
+        unlink($this->root . '/var/install-code');
+
+        $this->request('GET', '/api/setup');
+
+        $code = strtok((string) file_get_contents($this->root . '/var/install-code'), "\n");
+        self::assertIsString($code);
+        self::assertMatchesRegularExpression('/^([A-Z2-9]{5}-){4}[A-Z2-9]{5}$/', $code);
+        self::assertSame(403, $this->request('POST', '/api/setup/code', json: ['code' => self::INSTALL_CODE])->getStatusCode());
+        // Without regard to case, spaces or dashes.
+        self::assertSame(204, $this->request('POST', '/api/setup/code', json: ['code' => strtolower(str_replace('-', ' ', $code))])->getStatusCode());
+    }
+
+    public function testMigratesAnEmptyDatabaseAsTheAdminIsMade(): void
+    {
+        $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+        foreach ($this->column('SHOW TABLES') as $table) {
+            self::assertIsString($table);
+            $this->pdo->exec("DROP TABLE `{$table}`");
+        }
+        $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+
+        self::assertSame(['needed' => true, 'configured' => true], self::json($this->request('GET', '/api/setup')));
+        $this->setUpAdmin();
+
+        self::assertSame([1], $this->column('SELECT is_admin FROM users'));
+    }
+
+    public function testChecksTheCodeAloneOnlyWhileTheAdminIsMissing(): void
+    {
+        self::assertSame(204, $this->request('POST', '/api/setup/code', json: ['code' => self::INSTALL_CODE])->getStatusCode());
+        $this->setUpAdmin();
+
+        self::assertSame(409, $this->request('POST', '/api/setup/code', json: ['code' => self::INSTALL_CODE])->getStatusCode());
+    }
+
     /** @return array<string, string> */
     private function input(): array
     {
         return [
-            'code' => self::SETUP_CODE,
+            'code' => self::INSTALL_CODE,
             'email' => 'admin@example.com',
             'name' => 'Ada',
             'password' => 'a long password',

@@ -2,18 +2,19 @@
 
 declare(strict_types=1);
 
-// Applies the pending migrations, where there is a shell: locally, and on hosts with SSH. The FTP deploy runs them
-// through POST /api/deploy/migrate instead.
+// Applies the pending migrations, where there is a shell: locally, and on hosts with SSH. Elsewhere the installer and
+// the updates run them (Sodeli\Update\Updater), and the admin's setup.
 
 use Sodeli\Config;
 use Sodeli\Database\ConnectionFactory;
 use Sodeli\Database\Migrator;
 use Sodeli\Paths;
 
-$root = dirname(__DIR__);
-require $root . '/vendor/autoload.php';
+$code = dirname(__DIR__);
+require $code . '/vendor/autoload.php';
 
-$paths = new Paths($root);
+// In an installation, this is versions/<version>/bin/, and config.php is two folders further up.
+$paths = basename(dirname($code)) === 'versions' ? new Paths(dirname($code, 2), $code) : new Paths($code);
 $config = Config::fromFile($paths->config());
 $applied = (new Migrator(ConnectionFactory::create($config->db), $paths->migrations()))->migrate();
 

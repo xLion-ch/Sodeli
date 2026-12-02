@@ -16,6 +16,10 @@
         "slim/psr7": "^1.8",
         "slim/slim": "^4.16"
     },
+    "suggest": {
+        "ext-sodium": "Updates: checks a release's signature (Sodeli\\Update\\ReleaseKey)",
+        "ext-zip": "Updates: unpacks a release's package (Sodeli\\Update\\Updater)"
+    },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/phpstan": "^2.3",

@@ -10,9 +10,6 @@
   "private": true,
   "type": "module",
   "main": "dist-electron/main.js",
-  "sodeli": {
-    "serverUrl": ""
-  },
   "scripts": {
     "dev": "vite",
     "dev:desktop": "tsc -b && concurrently -k -n vite,electron \"vite\" \"wait-on tcp:localhost:5173 && electron . --dev-server=http://localhost:5173\"",

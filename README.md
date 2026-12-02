@@ -19,9 +19,9 @@ docker compose up -d                    # MySQL 8.4 on localhost:3306
 
 cd server
 composer install
-cp config.example.php config.php        # matches compose.yaml's MySQL; set a setup_code for the first account
+cp config.example.php config.php        # matches compose.yaml's MySQL
 composer migrate
-composer serve                          # http://localhost:8080
+composer serve                          # http://localhost:8080; the first account needs var/install-code's code
 
 cd app                                  # in a second terminal
 npm install
@@ -38,7 +38,7 @@ cd app && npm run e2e                   # Playwright, web and desktop, on docker
                                         # background: SODELI_E2E_FOREGROUND=1 shows the desktop app's windows
 ```
 
-The end-to-end tests run a PHP server of their own on port 8181, with a `config.php` they write to `app/e2e/.tmp/`, and empty the test database before each test. `SODELI_E2E_DB_HOST`, `_PORT`, `_NAME`, `_USER` and `_PASSWORD` point them at another MySQL. The first run needs Chromium: `npx playwright install chromium`.
+The end-to-end tests run a PHP server of their own on port 8181, with a `config.php` they write to `app/e2e/.tmp/`, and empty the test database before each test, writing their install code into `server/var/install-code`. The installer's test runs a second one on port 8182, without a `config.php`. `SODELI_E2E_DB_HOST`, `_PORT`, `_NAME`, `_USER` and `_PASSWORD` point them at another MySQL. The first run needs Chromium: `npx playwright install chromium`.
 
 The server's database tests (the migrator's, and every test of the API that needs the database) run against MySQL when these are set, and are skipped otherwise:
 
@@ -55,18 +55,42 @@ npm start                                                     # Electron on sode
 npm run package -- --dir                                      # this platform's app in app/release/
 ```
 
-## Deployment
+## Installing a server
 
-Every push to `main` that passes CI deploys the server to an FTP webspace with lftp, over TLS. It uploads `server/` with the production `vendor/` and `ui/index.html`, then runs the database migrations through a one-time token. `vendor/` is uploaded only when `composer.json` or `composer.lock` changed.
+A server is installed once, from a release, and then updates itself from GitHub's releases. There's no deployment: CI only builds and tests.
 
-### Setting up the server, once
+You need a webspace with PHP 8.3 or later (with `pdo_mysql`, `json`, `openssl` and `mbstring`; `curl`, `zip` and `sodium` for updates), a MySQL 8.0 or MariaDB 10.6 database of its own, HTTPS, and FTP access.
 
-1. Create a MySQL database and user, with `utf8mb4`.
-2. Point the domain's document root at the deploy folder's `public/`. If the host doesn't allow that, point it at the deploy folder itself: its `.htaccess` sends everything into `public/`.
-3. Upload `config.php`, filled in from `server/config.example.php`, to the deploy folder. The deploy never touches it.
-4. The PHP version in the hosting panel must be 8.3 or later.
-5. PHP must be able to write to the deploy folder's `var/`, where files in pages are kept (`var/files/`, outside `public/`). The deploy never deletes anything in it: back it up with the database. `files` in `config.php` limits a file's size (50 MB by default), an account's total (2 GB) and the server's (10 GB): fit them to the hosting's disk quota. The host may limit a request's size too (Apache's `LimitRequestBody`), and PHP its time (`max_execution_time`), which large files over a slow connection can reach.
-6. After the first deploy, open the site: it asks for `setup_code` from `config.php` and creates the first account, the admin. Once that exists, the setup code does nothing more, and the admin invites everyone else.
+1. Create the database and its user, with `utf8mb4`.
+2. Upload Sodeli, one of two ways:
+   - **The zip:** download `sodeli-server-<version>.zip` from the [latest release](https://github.com/xLion-ch/Sodeli/releases/latest), unpack it, and upload its contents into the installation's folder.
+   - **`sodeli-install.php` alone:** upload it from the same release into the folder the domain points at, and open `https://<server>/sodeli-install.php`. It checks the webspace, downloads the latest package from GitHub, checks it's signed with Sodeli's key, unpacks it, and deletes itself. It needs PHP to reach GitHub and to write that folder; everything it unpacks belongs to PHP's user, so updates can always write their files.
+3. Point the domain's document root at the installation's `public/`. If the host doesn't allow that, point it at the installation's folder itself: its `.htaccess` sends everything into `public/`.
+4. Open the address right away. The installer asks, step by step, for the install code, which the server writes into `var/install-code` for you to read by FTP (so nobody else can install it first); checks what the webspace offers; then asks for the database, the emails (optional), the cron and the update setting; and writes `config.php`. Where PHP may not write it, it hands `config.php` over as a download, to upload by FTP. Then it makes the first account, the admin, who invites everyone else, or restores a server's backup instead.
+
+PHP must be able to write to `var/`, where Sodeli keeps its files (`var/files/`, outside `public/`): back it up with the database. `files` in `config.php` limits a file's size (50 MB by default), an account's total (2 GB) and the server's (10 GB): fit them to the hosting's disk quota. The host may limit a request's size too (Apache's `LimitRequestBody`), and PHP its time (`max_execution_time`), which large files over a slow connection can reach. Every setting is in `config.php`, which the installer writes with `config.example.php`'s comments: change them there by FTP.
+
+An installation's folder holds `config.php`, `var/`, `public/` (the loader, `index.php`, which runs the version `var/current` names) and `versions/<version>/` (the code of each version kept). A server set up by hand, without the installer, takes `config.example.php` as `config.php`; opening it then asks only for the install code and the admin.
+
+### The cron
+
+The webspace runs nothing by itself. Have a cron service (the host's own cron, cron-job.org, or any scheduler) call `https://<server>/api/cron` every five minutes, with `config.php`'s `cron_token` as `Authorization: Bearer <token>`, or as `?token=<token>` where the service only takes a URL; the installer shows that address. Each call sends the tasks' reminders that are due, and updates the server as the admin chose. `/api/reminders/run` and `reminders_token`, their names from before, still work.
+
+### Updates
+
+The admin's settings (Server) show the version, a newer release, the update log, and the requirements, and choose how updates come:
+
+- **Install by themselves** (the installer's default): the cron checks every six hours or so and installs a new release of the same major version. A new major version waits for a click.
+- **Tell me**: the cron checks; the admins get one email per new version, and see it in the app.
+- **Off**: the settings check when opened.
+
+An update downloads the release's package, installs it only if its manifest carries the signature of Sodeli's release key and the package matches it, unpacks it into `versions/<version>/` a step at a time (a webspace cuts long requests short), checks every file, migrates the database, then switches `var/current` over. Until it switches, the running version serves everything: migrations only add, so it works on the newer schema. The previous version stays, to go back to in the settings; and when a new version doesn't start at all, the loader goes back to it by itself. Where PHP may not write `versions/` or reach GitHub, upload `versions/<version>/` from the release's zip by FTP instead, and switch to it in the settings.
+
+The desktop app updates itself within hours of a release, so it may be newer than a server whose admin updates later. The server's API only adds, so older apps keep working with newer servers; `/api/health` tells its API level, and an app too new for its server says so.
+
+### Moving a server from before the installer
+
+Once, by FTP: back up the server (settings › Backup) and its `var/`; upload a release zip's `public/` and `versions/` into the server's folder, keeping `config.php` and `var/`; delete the old `src/`, `vendor/`, `migrations/`, `bin/`, `ui/` and `VERSION`. Open the app, choose the update setting under Server, and point the cron at `/api/cron`.
 
 ### On a phone
 
@@ -74,16 +98,13 @@ The web app installs like an app, and then opens without the server too. On an i
 
 ### Reminders of tasks
 
-A task (a check list item) with a due date reminds of itself: at its time, or at 9:00 on its day. Browsers get the reminder as Web Push, once they turn it on in the settings (Reminders); the desktop app shows it by itself while a window is open. The webspace runs nothing by itself, so the server sends Web Push when an outside cron service calls it, every few minutes:
-
-1. Set `reminders_token` in `config.php`: at least 16 characters, such as from `php -r 'echo bin2hex(random_bytes(16)), PHP_EOL;'`.
-2. Have a cron service (cron-job.org, the host's own cron, or any scheduler) call `https://<server>/api/reminders/run` every five minutes, with the token as `Authorization: Bearer <token>`, or as `?token=<token>` where the service only takes a URL. It answers how many reminders it sent.
+A task (a check list item) with a due date reminds of itself: at its time, or at 9:00 on its day. Browsers get the reminder as Web Push, once they turn it on in the settings (Reminders); the desktop app shows it by itself while a window is open. The server sends Web Push when the cron calls it (see The cron above), and answers how many reminders it sent.
 
 The server makes its VAPID key on first use, in `var/push-key.pem`: keep it with `var/`, since browsers subscribed with it. PHP needs its curl and openssl extensions. A reminder more than a day late, say after the cron stopped for a while, is dropped rather than sent. On an iPhone, reminders reach the web app added to the Home Screen, not Safari's tabs.
 
 ### Emails
 
-With `mail` set in `config.php`, the server sends emails through PHPMailer: an invitation's link, to the address the admin gives (the link shows in the settings either way), a note to someone a space was shared with, and tasks' reminders to those who turn on Remind me by email too in the settings (Reminders), off by default. Set `mail.from` to the sender, and `mail.smtp` to the host's SMTP server ("tls" is STARTTLS, usually on port 587; "ssl" usually on 465), or leave its host empty for PHP's `mail()`. An empty `from` sends none. An email that can't be sent goes into PHP's error log, never failing the request. Emails are written in the recipient's language where their settings name one (the device that last turned email reminders on or off), else in the sender's browser's. Reminders by email need the cron above too.
+With `mail` set in `config.php` (the installer asks for it, with a test email), the server sends emails through PHPMailer: an invitation's link, to the address the admin gives (the link shows in the settings either way), a note to someone a space was shared with, new releases to the admins, and tasks' reminders to those who turn on Remind me by email too in the settings (Reminders), off by default. Set `mail.from` to the sender, and `mail.smtp` to the host's SMTP server ("tls" is STARTTLS, usually on port 587; "ssl" usually on 465), or leave its host empty for PHP's `mail()`. An empty `from` sends none. An email that can't be sent goes into PHP's error log, never failing the request. Emails are written in the recipient's language where their settings name one (the device that last turned email reminders on or off), else in the sender's browser's. Reminders by email need the cron above too.
 
 ### Calendars
 
@@ -95,27 +116,15 @@ To see what a client sends, set `caldav.record` in `config.php`: every CalDAV re
 
 ### Backups and moving a server
 
-Every user can back up their spaces in the settings (Backup): a ZIP of their pages, every version and the files, which restores on any Sodeli server as new spaces. The admin can also back up the whole server there: every table and file, made by the app a page at a time, since the webspace runs nothing long. To move a server, or bring one back, set up the new one as above with its own `config.php` and a `setup_code`, deploy the same version, and on its setup screen choose to restore the backup instead of creating an admin. The backup holds the server's secrets (password hashes, OTP secrets, devices' token hashes): keep it safe. A backup is a plain ZIP without ZIP64, so it stays below 4 GB.
-
-### Setting up GitHub, once
-
-In the repository's settings:
-
-- an environment `production`, limited to `main`, and an environment `release`, limited to `main`
-- under Secrets: `DEPLOY_FTP_HOST`, `DEPLOY_FTP_USER` and `DEPLOY_FTP_PASSWORD`
-- under Variables: `DEPLOY_URL` (such as `https://sodeli.example.ch`, which also becomes the installers' server), `DEPLOY_FTP_PATH` (the deploy folder, as the FTP user sees it), and `DEPLOY_FTP_PORT` if it isn't 21
-
-Until `DEPLOY_URL` is set, the deploy job is skipped.
-
-The script also runs locally, which helps when debugging a deploy. Its header lists the variables it needs:
-
-```sh
-bash .github/scripts/deploy-ftp.sh release
-```
+Every user can back up their spaces in the settings (Backup): a ZIP of their pages, every version and the files, which restores on any Sodeli server as new spaces. The admin can also back up the whole server there: every table and file, made by the app a page at a time, since the webspace runs nothing long. To move a server, or bring one back, install the same version on the new one as above, and at the installer's last step choose to restore the backup instead of creating an admin. The backup holds the server's secrets (password hashes, OTP secrets, devices' token hashes): keep it safe. A backup is a plain ZIP without ZIP64, so it stays below 4 GB.
 
 ## Releases
 
-Every push to `main` that passes CI builds the installers on macOS, Windows and Linux and publishes them as the GitHub release `v<version>`. The version is `app/package.json`'s major and minor version, with the number of commits as the patch version (`node app/scripts/version.js`). Installed copies update themselves from the releases.
+CI tests every push and pull request, and builds and tests the server package each time. A release is made by hand: Actions › CI › Run workflow, on `main`. That run builds the installers on macOS, Windows and Linux, and waits for the `release` environment's reviewer; once approved, it signs the server package's manifest (`sodeli-server.json`) with the Ed25519 key in the secret `SODELI_RELEASE_KEY`, and publishes the installers, the server package, its manifest and signature, and `sodeli-install.php` as the GitHub release `v<version>`. The version is `app/package.json`'s major and minor version, with the number of commits as the patch version (`node app/scripts/version.js`). Servers and desktop apps update themselves from the latest release.
+
+In the repository's settings: an environment `release`, limited to `main`, with you as its required reviewer, holding the secret `SODELI_RELEASE_KEY`, an Ed25519 private key in PEM. Servers check its signature with the public key in `server/src/Update/ReleaseKey.php` (and `server/install/sodeli-install.php`). Keep a copy of the private key offline: GitHub never shows a secret again, and without the key, servers update only by hand. To change it, make a new pair (`openssl genpkey -algorithm ed25519`), add its public key (`openssl pkey -pubout -outform DER | tail -c 32 | base64`) to both files and release; once servers have that release, swap the secret and remove the old key.
+
+To build a server package locally: `cd server && composer install --no-dev && php bin/package.php <version> ../app/dist ../release`, after `npm run build` in `app/`; `php ../.github/scripts/test-package.php ../release/sodeli-server-<version>.zip` tests it as CI does.
 
 The builds aren't signed. On macOS, the first launch needs System Settings › Privacy & Security › Open Anyway. On Windows, it needs SmartScreen's More info › Run anyway.
 
@@ -255,7 +264,7 @@ Sodeli is built and tested with:
 - [setup-php](https://github.com/shivammathur/setup-php) by Shivam Mathur, which sets up PHP there (MIT)
 - [actions/checkout, setup-node, cache, upload-artifact and download-artifact](https://github.com/actions) by GitHub, which run the tests and builds on GitHub Actions (MIT)
 - [GitHub CLI](https://cli.github.com) by GitHub, with which CI publishes the releases (MIT)
-- [lftp](https://lftp.yar.ru) by Alexander Lukyanov, which deploys the server over FTP (GPL-3.0-or-later)
+- [OpenSSL](https://www.openssl.org) by the OpenSSL Project, with which CI signs the server package's manifest (Apache-2.0)
 - [Xvfb](https://gitlab.freedesktop.org/xorg/xserver) by X.Org, the virtual display the end-to-end tests run on in CI (MIT)
 
 The licence texts ship with each part: the server's libraries' in `vendor/`, Electron's in the desktop app's `LICENSE.electron.txt`, and Chromium's in `LICENSES.chromium.html`. About Sodeli (the ⓘ at the sidebar's foot) lists the same projects under Licences.

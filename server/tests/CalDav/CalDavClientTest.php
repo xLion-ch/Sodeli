@@ -77,7 +77,7 @@ final class CalDavClientTest extends CalDavTestCase
     {
         $config = parent::config();
 
-        return new Config($config->debug, $config->db, $config->setupCode, recordCalDav: $this->record);
+        return new Config($config->debug, $config->db, recordCalDav: $this->record);
     }
 
     /** Sends a request written as text, its placeholders replaced, the part from "### Response" on left out. */

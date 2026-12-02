@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Prints the version CI builds Sodeli as, the desktop app and the server it
- * deploys alike: the major and minor version from package.json, and as the
+ * Prints the version CI builds Sodeli as, the desktop app and the server
+ * package alike: the major and minor version from package.json, and as the
  * patch version the number of commits in the checked-out history. So the same commit always gets the same version, and
- * each push to main a higher one than the last, without CI committing
+ * each release a higher one than the last, without CI committing
  * anything. Raising the major or minor version stays a hand edit of
  * package.json, whose patch version stays 0. Plain Node.
  */

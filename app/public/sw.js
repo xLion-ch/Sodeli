@@ -1,6 +1,6 @@
 // The web app's service worker: it keeps the last index.html the server answered, so that the app opens without the
 // server, with the local store it then reads. Every path is the same page (UiAction), so one copy serves
-// them all. Online, the server's page always comes first, so a deploy shows at once. The API is never touched.
+// them all. Online, the server's page always comes first, so an update shows at once. The API is never touched.
 // It also shows tasks' reminders, which the server sends as Web Push (src/reminders/push.ts), and opens the task's
 // page when one is clicked. The desktop app ships the page itself and has no service worker.
 

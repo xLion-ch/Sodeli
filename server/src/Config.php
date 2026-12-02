@@ -12,21 +12,24 @@ final readonly class Config
     public function __construct(
         public bool $debug,
         public DatabaseConfig $db,
-        /** The code that makes the first account, the admin, while there are no users. Null when unset or too short. */
-        #[\SensitiveParameter]
-        public ?string $setupCode = null,
         public VersionsConfig $versions = new VersionsConfig(),
         public FilesConfig $files = new FilesConfig(),
         /**
-         * The token an outside cron sends with its call to /api/reminders/run, which sends tasks' reminders. Null when
-         * unset or too short: then there are no reminders.
+         * The token an outside cron sends with its call to /api/cron, which sends tasks' reminders and updates the
+         * server. Null when unset or too short: then there are no reminders, and updates only by the admin's click.
          */
         #[\SensitiveParameter]
-        public ?string $remindersToken = null,
+        public ?string $cronToken = null,
         /** How emails are sent; null when config.php names no sender: then none are. */
         public ?MailConfig $mail = null,
         /** Whether CalDAV's requests and answers are written to var/caldav/ (CalDav\Recorder), to see what a client sends. */
         public bool $recordCalDav = false,
+        /**
+         * Where updates come from instead of GitHub's latest release, and a public key they may be signed with besides
+         * Update\ReleaseKey's: for the tests alone (Update\ReleaseFeed).
+         */
+        public ?string $updateFeed = null,
+        public ?string $updateKey = null,
     ) {}
 
     public static function fromFile(string $file): self
@@ -49,17 +52,19 @@ final readonly class Config
                 user: self::string($db, 'user'),
                 password: self::string($db, 'password'),
             ),
-            setupCode: self::setupCode($values['setup_code'] ?? null),
             versions: VersionsConfig::fromArray($values['versions'] ?? null),
             files: FilesConfig::fromArray($values['files'] ?? null),
-            remindersToken: self::setupCode($values['reminders_token'] ?? null),
+            // reminders_token is its name from before the cron did more than reminders.
+            cronToken: self::secret($values['cron_token'] ?? null) ?? self::secret($values['reminders_token'] ?? null),
             mail: MailConfig::fromArray($values['mail'] ?? null),
             recordCalDav: is_array($values['caldav'] ?? null) && ($values['caldav']['record'] ?? false) === true,
+            updateFeed: is_string($values['update_feed'] ?? null) && $values['update_feed'] !== '' ? $values['update_feed'] : null,
+            updateKey: is_string($values['update_key'] ?? null) && $values['update_key'] !== '' ? $values['update_key'] : null,
         );
     }
 
     /** A secret of at least 16 characters, so it can't be guessed: shorter counts as unset. */
-    private static function setupCode(mixed $value): ?string
+    private static function secret(mixed $value): ?string
     {
         return is_string($value) && strlen(trim($value)) >= 16 ? trim($value) : null;
     }

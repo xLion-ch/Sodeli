@@ -38,7 +38,7 @@ final readonly class UiAction
 
         return $response
             ->withHeader('Content-Type', 'text/html; charset=utf-8')
-            // Always the newest build after a deploy.
+            // Always the newest build after an update.
             ->withHeader('Cache-Control', 'no-cache')
             ->withHeader('Content-Security-Policy', ContentSecurityPolicy::forPage($html));
     }

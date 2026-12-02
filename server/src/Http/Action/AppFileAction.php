@@ -11,8 +11,8 @@ use Sodeli\Paths;
 
 /**
  * GET /manifest.webmanifest and /app-icons/…: what makes the web app installable, from ui/ beside the build (app/public/,
- * which the deploy copies there). Only the files listed here, by their exact paths, so nothing else in ui/ is served.
- * They change only with a deploy, so they are checked on every use rather than kept. Not /icons/, which Apache's
+ * which the server package copies there). Only the files listed here, by their exact paths, so nothing else in ui/ is served.
+ * They change only with an update, so they are checked on every use rather than kept. Not /icons/, which Apache's
  * stock configuration aliases to its own directory-listing icons on many hosts, so requests there never reach Sodeli.
  */
 final readonly class AppFileAction

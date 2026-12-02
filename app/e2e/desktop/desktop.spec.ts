@@ -1,8 +1,16 @@
 import { expect, test } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
-import { BASE_URL, SERVER_DIR, SETUP_CODE } from "../support/env";
-import { ADMIN, addPasskey, addVirtualAuthenticator, launchDesktop, logOut, resetDatabase } from "../support/helpers";
+import { BASE_URL, SERVER_DIR } from "../support/env";
+import {
+  addPasskey,
+  addVirtualAuthenticator,
+  ADMIN,
+  enterInstallCode,
+  launchDesktop,
+  logOut,
+  resetDatabase,
+} from "../support/helpers";
 
 test.beforeEach(() => resetDatabase());
 
@@ -21,7 +29,7 @@ test("asks for the server, checks it and keeps it", async () => {
     expect(settings.serverUrl).toBe(BASE_URL);
 
     // Setup and login through protocol.ts's forwarding, with the device's bearer token.
-    await page.getByLabel("Setup code").fill(SETUP_CODE);
+    await enterInstallCode(page);
     await page.getByLabel("Name").fill(ADMIN.name);
     await page.getByLabel("Email address").fill(ADMIN.email);
     await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
@@ -37,7 +45,7 @@ test("asks for the server, checks it and keeps it", async () => {
 test("the menu's Settings… opens the settings", async () => {
   const { app, page } = await launchDesktop({ serverUrl: BASE_URL });
   try {
-    await page.getByLabel("Setup code").fill(SETUP_CODE);
+    await enterInstallCode(page);
     await page.getByLabel("Name").fill(ADMIN.name);
     await page.getByLabel("Email address").fill(ADMIN.email);
     await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
@@ -58,7 +66,7 @@ test("the menu's Settings… opens the settings", async () => {
 test("the menu's Export as Markdown… and Export as PDF… save the page where the save dialog says", async () => {
   const { app, page, userData } = await launchDesktop({ serverUrl: BASE_URL });
   try {
-    await page.getByLabel("Setup code").fill(SETUP_CODE);
+    await enterInstallCode(page);
     await page.getByLabel("Name").fill(ADMIN.name);
     await page.getByLabel("Email address").fill(ADMIN.email);
     await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
@@ -103,7 +111,7 @@ test("the menu's items with shortcuts reach the page: new pages, tabs, find, the
     }, label);
   const tabs = page.getByRole("tablist", { name: "Open pages" }).getByRole("tab");
   try {
-    await page.getByLabel("Setup code").fill(SETUP_CODE);
+    await enterInstallCode(page);
     await page.getByLabel("Name").fill(ADMIN.name);
     await page.getByLabel("Email address").fill(ADMIN.email);
     await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
@@ -175,7 +183,7 @@ test("the menu's items with shortcuts reach the page: new pages, tabs, find, the
 test("uploads a page's image through the forwarding, and saves it where the save dialog says", async () => {
   const { app, page, userData } = await launchDesktop({ serverUrl: BASE_URL });
   try {
-    await page.getByLabel("Setup code").fill(SETUP_CODE);
+    await enterInstallCode(page);
     await page.getByLabel("Name").fill(ADMIN.name);
     await page.getByLabel("Email address").fill(ADMIN.email);
     await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
@@ -216,7 +224,7 @@ test("uploads a page's image through the forwarding, and saves it where the save
 test("logs in with a passkey through the browser", async ({ page: browser }) => {
   await addVirtualAuthenticator(browser);
   await browser.goto("/");
-  await browser.getByLabel("Setup code").fill(SETUP_CODE);
+  await enterInstallCode(browser);
   await browser.getByLabel("Name").fill(ADMIN.name);
   await browser.getByLabel("Email address").fill(ADMIN.email);
   await browser.getByLabel("Password", { exact: true }).fill(ADMIN.password);
@@ -285,7 +293,7 @@ test("reminds of a task that fell due with a notification, which opens its page"
         shown.push(this);
       };
     });
-    await page.getByLabel("Setup code").fill(SETUP_CODE);
+    await enterInstallCode(page);
     await page.getByLabel("Name").fill(ADMIN.name);
     await page.getByLabel("Email address").fill(ADMIN.email);
     await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
@@ -337,7 +345,7 @@ test("on macOS, closing the window hides it, so that reminders go on, and the Do
         shown.push(this);
       };
     });
-    await page.getByLabel("Setup code").fill(SETUP_CODE);
+    await enterInstallCode(page);
     await page.getByLabel("Name").fill(ADMIN.name);
     await page.getByLabel("Email address").fill(ADMIN.email);
     await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);

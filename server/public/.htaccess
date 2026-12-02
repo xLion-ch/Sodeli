@@ -9,7 +9,7 @@ DirectoryIndex index.php
     Require all denied
 </FilesMatch>
 
-# The deploy's Bearer token, which PHP under FastCGI otherwise never sees.
+# Bearer tokens (the app's devices, the cron's), which PHP under FastCGI otherwise never sees.
 SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
 
 <IfModule mod_rewrite.c>

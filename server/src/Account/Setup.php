@@ -4,33 +4,42 @@ declare(strict_types=1);
 
 namespace Sodeli\Account;
 
-use Sodeli\Config;
+use Sodeli\Database\Migrator;
+use Sodeli\Install\InstallCode;
 
 /**
- * The first account, the admin, made while the server has no users, by whoever knows config.php's setup code.
+ * The first account, the admin, made while the server has no users, by whoever has the install code
+ * (Install\InstallCode), which is deleted then. The database is migrated first, since an admin who uploaded config.php
+ * by FTP comes here with an empty one.
  */
 final readonly class Setup
 {
     public function __construct(
         private \PDO $pdo,
-        private Config $config,
         private Users $users,
         private Passwords $passwords,
+        private Migrator $migrator,
+        private InstallCode $code,
     ) {}
 
+    /** Whether there is no admin yet: also when the database is empty, not migrated yet. */
     public function isNeeded(): bool
     {
-        return $this->users->count() === 0;
+        $table = $this->pdo->query("SHOW TABLES LIKE 'users'");
+
+        return $table === false || $table->fetchColumn() === false || $this->users->count() === 0;
     }
 
-    public function isConfigured(): bool
+    /** Brings the database up to date, before the admin or a restore is made. */
+    public function migrate(): void
     {
-        return $this->config->setupCode !== null;
+        $this->migrator->migrate();
     }
 
-    public function checkCode(#[\SensitiveParameter] string $code): bool
+    /** Once the admin exists, the install code goes. */
+    public function finish(): void
     {
-        return $this->config->setupCode !== null && hash_equals($this->config->setupCode, $code);
+        $this->code->delete();
     }
 
     /**

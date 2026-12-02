@@ -16,7 +16,8 @@ use Sodeli\DatabaseConfig;
  */
 abstract class DatabaseTestCase extends AppTestCase
 {
-    protected const string SETUP_CODE = 'the-setup-code-of-the-tests';
+    /** The install code, which setUp() puts where the server keeps it, var/install-code. */
+    protected const string INSTALL_CODE = 'the-install-code-of-the-tests';
 
     protected \PDO $pdo;
 
@@ -27,9 +28,13 @@ abstract class DatabaseTestCase extends AppTestCase
             self::markTestSkipped('SODELI_TEST_DSN is not set (see README.md)');
         }
         parent::setUp();
+        $this->putInstallCode();
         $this->pdo = ConnectionFactory::connect($dsn, (string) getenv('SODELI_TEST_DB_USER'), (string) getenv('SODELI_TEST_DB_PASSWORD'));
         $this->dropTables();
         (new Migrator($this->pdo, dirname(__DIR__) . '/migrations'))->migrate();
+        // The server migrates as the admin is made, from the migrations beside its code: the tests' root.
+        rmdir($this->root . '/migrations');
+        symlink(dirname(__DIR__) . '/migrations', $this->root . '/migrations');
     }
 
     protected function tearDown(): void
@@ -42,7 +47,7 @@ abstract class DatabaseTestCase extends AppTestCase
 
     protected function config(): Config
     {
-        return new Config(false, new DatabaseConfig('127.0.0.1', 1, 'none', 'none', 'none'), self::SETUP_CODE);
+        return new Config(false, new DatabaseConfig('127.0.0.1', 1, 'none', 'none', 'none'));
     }
 
     protected function definitions(): array
@@ -53,11 +58,17 @@ abstract class DatabaseTestCase extends AppTestCase
         return [\PDO::class => $this->pdo, Passwords::class => new Passwords($cheap)];
     }
 
+    /** Puts the tests' install code where the server makes its own while it has no admin. */
+    protected function putInstallCode(): void
+    {
+        file_put_contents($this->root . '/var/install-code', self::INSTALL_CODE . "\n");
+    }
+
     /** Makes the admin through the API, and answers its token. */
     protected function setUpAdmin(string $email = 'admin@example.com', string $password = 'a long password'): string
     {
         $response = $this->request('POST', '/api/setup', json: [
-            'code' => self::SETUP_CODE,
+            'code' => self::INSTALL_CODE,
             'email' => $email,
             'name' => 'Admin',
             'password' => $password,

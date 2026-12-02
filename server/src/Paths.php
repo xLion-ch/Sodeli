@@ -5,15 +5,27 @@ declare(strict_types=1);
 namespace Sodeli;
 
 /**
- * Where the server's files are, relative to its root: the folder with src/, public/ and config.php. The only place
- * that knows the layout, so tests can point it at a temporary folder.
+ * Where the server's files are. The only place that knows the layout, so tests can point it at a temporary folder.
+ *
+ * An installation's root holds config.php, var/ (its data) and versions/, a folder per version of the server's code,
+ * of which var/current names the one that runs (public/index.php, the loader). A version's folder holds src/, vendor/,
+ * migrations/, ui/ (the app's build) and VERSION. In development and in the tests, server/ is both: no versions/, and
+ * the code beside config.php.
  */
 final readonly class Paths
 {
-    public function __construct(public string $root) {}
+    /** The version's folder: the root, unless the server runs from versions/<version>/. */
+    public string $code;
+
+    public function __construct(
+        public string $root,
+        ?string $code = null,
+    ) {
+        $this->code = $code ?? $root;
+    }
 
     /**
-     * config.php, beside src/, unless the environment's SODELI_CONFIG names another: the end-to-end tests' (app/e2e),
+     * config.php, in the root, unless the environment's SODELI_CONFIG names another: the end-to-end tests' (app/e2e),
      * which a web request can't set.
      */
     public function config(): string
@@ -23,33 +35,57 @@ final readonly class Paths
         return is_string($override) && $override !== '' ? $override : $this->root . '/config.php';
     }
 
-    /** The app's single-file build, which the deploy copies from app/dist/index.html. */
+    /** The app's single-file build, which the server package copies from app/dist/index.html. */
     public function ui(): string
     {
-        return $this->root . '/ui/index.html';
+        return $this->code . '/ui/index.html';
     }
 
-    /** The web app's service worker, which the deploy copies from app/dist/sw.js. */
+    /** The web app's service worker, which the server package copies from app/dist/sw.js. */
     public function serviceWorker(): string
     {
-        return $this->root . '/ui/sw.js';
+        return $this->code . '/ui/sw.js';
     }
 
     /**
-     * A file the deploy copies beside the build from app/dist/, such as the web app's manifest or an icon. Only names
-     * that AppFileAction lists come here.
+     * A file the server package copies beside the build from app/dist/, such as the web app's manifest or an icon.
+     * Only names that AppFileAction lists come here.
      */
     public function uiFile(string $name): string
     {
-        return $this->root . '/ui/' . $name;
+        return $this->code . '/ui/' . $name;
     }
 
     public function migrations(): string
     {
-        return $this->root . '/migrations';
+        return $this->code . '/migrations';
     }
 
-    /** Files in pages, a folder per space, outside the document root. The deploy leaves var/ alone. */
+    /** The version this code is, which the server package writes. Absent in development. */
+    public function version(): string
+    {
+        return $this->code . '/VERSION';
+    }
+
+    /** The folder of every installed version, each in a folder named as it: versions/0.3.140/. */
+    public function versions(): string
+    {
+        return $this->root . '/versions';
+    }
+
+    /** Whether this is an installation that updates itself: it runs from versions/, not from a repository's server/. */
+    public function isInstallation(): bool
+    {
+        return $this->code !== $this->root && dirname($this->code) === $this->versions();
+    }
+
+    /** The server's data, outside the document root. Updates never change it. */
+    public function var(): string
+    {
+        return $this->root . '/var';
+    }
+
+    /** Files in pages, a folder per space. */
     public function files(): string
     {
         return $this->root . '/var/files';
@@ -59,12 +95,6 @@ final readonly class Paths
     public function calDavRecordings(): string
     {
         return $this->root . '/var/caldav';
-    }
-
-    /** The deploy's one-time token: the SHA-256 of the token, in hex. */
-    public function deployToken(): string
-    {
-        return $this->root . '/var/deploy-token';
     }
 
     /** A restore of the server under way: the SHA-256 of its token, in hex, while it lasts. */
@@ -79,9 +109,44 @@ final readonly class Paths
         return $this->root . '/var/push-key.pem';
     }
 
-    /** The release's version, which the deploy writes. Absent in development. */
-    public function version(): string
+    /** The code that unlocks the installer, for whoever can read the server's files (Install\InstallCode). */
+    public function installCode(): string
     {
-        return $this->root . '/VERSION';
+        return $this->root . '/var/install-code';
+    }
+
+    /** The installer's failed attempts at the code, by address (Install\InstallCode). */
+    public function installFailures(): string
+    {
+        return $this->root . '/var/install-failures.json';
+    }
+
+    /** Which version runs, and which ran before it, each the name of a folder in versions/ (the loader reads them). */
+    public function current(): string
+    {
+        return $this->root . '/var/current';
+    }
+
+    public function previous(): string
+    {
+        return $this->root . '/var/previous';
+    }
+
+    /** While it exists, the API answers 503: an update migrates what the running version would write meanwhile. */
+    public function maintenance(): string
+    {
+        return $this->root . '/var/maintenance';
+    }
+
+    /** The updater's files: its setting, its state, its lock, its log and its download (Update\Updater). */
+    public function updates(): string
+    {
+        return $this->root . '/var/update';
+    }
+
+    /** When the cron last called /api/cron. */
+    public function cronLastRun(): string
+    {
+        return $this->root . '/var/cron-last-run';
     }
 }

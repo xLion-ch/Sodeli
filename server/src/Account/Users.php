@@ -72,6 +72,23 @@ final readonly class Users
         return $users;
     }
 
+    /**
+     * The admins, who hear of new releases.
+     *
+     * @return list<array{id: int, name: string, email: string}>
+     */
+    public function admins(): array
+    {
+        $statement = $this->pdo->query('SELECT id, name, email FROM users WHERE is_admin = 1 ORDER BY id');
+        $users = [];
+        foreach ($statement === false ? [] : $statement->fetchAll() as $row) {
+            assert(is_array($row) && is_numeric($row['id']) && is_string($row['name']) && is_string($row['email']));
+            $users[] = ['id' => (int) $row['id'], 'name' => $row['name'], 'email' => $row['email']];
+        }
+
+        return $users;
+    }
+
     /** @return array{user: User, passwordHash: string}|null */
     public function findForLogin(string $email): ?array
     {

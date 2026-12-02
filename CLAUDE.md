@@ -5,7 +5,7 @@ Pages, notes and databases on the user's own server. Two parts:
 - `app/`: the client, React 19, TypeScript, Vite, Mantine 9, Tabler Icons and BlockNote. Vite builds it into **one self-contained `index.html`**, served by the server in the browser and shipped inside an Electron desktop app for macOS, Windows and Linux.
 - `server/`: PHP 8.3+, Slim 4 and MySQL. `public/index.php` serves that `index.html` at every path and the API at `/api`.
 
-[README.md](README.md) covers setting up, deploying, releasing, the licence and the credits. The desktop app, its CI and its releases follow [PDFLion](https://github.com/xLion-ch/PDFLion)'s conventions.
+[README.md](README.md) covers setting up, installing and updating a server, releasing, the licence and the credits. The desktop app, its CI and its releases follow [PDFLion](https://github.com/xLion-ch/PDFLion)'s conventions.
 
 ## Ground rules
 
@@ -25,9 +25,12 @@ app/src/          the React app: screens/, components/, editor/ (BlockNote), dat
 app/electron/     the desktop app's main process, one module per concern; preload.cts exposes window.sodeli
 app/e2e/          Playwright: web/ in Chromium, desktop/ in Electron, against a PHP server on port 8181
 server/src/       namespace Sodeli\: Kernel.php (routes), Http/Action/ (one class per route), Account/, Sync/, Push/,
-                  Mail/, Backup/, Database/, CalDav/ (calendars for CalDAV clients)
+                  Mail/, Backup/, Database/, CalDav/ (calendars for CalDAV clients), Install/ (the installer),
+                  Update/ (releases, the updater, the package builder)
 server/migrations/  NNNN_name.php, each returning a list of SQL statements
-server/ui/, var/  the deployed index.html and runtime files (gitignored); config.php holds the secrets (gitignored)
+server/public/index.php  the loader: runs versions/<var/current>/bootstrap.php, or server/ itself in development
+server/install/   sodeli-install.php, the one-file installer a release carries
+server/ui/, var/  the app's build in development, and runtime files (gitignored); config.php holds the secrets (gitignored)
 ```
 
 ## Commands
@@ -46,6 +49,7 @@ Run the checks of every side you changed before calling work done.
 
 ## How it fits together
 
+- **Installed once, updated from releases.** A release's `sodeli-server-<version>.zip` (`Update\Package`) holds the loader, `public/index.php`, and `versions/<version>/` with the code, `vendor/` and the app's build. Without `config.php`, `Kernel::createInstaller()` serves the installer (`/setup` in the app, `/api/setup/*`), unlocked by `var/install-code`. `Update\Updater` installs a release a bounded step at a time, from the admin's settings or the cron (`/api/cron`): download, check against the manifest signed with `Update\ReleaseKey`, unpack, check `files.sha256`, migrate with the running version's `Migrator`, then switch `var/current`. So migrations only ever add, and the API too (`Api::LEVEL` in `/api/health`): servers run older versions than the desktop app.
 - **One build, two hosts.** No lazy chunks, asset files, CDNs or web fonts. Beside `index.html` only `sw.js`, the manifest and the app icons. The desktop app serves the build at `sodeli://app/` and forwards `/api` to the configured server (`protocol.ts`), so the page always has one origin.
 - **The API** is always `/api` on the page's origin, called only from `src/api/client.ts` with the device's bearer token. Errors are JSON; a `ClientError` carries a code the app translates.
 - **The CSP** allows the build's inline script by its SHA-256. `ContentSecurityPolicy.php` and `electron/csp.ts` must stay in step. No `unsafe-eval`.
@@ -55,19 +59,19 @@ Run the checks of every side you changed before calling work done.
 
 ## Conventions
 
-- Server: one invokable action per route, answering through `Json::respond()`. SQL only through PDO with bound parameters, no ORM, `utf8mb4_unicode_ci`. Never edit a migration that may have run: add one, and add columns rather than renaming. Validate every input and check every permission on the server.
+- Server: one invokable action per route, answering through `Json::respond()`. SQL only through PDO with bound parameters, no ORM, `utf8mb4_unicode_ci`. Never edit a migration that may have run: add one, and add columns rather than renaming; the running version must work on the schema of the next. A migration stays a file returning SQL statements (`Manifest::MIGRATION_FORMAT`). Validate every input and check every permission on the server.
 - App: Prettier with `--print-width 120`. Every text in `i18n/texts.ts` in English, German, French and Italian (Swiss German: "ss", never "ß"). Mantine and Tabler first, colours from the theme. Inside BlockNote blocks Mantine doesn't work: use plain elements with the theme's CSS variables. Everything Vite bundles is a devDependency; `dependencies` is only electron-updater, pinned.
 - Desktop security: `contextIsolation`, `sandbox`, no `nodeIntegration`; `window.sodeli` through `contextBridge` only; main validates every IPC message; no navigation off the origin; only `http`, `https` and `mailto` open externally; fuses as in `electron-builder.yml`.
 
 ## CI and releases
 
-`.github/workflows/ci.yml` runs `server`, `app` and `e2e` for pull requests and pushes. A push to `main` then builds the installers, deploys over FTP (once `DEPLOY_URL` is set) and publishes the GitHub release `v<version>`. The version is `package.json`'s major and minor with the commit count as the patch (`scripts/version.js`). Builds aren't signed. Actions are pinned to commits.
+`.github/workflows/ci.yml` runs `server`, `app`, `e2e`, `server-package` and `server-package-test` (`.github/scripts/test-package.php`: installs the package, and updates the latest release's to it) for pull requests and pushes. A release is made only by hand: "Run workflow" on `main` also builds the installers, then, approved by the `release` environment's reviewer, signs `sodeli-server.json` with `SODELI_RELEASE_KEY` and publishes the GitHub release `v<version>`. The version is `package.json`'s major and minor with the commit count as the patch (`scripts/version.js`). Installers aren't signed. Actions are pinned to commits.
 
 ## Decisions
 
 - One `index.html` for web and desktop; the desktop app forwards `/api` rather than calling it cross-origin. TypeScript, not JSDoc.
 - Config in `config.php`, a PHP array. Migrations as plain PHP files run by `Migrator`.
-- Accounts by invitation; the first admin needs the setup code. Login by password with optional OTP or passkeys (lbuchs/webauthn); the desktop app logs in with a passkey through the system browser.
+- Accounts by invitation; the first admin needs the install code, which the server writes to `var/install-code`. Login by password with optional OTP or passkeys (lbuchs/webauthn); the desktop app logs in with a passkey through the system browser.
 - Bearer tokens per device, the server keeping only their SHA-256.
 - Sync is Sodeli's own operation log: records with fields, a hybrid logical clock, latest stamp wins per field, fractional positions for order. Spaces are the unit of sync and sharing (owner, editor, reader).
 - Editor: BlockNote's MPL packages only, never `@blocknote/xl-*`. One record per block.
@@ -78,4 +82,5 @@ Run the checks of every side you changed before calling work done.
 - Rows as tasks: a date property may make its rows with a date tasks, done by a checkbox property it names (none: never done), and reminding at their start (a day at 9:00). The device keeps the row's `remindAt`, also after pulling others' changes.
 - Keyboard shortcuts: "Mod" is Cmd on Apple systems, Ctrl elsewhere; the desktop menu owns the keys it lists.
 - Calendars: virtual calendars by CalDAV, written by hand at `/caldav/`, for any CalDAV client. A database's rows are events, edited and created there as rows, through calendar passwords that are valid for CalDAV alone.
+- Servers, no deployment: installed once from the release's server zip, or by `sodeli-install.php` alone, which downloads and unpacks it; then a step-by-step installer in the app, unlocked by a code the server writes to `var/install-code` for the admin to read by FTP, writes `config.php`, where every setting stays. A server updates itself from GitHub's releases, by the admin's click or on the cron call: each version in `versions/<v>/`, picked by `var/current`, migrated before switching, installed only if the release's manifest carries an Ed25519 signature by the key only the approved release job has (public keys in the server's code), and the zip matches the SHA-256 in it. "Automatic" installs releases within the same major version. A release is made only when started by hand, with approval; CI still tests every push. The desktop app has no built-in server.
 - Licence: Apache-2.0, as PDFLion's. BlockNote (MPL-2.0) and PHPMailer (LGPL-2.1) are the only copyleft dependencies, and theirs binds only their own code.

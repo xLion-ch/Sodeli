@@ -117,7 +117,7 @@ final class AuthTest extends DatabaseTestCase
             $this->request('POST', '/api/setup', json: ['code' => "guess {$i}"]);
         }
 
-        $response = $this->request('POST', '/api/setup', json: ['code' => self::SETUP_CODE]);
+        $response = $this->request('POST', '/api/setup', json: ['code' => self::INSTALL_CODE]);
 
         self::assertSame(429, $response->getStatusCode());
     }

@@ -22,14 +22,20 @@ use Sodeli\Http\Action\CalendarPasswordsAction;
 use Sodeli\Http\Action\ChangesAction;
 use Sodeli\Http\Action\ConfigAction;
 use Sodeli\Http\Action\CreateInvitationAction;
+use Sodeli\Http\Action\CronAction;
 use Sodeli\Http\Action\DeleteDeviceAction;
 use Sodeli\Http\Action\DeleteInvitationAction;
-use Sodeli\Http\Action\DeployMigrateAction;
 use Sodeli\Http\Action\DevicesAction;
 use Sodeli\Http\Action\FileAction;
 use Sodeli\Http\Action\FileTrashAction;
 use Sodeli\Http\Action\HandoffAction;
 use Sodeli\Http\Action\HealthAction;
+use Sodeli\Http\Action\Install\InstallCheckAction;
+use Sodeli\Http\Action\Install\InstallCodeAction;
+use Sodeli\Http\Action\Install\InstallConfigAction;
+use Sodeli\Http\Action\Install\InstallDatabaseAction;
+use Sodeli\Http\Action\Install\InstallMailAction;
+use Sodeli\Http\Action\Install\InstallStatusAction;
 use Sodeli\Http\Action\InvitationsAction;
 use Sodeli\Http\Action\JoinAction;
 use Sodeli\Http\Action\JoinStatusAction;
@@ -41,8 +47,8 @@ use Sodeli\Http\Action\PasskeyLoginAction;
 use Sodeli\Http\Action\PasskeysAction;
 use Sodeli\Http\Action\PushSubscriptionAction;
 use Sodeli\Http\Action\RecordsAction;
-use Sodeli\Http\Action\RemindersAction;
 use Sodeli\Http\Action\RestoreAction;
+use Sodeli\Http\Action\ServerAction;
 use Sodeli\Http\Action\ServiceWorkerAction;
 use Sodeli\Http\Action\SetupAction;
 use Sodeli\Http\Action\SetupStatusAction;
@@ -53,6 +59,7 @@ use Sodeli\Http\Action\SpaceMembersAction;
 use Sodeli\Http\Action\SpacesAction;
 use Sodeli\Http\Action\TwoFactorAction;
 use Sodeli\Http\Action\UiAction;
+use Sodeli\Http\Action\UpdateAction;
 use Sodeli\Http\Action\UsersAction;
 use Sodeli\Http\Action\VersionAction;
 use Sodeli\Http\Action\VersionsAction;
@@ -62,18 +69,24 @@ use Sodeli\Http\Middleware\AdminMiddleware;
 use Sodeli\Http\Middleware\AuthenticateMiddleware;
 use Sodeli\Http\Middleware\CalDavMiddleware;
 use Sodeli\Http\Middleware\CalDavRecorderMiddleware;
+use Sodeli\Http\Middleware\MaintenanceMiddleware;
 use Sodeli\Http\Middleware\SecurityHeadersMiddleware;
 use Sodeli\Mail\MailTransport;
 use Sodeli\Mail\PhpMailerTransport;
 use Sodeli\Push\HttpPushTransport;
 use Sodeli\Push\PushTransport;
 use Sodeli\Push\VapidKeys;
+use Sodeli\Update\ReleaseFeed;
 
 /**
- * Builds the Slim app: the API under /api, and the bundled app for every other GET.
+ * Builds the Slim app: the API under /api, and the bundled app for every other GET. Without config.php, the installer
+ * instead (createInstaller).
  */
 final class Kernel
 {
+    /** An entry of the installer's container alone (createInstaller). */
+    public const string INSTALL_MODE = 'sodeli.install-mode';
+
     /**
      * @param array<string, mixed> $definitions container entries that replace the defaults, for the tests
      *
@@ -92,6 +105,7 @@ final class Kernel
                 // PHP-DI passes a factory's parameters by their types.
                 Migrator::class => static fn(\PDO $pdo): Migrator => new Migrator($pdo, $paths->migrations()),
                 VapidKeys::class => static fn(): VapidKeys => VapidKeys::load($paths),
+                ReleaseFeed::class => static fn(): ReleaseFeed => ReleaseFeed::of($config),
                 PushTransport::class => \DI\get(HttpPushTransport::class),
                 MailTransport::class => \DI\get(PhpMailerTransport::class),
                 ResponseFactoryInterface::class => \DI\get(\Slim\Psr7\Factory\ResponseFactory::class),
@@ -99,23 +113,14 @@ final class Kernel
             ->addDefinitions($definitions)
             ->build();
 
-        $app = AppFactory::createFromContainer($container);
-
-        $app->addBodyParsingMiddleware();
-        $app->addRoutingMiddleware();
-        $app->add(SecurityHeadersMiddleware::class);
-        $errorHandler = new ErrorHandler($app->getCallableResolver(), $app->getResponseFactory());
-        // The app's own pages never fail (UiAction answers every path), so every error is the API's, in JSON.
-        $errorHandler->forceContentType('application/json');
-        $errorHandler->registerErrorRenderer('application/json', JsonErrorRenderer::class);
-        $app->addErrorMiddleware($config->debug, true, $config->debug)->setDefaultErrorHandler($errorHandler);
+        $app = self::app($container, $config->debug);
 
         // Slim binds a group's closure to the container, so it must not be static.
         $app->group('/api', function (RouteCollectorProxy $api): void {
             $api->get('/health', HealthAction::class);
-            $api->post('/deploy/migrate', DeployMigrateAction::class);
             $api->get('/setup', SetupStatusAction::class);
             $api->post('/setup', SetupAction::class);
+            $api->post('/setup/code', InstallCodeAction::class);
             $api->post('/setup/restore[/{step:rows|finish}]', RestoreAction::class);
             $api->put('/setup/restore/files/{space}/{file}', RestoreAction::class);
             $api->post('/auth/login', LoginAction::class);
@@ -127,7 +132,8 @@ final class Kernel
             $api->get('/shared/{token}[/files/{file}]', SharedAction::class);
             $api->get('/shared/{token}/{what:records|changes}', SharedChangesAction::class);
             $api->post('/shared/{token}/{what:changes}', SharedChangesAction::class);
-            $api->map(['GET', 'POST'], '/reminders/run', RemindersAction::class);
+            // /api/reminders/run is the cron's name from before it updated the server too.
+            $api->map(['GET', 'POST'], '/{cron:cron|reminders/run}', CronAction::class);
 
             // Everything from here on needs a logged-in device.
             $api->group('', function (RouteCollectorProxy $authenticated): void {
@@ -165,9 +171,12 @@ final class Kernel
                     $admin->get('/admin/backup', BackupAction::class);
                     $admin->get('/admin/backup/tables/{table}', BackupAction::class);
                     $admin->get('/admin/backup/files/{space}/{file}', BackupAction::class);
+                    $admin->get('/admin/server', ServerAction::class);
+                    $admin->post('/admin/update/{action:check|start|folder|step|rollback}', UpdateAction::class);
+                    $admin->put('/admin/update/{action:setting}', UpdateAction::class);
                 })->add(AdminMiddleware::class);
             })->add(AuthenticateMiddleware::class);
-        });
+        })->add(MaintenanceMiddleware::class);
 
         // CalDAV, for calendar apps: the account's calendars, by Basic Auth with a calendar password.
         $app->map(['GET', 'PROPFIND', 'OPTIONS'], '/.well-known/caldav', CalDavWellKnownAction::class)->add(CalDavRecorderMiddleware::class);
@@ -178,11 +187,79 @@ final class Kernel
             $dav->map(['OPTIONS', 'GET', 'HEAD', 'PROPFIND', 'PUT', 'DELETE', 'MOVE'], '/calendars/{calendar}/{event}', CalDavEventAction::class);
         })->add(CalDavMiddleware::class)->add(CalDavRecorderMiddleware::class);
 
+        self::appFiles($app);
+
+        return $app;
+    }
+
+    /**
+     * The installer, while there's no config.php: /api/health, the app (whose /setup screen runs the installer), and
+     * the installer's routes, each but the first needing the install code (Install\InstallCode). No database.
+     *
+     * @param array<string, mixed> $definitions container entries that replace the defaults, for the tests
+     *
+     * @return App<Container>
+     */
+    public static function createInstaller(Paths $paths, array $definitions = []): App
+    {
+        $container = (new ContainerBuilder())
+            ->useAutowiring(true)
+            ->addDefinitions([
+                self::INSTALL_MODE => true,
+                Paths::class => $paths,
+                ReleaseFeed::class => static fn(): ReleaseFeed => ReleaseFeed::of(null),
+                MailTransport::class => \DI\get(PhpMailerTransport::class),
+                ResponseFactoryInterface::class => \DI\get(\Slim\Psr7\Factory\ResponseFactory::class),
+            ])
+            ->addDefinitions($definitions)
+            ->build();
+
+        $app = self::app($container, false);
+        $app->group('/api', function (RouteCollectorProxy $api): void {
+            $api->get('/health', HealthAction::class);
+            $api->get('/setup', InstallStatusAction::class);
+            $api->post('/setup/code', InstallCodeAction::class);
+            $api->post('/setup/check', InstallCheckAction::class);
+            $api->post('/setup/database', InstallDatabaseAction::class);
+            $api->post('/setup/mail', InstallMailAction::class);
+            $api->post('/setup/config', InstallConfigAction::class);
+        });
+        self::appFiles($app);
+
+        return $app;
+    }
+
+    /**
+     * Slim with its middleware: JSON bodies, the security headers, and errors as JSON.
+     *
+     * @return App<Container>
+     */
+    private static function app(Container $container, bool $debug): App
+    {
+        $app = AppFactory::createFromContainer($container);
+
+        $app->addBodyParsingMiddleware();
+        $app->addRoutingMiddleware();
+        $app->add(SecurityHeadersMiddleware::class);
+        $errorHandler = new ErrorHandler($app->getCallableResolver(), $app->getResponseFactory());
+        // The app's own pages never fail (UiAction answers every path), so every error is the API's, in JSON.
+        $errorHandler->forceContentType('application/json');
+        $errorHandler->registerErrorRenderer('application/json', JsonErrorRenderer::class);
+        $app->addErrorMiddleware($debug, true, $debug)->setDefaultErrorHandler($errorHandler);
+
+        return $app;
+    }
+
+    /**
+     * The app's files: its service worker, manifest and icons, and the app itself at every other path.
+     *
+     * @param App<Container> $app
+     */
+    private static function appFiles(App $app): void
+    {
         $app->get('/sw.js', ServiceWorkerAction::class);
         $app->get('/manifest.webmanifest', AppFileAction::class);
         $app->get('/app-icons/{icon}', AppFileAction::class);
         $app->get('/{path:.*}', UiAction::class);
-
-        return $app;
     }
 }

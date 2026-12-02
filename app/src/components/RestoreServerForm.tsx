@@ -1,5 +1,5 @@
-import { Alert, Anchor, Button, FileInput, PasswordInput, Progress, Stack, Text } from "@mantine/core";
-import { isNotEmpty, useForm } from "@mantine/form";
+import { Alert, Anchor, Button, FileInput, Progress, Stack, Text } from "@mantine/core";
+import { useForm } from "@mantine/form";
 import { IconAlertCircle, IconCheck, IconFileZip } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -10,18 +10,17 @@ import { t } from "../i18n";
 import { formError } from "./formErrors";
 
 /**
- * Restores the admin's backup of a whole server onto this one, while it has no accounts, with its setup code (on the
- * setup screen). Interrupted, it can run again, from the start.
+ * Restores the admin's backup of a whole server onto this one, while it has no accounts, with the install code the
+ * installer asked for already (on the setup screen). Interrupted, it can run again, from the start.
  */
-export function RestoreServerForm({ onCancel }: { onCancel: () => void }) {
+export function RestoreServerForm({ code, onCancel }: { code: string; onCancel: () => void }) {
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const form = useForm<{ code: string; file: File | null }>({
+  const form = useForm<{ file: File | null }>({
     mode: "uncontrolled",
-    initialValues: { code: "", file: null },
+    initialValues: { file: null },
     validate: {
-      code: isNotEmpty(t("setup.codeMissing")),
       file: (value) => (value ? null : t("restore.fileMissing")),
     },
   });
@@ -39,7 +38,7 @@ export function RestoreServerForm({ onCancel }: { onCancel: () => void }) {
     );
   }
 
-  const submit = form.onSubmit(async ({ code, file }) => {
+  const submit = form.onSubmit(async ({ file }) => {
     setError(null);
     setProgress(0);
     try {
@@ -48,8 +47,7 @@ export function RestoreServerForm({ onCancel }: { onCancel: () => void }) {
       );
       setDone(true);
     } catch (caught) {
-      if (caught instanceof ApiError && caught.code === "wrong-setup-code")
-        form.setFieldError("code", t("setup.codeWrong"));
+      if (caught instanceof ApiError && caught.code === "wrong-install-code") setError(t("setup.codeWrong"));
       else if (caught instanceof ApiError && caught.code === "schema-differs") setError(t("restore.schemaDiffers"));
       else if (caught instanceof NotABackup) form.setFieldError("file", t("backup.notABackup"));
       else setError(formError(caught).message);
@@ -64,13 +62,6 @@ export function RestoreServerForm({ onCancel }: { onCancel: () => void }) {
         <Text size="sm" c="dimmed">
           {t("restore.text")}
         </Text>
-        <PasswordInput
-          label={t("setup.code")}
-          description={t("setup.codeHint")}
-          autoComplete="off"
-          key={form.key("code")}
-          {...form.getInputProps("code")}
-        />
         <FileInput
           label={t("restore.file")}
           placeholder={t("restore.filePlaceholder")}

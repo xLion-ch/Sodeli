@@ -3,23 +3,29 @@ import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { APP_DIR, SERVER_CONFIG, SETUP_CODE, TMP_DIR } from "./env";
+import { APP_DIR, INSTALL_CODE, SERVER_CONFIG, TMP_DIR } from "./env";
 
 export const ADMIN = { name: "Ada", email: "ada@example.com", password: "a long password" };
 
-/** An empty, migrated database: every test starts from a fresh server, without users. */
+/** An empty, migrated database, and the install code: every test starts from a fresh server, without users. */
 export function resetDatabase(): void {
   execFileSync("php", [path.join(APP_DIR, "e2e/support/reset-database.php")], {
-    env: { ...process.env, SODELI_CONFIG: SERVER_CONFIG },
+    env: { ...process.env, SODELI_CONFIG: SERVER_CONFIG, SODELI_INSTALL_CODE: INSTALL_CODE },
     stdio: "inherit",
   });
+}
+
+/** Types the install code on the setup screen, which comes before the admin's account. */
+export async function enterInstallCode(page: Page): Promise<void> {
+  await page.getByLabel("Install code").fill(INSTALL_CODE);
+  await page.getByRole("button", { name: "Continue" }).click();
 }
 
 /** Makes the admin on the setup screen, which a fresh server opens on. */
 export async function setUpAdmin(page: Page, path = "/"): Promise<void> {
   await page.goto(path);
   await expect(page).toHaveURL(/\/setup$/);
-  await page.getByLabel("Setup code").fill(SETUP_CODE);
+  await enterInstallCode(page);
   await page.getByLabel("Name").fill(ADMIN.name);
   await page.getByLabel("Email address").fill(ADMIN.email);
   await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
