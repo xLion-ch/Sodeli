@@ -18,7 +18,7 @@ import { DatePicker, type DatesRangeValue, TimeInput } from "@mantine/dates";
 import { IconCheck, IconExternalLink, IconPencil, IconPlus } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import { usePageRoute } from "../store/viewing";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, memo, type ReactNode, type RefObject, useContext, useEffect, useRef, useState } from "react";
 import { PageIcon } from "../components/PageIcon";
 import { pageTitle } from "../components/pageTitle";
 import { language, t } from "../i18n";
@@ -553,24 +553,16 @@ function DateCell({
         />
         {withTime && startDay && (
           <Group grow gap="xs">
-            <TimeInput
-              size="xs"
-              aria-label={t("database.startTime")}
+            <TimeField
+              label={t("database.startTime")}
               value={startTime ?? ""}
-              onChange={(event) => {
-                const time = event.currentTarget.value;
-                if (time) save(startDay, endDay, true, { start: time, end: endTime });
-              }}
+              onSave={(time) => save(startDay, endDay, true, { start: time, end: endTime })}
             />
             {endDay && (
-              <TimeInput
-                size="xs"
-                aria-label={t("database.endTime")}
+              <TimeField
+                label={t("database.endTime")}
                 value={endTime ?? ""}
-                onChange={(event) => {
-                  const time = event.currentTarget.value;
-                  if (time) save(startDay, endDay, true, { start: startTime, end: time });
-                }}
+                onSave={(time) => save(startDay, endDay, true, { start: startTime, end: time })}
               />
             )}
           </Group>
@@ -584,6 +576,53 @@ function DateCell({
     </DropdownCell>
   );
 }
+
+/**
+ * A time ("HH:mm"), saved whenever it's whole. While it has the focus its input isn't rendered again: React sets an
+ * input's type each time it does, and a browser then starts over with the hours or minutes being typed. The saved
+ * value comes back to it once it's left.
+ */
+function TimeField({ label, value, onSave }: { label: string; value: string; onSave: (time: string) => void }) {
+  const [focused, setFocused] = useState(false);
+  const [shown, setShown] = useState(value);
+  if (!focused && shown !== value) setShown(value);
+  const save = useRef(onSave);
+  useEffect(() => {
+    save.current = onSave;
+  }, [onSave]);
+  return <StillTimeInput key={shown} label={label} value={shown} save={save} onFocus={setFocused} />;
+}
+
+/** A time input that renders once, till its key changes. */
+const StillTimeInput = memo(
+  function StillTimeInput({
+    label,
+    value,
+    save,
+    onFocus,
+  }: {
+    label: string;
+    value: string;
+    save: RefObject<(time: string) => void>;
+    /** Stays the same: the input never gets another. */
+    onFocus: (focused: boolean) => void;
+  }) {
+    return (
+      <TimeInput
+        size="xs"
+        aria-label={label}
+        defaultValue={value}
+        onFocus={() => onFocus(true)}
+        onBlur={() => onFocus(false)}
+        onChange={(event) => {
+          const time = event.currentTarget.value;
+          if (time) save.current(time);
+        }}
+      />
+    );
+  },
+  () => true,
+);
 
 /** A range of days, saved once both ends are picked. */
 function RangePicker({

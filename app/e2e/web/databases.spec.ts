@@ -218,6 +218,35 @@ test("opens a row's page from its name in every view, and renames it in the tabl
   }
 });
 
+test("types a date's start and end times, digit by digit", async ({ page }) => {
+  await setUpAdmin(page);
+  await newDatabase(page, "Meetings");
+  await addProperty(page, "When", "Date");
+  await addRow(page, "Planning");
+  const row = page.locator('[data-database-table] tbody tr[data-row="Planning"]');
+  await row.getByRole("button", { name: "When" }).click();
+  await page.locator(".mantine-DatePicker-day:not([data-outside])").filter({ hasText: /^15$/ }).first().click();
+  for (const name of ["Include time", "End date"]) {
+    const toggle = page.getByRole("switch", { name });
+    await expect(toggle).toBeEnabled();
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+  }
+
+  // Each digit goes on where the one before it stopped, while the times are saved as they're typed.
+  const start = page.getByLabel("Start time");
+  await start.click({ position: { x: 12, y: 10 } });
+  await page.keyboard.type("0915A");
+  await expect(start).toHaveValue("09:15");
+  const end = page.getByLabel("End time");
+  await end.click({ position: { x: 12, y: 10 } });
+  await page.keyboard.type("1230P");
+  await expect(end).toHaveValue("12:30");
+  await page.keyboard.press("Escape");
+  await expect(row.getByRole("button", { name: "When" })).toContainText("9:15");
+  await expect(row.getByRole("button", { name: "When" })).toContainText("12:30");
+});
+
 test("relates rows of two databases, shown in reverse in the other", async ({ page }) => {
   await setUpAdmin(page);
   await newDatabase(page, "People");
