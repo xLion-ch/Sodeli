@@ -14,9 +14,9 @@ import { Sealer } from "./sealer";
  * reached. Nothing on the server runs long.
  *
  * A rewrite writes every record again, whole, with new stamps (quietly: they aren't edits), in place of its changes
- * still waiting, which the sync then pushes sealed or not, as each record is now (crypto/sealer.ts); then it replaces the versions and files the server has,
- * where they're sealed unlike they should be; then, where plaintext went, the server compacts the space, so that its
- * old changes go too. The jobs:
+ * still waiting, which the sync then pushes sealed or not, as each record is now (crypto/sealer.ts); then it replaces
+ * the versions and files the server has, where they're sealed unlike they should be; then, where plaintext went, the
+ * server compacts the space, so that its old changes go too. The jobs:
  *
  * - enable: every encrypted space of the account's, sealed; then the account's encryption is on.
  * - disable: every encrypted space unmarked and rewritten in plaintext; then it's off.
@@ -185,23 +185,20 @@ async function runStep(
       return context.sync();
     case "records": {
       const records = await recordsOf(store, job, spaceId);
-      const calendarPages =
-        job.kind === "enable" || job.kind === "seal-space" ? calendared(records) : new Set<string>();
+      await writeShown(store, job, spaceId, records);
       let after = progress.after;
       for (;;) {
         const chunk = records.filter((record) => after === null || order(record) > after).slice(0, CHUNK);
         if (chunk.length === 0) return;
-        await store.writeMany(
-          spaceId,
-          chunk.map((record) => ({ record: record.id, type: record.type, set: rewritten(job, record, calendarPages) })),
-          { quiet: true, whole: true },
-        );
+        await writeWhole(store, job, spaceId, chunk, calendaredOf(job, records));
         after = order(chunk.at(-1)!);
         await save({ after, done: progress.done + chunk.length });
         progress = { ...progress, after, done: progress.done + chunk.length };
       }
     }
     case "push": {
+      // Gone on from here after an older app's records step, which sealed what calendars show.
+      await writeShown(store, job, spaceId, await recordsOf(store, job, spaceId));
       for (let tries = 0; (await waiting(store, spaceId)) > 0; tries++) {
         if (tries > 0 && tries % 5 === 0) throw new Error("push-stalled");
         await context.sync();
@@ -222,6 +219,41 @@ async function runStep(
       }
       return;
   }
+}
+
+/** The pages calendars show, which a job sealing a whole space keeps plain. */
+function calendaredOf(job: RewriteJob, records: StoredRecord[]): Set<string> {
+  return job.kind === "enable" || job.kind === "seal-space" ? calendared(records) : new Set<string>();
+}
+
+/** Writes records again, whole, in place of their changes still waiting. */
+async function writeWhole(
+  store: LocalStore,
+  job: RewriteJob,
+  space: string,
+  records: StoredRecord[],
+  calendarPages: Set<string>,
+): Promise<void> {
+  for (let index = 0; index < records.length; index += CHUNK) {
+    const chunk = records.slice(index, index + CHUNK);
+    await store.writeMany(
+      space,
+      chunk.map((record) => ({ record: record.id, type: record.type, set: rewritten(job, record, calendarPages) })),
+      { quiet: true, whole: true },
+    );
+  }
+}
+
+/**
+ * Writes what calendars show, all of it, first, while a page of it isn't plain here yet, wherever the job goes on from
+ * (an older app's run sealed it): the server takes a calendar, and the plaintext of its database's pages, only once
+ * those pages are plain, and those records' changes still waiting would go first otherwise.
+ */
+async function writeShown(store: LocalStore, job: RewriteJob, space: string, records: StoredRecord[]): Promise<void> {
+  const pages = calendaredOf(job, records);
+  const shown = records.filter((record) => isIn(record, pages));
+  if (shown.every((record) => record.type !== "page" || isPlainValue(record.fields.plain))) return;
+  await writeWhole(store, job, space, shown, pages);
 }
 
 /** Marks the space, or flags the pages, as the job makes them, here and on the server. */
@@ -255,16 +287,17 @@ async function recordsOf(store: LocalStore, job: RewriteJob, space: string): Pro
   const all = await store.all(space);
   if (job.kind !== "share-page" && job.kind !== "seal-page") return all.sort(byOrder);
   const pages = subtree(all, job.page);
-  return all
-    .filter((record) => {
-      if (record.type === "page") return pages.has(record.id);
-      if (record.type === "block") return pages.has(record.fields.page as string);
-      if (record.type === "property" || record.type === "view" || record.type === "calendar") {
-        return pages.has(record.fields.database as string);
-      }
-      return false;
-    })
-    .sort(byOrder);
+  return all.filter((record) => isIn(record, pages)).sort(byOrder);
+}
+
+/** Whether a record is of these pages: one of them, a block of one, or a property, view or calendar of one. */
+function isIn(record: StoredRecord, pages: Set<string>): boolean {
+  if (record.type === "page") return pages.has(record.id);
+  if (record.type === "block") return pages.has(record.fields.page as string);
+  if (record.type === "property" || record.type === "view" || record.type === "calendar") {
+    return pages.has(record.fields.database as string);
+  }
+  return false;
 }
 
 /** A page and every page under it, those in the trash too. */

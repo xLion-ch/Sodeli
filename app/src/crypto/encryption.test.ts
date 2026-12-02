@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { deleteDatabase } from "../store/db";
+import { deleteDatabase, transact } from "../store/db";
 import { FakeServer } from "../store/fakeServer";
 import { addFile, fileUrl, localFile } from "../store/files";
 import { LocalStore } from "../store/store";
@@ -10,7 +10,7 @@ import { deriveKeys, isSealed, makeCheck, newSalt } from "./cipher";
 import { isSealedSnapshot } from "./files";
 import { generateKey } from "./key";
 import { forgetKey, keepKey, loadKeys, readKey, takeKey } from "./keyStore";
-import { loadRewrites, type RewriteContext, startRewrite } from "./rewrite";
+import { loadRewrites, type RewriteContext, runRewrites, startRewrite } from "./rewrite";
 
 /**
  * Encryption end to end against the fake server: what leaves a device is sealed, what arrives is
@@ -145,8 +145,14 @@ describe("encryption", () => {
     expect(isSealed(fields("diary")?.title)).toBe(true);
   });
 
-  it("goes on past changes the server refused, which the rewrite stands for", async () => {
+  it.each([
+    ["from the start", null],
+    ["past the pages", { step: "records", after: "1:" }],
+    ["at the push", { step: "push", after: null }],
+  ] as const)("goes on %s past an older app's run, whose changes the server refused", async (_, stopped) => {
     await a.write("personal", "db", "page", { title: "Events", parent: null, position: "V" });
+    await a.write("personal", "row", "page", { title: "Party", parent: "db", position: "V" });
+    await a.write("personal", "text", "block", { page: "row", parent: null, position: "V", content: "Bring cake" });
     await a.write("personal", "cal", "calendar", { database: "db", name: "Events", position: "V" });
     await sync(a);
     const key = generateKey();
@@ -164,13 +170,26 @@ describe("encryption", () => {
       { quiet: true },
     );
     expect(await push(a, server)).toMatchObject({ locked: 1 });
-
-    await startRewrite(context(a), { kind: "enable" });
+    if (stopped !== null) {
+      const job = { kind: "enable" } as const;
+      await transact(a.db, ["meta"], "readwrite", (transaction) => {
+        transaction
+          .objectStore("meta")
+          .put([{ job, spaces: ["personal"], space: 0, done: 0, error: "push-stalled", ...stopped }], "rewrites");
+      });
+      await runRewrites(context(a));
+    } else {
+      await startRewrite(context(a), { kind: "enable" });
+    }
 
     expect(server.encryption.state).toBe("on");
     expect(await loadRewrites(a)).toEqual([]);
     const records = (await server.records("personal", null)).records;
-    expect(records.find((record) => record.id === "db")?.fields).toMatchObject({ title: "Events", plain: true });
+    const fields = (id: string) => records.find((record) => record.id === id)?.fields;
+    expect(fields("db")).toMatchObject({ title: "Events", plain: true });
+    expect(fields("row")).toMatchObject({ title: "Party", plain: true });
+    expect(fields("text")).toMatchObject({ content: "Bring cake" });
+    expect(fields("cal")).toMatchObject({ name: "Events" });
   });
 
   it("seals files, and shares a page with its files in plaintext, then seals it again", async () => {
