@@ -8,8 +8,7 @@ declare(strict_types=1);
 //   php .github/scripts/test-package.php <sodeli-server-<version>.zip> [<the previous release's zip>]
 //
 // 1. Unpacks the package, serves it with PHP's built-in server through its loader, runs the installer through its API
-//    and makes the admin. Checks /api/health, that var/ isn't served, that the server could update itself, and that
-//    cron.php runs the cron.
+//    and makes the admin. Checks /api/health, that var/ isn't served, and that the server could update itself.
 // 2. With the previous release's package: installs that one the same way, then updates it to this one, from a feed of
 //    its own signed with a key made here (config.php's update_feed and update_key), as the admin's settings do.
 //
@@ -123,10 +122,6 @@ $token = install($url, $root, $database);
 $status = call('GET', "{$url}/api/admin/server", null, $token);
 check(($status['json']['version'] ?? null) === $version, 'the admin sees the version');
 check(array_key_exists('obstacle', $status['json'] ?? []) && $status['json']['obstacle'] === null, 'it can update itself: ' . json_encode($status['json']['obstacle'] ?? null));
-$cron = proc_open([PHP_BINARY, "{$root}/cron.php", $url], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $work, ['SODELI_UPDATE_FEED' => "file://{$work}/no-feed", 'PATH' => (string) getenv('PATH')]);
-$answer = (string) stream_get_contents($pipes[1]);
-$errors = (string) stream_get_contents($pipes[2]);
-check(proc_close($cron) === 0 && is_int(json_decode($answer, true)['reminders'] ?? null), "cron.php runs the cron: {$answer}{$errors}");
 proc_terminate($server);
 
 if (is_string($previous) && is_file($previous)) {

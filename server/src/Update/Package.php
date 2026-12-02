@@ -10,7 +10,6 @@ namespace Sodeli\Update;
  *
  *     sodeli-server-<version>.zip
  *       .htaccess, config.example.php    the installation's root
- *       cron.php                         the cron from the command line, for hosts that block their own calls
  *       public/.htaccess, public/index.php   the loader
  *       var/.htaccess                    "Require all denied", should the document root be set wrong
  *       versions/<version>/              bootstrap.php, src/, vendor/, migrations/, bin/, ui/, VERSION, files.sha256
@@ -34,7 +33,7 @@ final class Package
         if (preg_match('/^[0-9]+\.[0-9]+\.[0-9]+$/', $version) !== 1) {
             throw new \InvalidArgumentException("Not a version: {$version}");
         }
-        foreach ([...self::CODE, 'public/index.php', 'public/.htaccess', '.htaccess', 'cron.php', 'config.example.php', 'composer.json'] as $path) {
+        foreach ([...self::CODE, 'public/index.php', 'public/.htaccess', '.htaccess', 'config.example.php', 'composer.json'] as $path) {
             if (!file_exists("{$server}/{$path}")) {
                 throw new \RuntimeException("{$server}/{$path} is missing");
             }
@@ -76,7 +75,7 @@ final class Package
         if ($zip->open($zipFile, \ZipArchive::CREATE | \ZipArchive::EXCL) !== true) {
             throw new \RuntimeException("Can't write {$zipFile}");
         }
-        foreach (['.htaccess', 'cron.php', 'config.example.php', 'public/.htaccess', 'public/index.php'] as $path) {
+        foreach (['.htaccess', 'config.example.php', 'public/.htaccess', 'public/index.php'] as $path) {
             $zip->addFile("{$server}/{$path}", $path);
         }
         foreach ($contents as $path => $text) {

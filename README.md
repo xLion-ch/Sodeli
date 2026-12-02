@@ -76,14 +76,6 @@ An installation's folder holds `config.php`, `var/`, `public/` (the loader, `ind
 
 The webspace runs nothing by itself. Have a cron service (the host's own cron, cron-job.org, or any scheduler) call `https://<server>/api/cron` every five minutes, with `config.php`'s `cron_token` as `Authorization: Bearer <token>`, or as `?token=<token>` where the service only takes a URL; the installer shows that address. Each call sends the tasks' reminders that are due, and updates the server as the admin chose. `/api/reminders/run` and `reminders_token`, their names from before, still work.
 
-Some hosts' firewalls refuse their own server's calls (an HTML "403 Forbidden" from the host rather than Sodeli's JSON). Then let the host's scheduler run `cron.php`, which sits next to `config.php`, every five minutes instead, with the server's address:
-
-```sh
-php cron.php https://<server>
-```
-
-It reads the token from `config.php`, runs the same cron without a request over the network, prints its answer, and exits with 1 when it fails. In Plesk, that's a scheduled task of the kind "Run a PHP script", with the address as its argument. Servers installed from an older release get `cron.php` with their next update.
-
 ### Updates
 
 The admin's settings (Server) show the version, a newer release, the update log, and the requirements, and choose how updates come:

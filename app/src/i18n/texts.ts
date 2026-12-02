@@ -751,8 +751,6 @@ const en = {
     "The webspace runs nothing by itself. Have a cron service, the host’s own or one on the web, call this address every five minutes: it sends the tasks’ reminders and, as you choose below, updates Sodeli.",
   "install.cron.url": "Cron address",
   "install.cron.hint": "It holds a secret token: give it to the cron service alone.",
-  "install.cron.cli":
-    "If the host blocks its own calls to this address, let its scheduler run this command in Sodeli’s folder instead:",
   "install.cron.save": "Save and continue",
   "install.config.manual":
     "PHP may not write config.php here. Download it, upload it by FTP into the folder that holds versions/ and var/, then continue.",
@@ -1607,8 +1605,6 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Der Webspace führt nichts von selbst aus. Lass einen Cron-Dienst, den des Hosters oder einen im Web, diese Adresse alle fünf Minuten aufrufen: Er verschickt die Erinnerungen der Aufgaben und aktualisiert Sodeli, wie du unten wählst.",
     "install.cron.url": "Cron-Adresse",
     "install.cron.hint": "Sie enthält ein geheimes Token: Gib sie nur dem Cron-Dienst.",
-    "install.cron.cli":
-      "Blockiert der Hoster seine eigenen Aufrufe dieser Adresse, lass seinen Zeitplaner stattdessen diesen Befehl in Sodelis Ordner ausführen:",
     "install.cron.save": "Speichern und weiter",
     "install.config.manual":
       "PHP darf config.php hier nicht schreiben. Lade sie herunter, lade sie per FTP in den Ordner mit versions/ und var/ hoch und fahre dann fort.",
@@ -2461,8 +2457,6 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "L’hébergement n’exécute rien de lui-même. Faites appeler cette adresse toutes les cinq minutes par un service cron, celui de l’hébergeur ou un service en ligne : il envoie les rappels des tâches et, selon votre choix ci-dessous, met Sodeli à jour.",
     "install.cron.url": "Adresse du cron",
     "install.cron.hint": "Elle contient un jeton secret : ne la donnez qu’au service cron.",
-    "install.cron.cli":
-      "Si l’hébergeur bloque ses propres appels à cette adresse, faites plutôt exécuter cette commande par son planificateur, dans le dossier de Sodeli :",
     "install.cron.save": "Enregistrer et continuer",
     "install.config.manual":
       "PHP ne peut pas écrire config.php ici. Téléchargez-le, téléversez-le par FTP dans le dossier qui contient versions/ et var/, puis continuez.",
@@ -3313,8 +3307,6 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Lo spazio web non esegue nulla da sé. Fai richiamare questo indirizzo ogni cinque minuti da un servizio cron, quello dell’hosting o uno sul web: invia i promemoria delle attività e, come scegli sotto, aggiorna Sodeli.",
     "install.cron.url": "Indirizzo del cron",
     "install.cron.hint": "Contiene un token segreto: dallo solo al servizio cron.",
-    "install.cron.cli":
-      "Se l’hosting blocca le proprie chiamate a questo indirizzo, fai invece eseguire questo comando dal suo pianificatore, nella cartella di Sodeli:",
     "install.cron.save": "Salva e continua",
     "install.config.manual":
       "PHP non può scrivere config.php qui. Scaricalo, caricalo via FTP nella cartella che contiene versions/ e var/, poi continua.",

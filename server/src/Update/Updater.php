@@ -15,13 +15,12 @@ use Sodeli\Paths;
  * 1. download: the package into var/update/download/, carried on across steps (Range);
  * 2. verify: its size and SHA-256 against the signed manifest;
  * 3. unpack: its versions/<version>/ into versions/<version>.partial/, a few hundred entries per step, and its loader
- *    (public/index.php) and cron.php into var/update/;
+ *    (public/index.php) into var/update/;
  * 4. check: every file against the version's files.sha256; then the folder is renamed to versions/<version>/;
  * 5. migrate: the running version's Migrator applies the new version's migrations. Migrations only add, so the running
  *    version works on the newer schema meanwhile; a release whose manifest asks for it pauses the API (Paths::maintenance);
- * 6. switch: var/previous names the running version, var/current the new one, and the loader and cron.php are replaced
- *    if they changed (cron.php also written where an older release didn't bring it);
- * 7. tidy: the download, their copies and every version but the current and the previous one go.
+ * 6. switch: var/previous names the running version, var/current the new one, and the loader is replaced if it changed;
+ * 7. tidy: the download, the loader's copy and every version but the current and the previous one go.
  *
  * A version uploaded by FTP into versions/ instead, whole, starts at check (startFolder). Whatever fails ends the
  * update where it is, keeps the running version, and is logged; the next start begins anew.
@@ -32,12 +31,6 @@ final readonly class Updater
 {
     /** How often the cron checks for a release, at most, plus up to an hour at random so servers don't all ask at once. */
     public const int CHECK_EVERY_SECONDS = 6 * 3600;
-
-    /**
-     * The files outside versions/ that an update replaces, the same from version to version: their copies' names in
-     * var/update/, and their paths in the package and the installation.
-     */
-    private const array LOADERS = ['index.php' => 'public/index.php', 'cron.php' => 'cron.php'];
 
     /** Entries unpacked or files checked between two looks at the clock. */
     private const int BATCH = 50;
@@ -351,12 +344,10 @@ final readonly class Updater
                 if ($running !== $version && is_dir($this->paths->versions() . "/{$running}")) {
                     $this->writeAtomically($this->paths->previous(), $running . "\n");
                 }
-                foreach (self::LOADERS as $name => $path) {
-                    $copy = $this->file($name);
-                    $installed = $this->paths->root . '/' . $path;
-                    if (is_file($copy) && @file_get_contents($copy) !== @file_get_contents($installed)) {
-                        $this->writeAtomically($installed, (string) file_get_contents($copy));
-                    }
+                $loader = $this->file('index.php');
+                $public = $this->paths->root . '/public/index.php';
+                if (is_file($loader) && @file_get_contents($loader) !== @file_get_contents($public)) {
+                    $this->writeAtomically($public, (string) file_get_contents($loader));
                 }
                 $this->writeAtomically($this->paths->current(), $version . "\n");
                 @unlink($this->paths->maintenance());
@@ -366,9 +357,7 @@ final readonly class Updater
 
             case 'tidy':
                 $this->removeTree($download);
-                foreach (array_keys(self::LOADERS) as $name) {
-                    @unlink($this->file($name));
-                }
+                @unlink($this->file('index.php'));
                 $previous = is_file($this->paths->previous()) ? trim((string) file_get_contents($this->paths->previous())) : '';
                 foreach (glob($this->paths->versions() . '/*', GLOB_ONLYDIR) ?: [] as $folder) {
                     if (!in_array(basename($folder), [$version, $previous], true)) {
@@ -401,9 +390,8 @@ final readonly class Updater
             while ($position < $zip->numFiles) {
                 for ($end = min($zip->numFiles, $position + self::BATCH); $position < $end; $position++) {
                     $name = (string) $zip->getNameIndex($position);
-                    $loader = array_search($name, self::LOADERS, true);
-                    if (is_string($loader)) {
-                        $to = $this->file($loader);
+                    if ($name === 'public/index.php') {
+                        $to = $this->file('index.php');
                     } elseif (str_starts_with($name, $prefix) && $name !== $prefix) {
                         $relative = substr($name, strlen($prefix));
                         if (!self::isSafe($relative)) {
