@@ -39,6 +39,7 @@ import { Favorites } from "./Favorites";
 import { PageTree } from "./PageTree";
 import { Search } from "./Search";
 import { SpaceSwitcher } from "./SpaceSwitcher";
+import { KeyGate } from "./encryption/KeyDialog";
 import { ServerNotices } from "./ServerNotices";
 import { SidebarFooter } from "./SyncStatus";
 import { TabBar } from "./TabBar";
@@ -130,6 +131,7 @@ export function Shell({ session, children }: { session: Session; children: React
         <ShortcutsDialog />
         <FindBar />
         <Reminders />
+        <KeyGate />
       </AppShell>
     </OpenInTab>
   );

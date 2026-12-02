@@ -18,6 +18,8 @@ final class Emails
             'shared.body' => "Hello {recipient}\n\n{name} shared the space “{space}” with you in Sodeli, as {role}. It appears in the sidebar with your next sync:\n{url}\n",
             'reminder.subject' => 'Reminder: {task}',
             'reminder.body' => "{task}\n\nIn “{page}”:\n{url}\n\nYou get reminders by email as Sodeli's settings say (Reminders).\n",
+            'sealedReminder.subject' => 'Reminder: a task is due',
+            'sealedReminder.body' => "A task is due. Its page is encrypted, so this email can't say which:\n{url}\n\nYou get reminders by email as Sodeli's settings say (Reminders).\n",
             'update.subject' => 'Sodeli {version} is out',
             'update.body' => "Hello {recipient}\n\nSodeli {version} is out; {server} runs {running}. What's new:\n{notes}\n\nInstall it in the settings (Server):\n{url}\n\nYou get this email as an administrator, once per version.\n",
             'role.owner' => 'an owner',
@@ -32,6 +34,8 @@ final class Emails
             'shared.body' => "Hallo {recipient}\n\n{name} hat den Bereich «{space}» in Sodeli mit dir geteilt, als {role}. Er erscheint mit deiner nächsten Synchronisierung in der Seitenleiste:\n{url}\n",
             'reminder.subject' => 'Erinnerung: {task}',
             'reminder.body' => "{task}\n\nIn «{page}»:\n{url}\n\nDu erhältst Erinnerungen per E-Mail, wie es in Sodelis Einstellungen steht (Erinnerungen).\n",
+            'sealedReminder.subject' => 'Erinnerung: eine Aufgabe ist fällig',
+            'sealedReminder.body' => "Eine Aufgabe ist fällig. Ihre Seite ist verschlüsselt, darum kann diese E-Mail nicht sagen, welche:\n{url}\n\nDu erhältst Erinnerungen per E-Mail, wie es in Sodelis Einstellungen steht (Erinnerungen).\n",
             'update.subject' => 'Sodeli {version} ist da',
             'update.body' => "Hallo {recipient}\n\nSodeli {version} ist da; auf {server} läuft {running}. Was neu ist:\n{notes}\n\nInstalliere es in den Einstellungen (Server):\n{url}\n\nDu erhältst diese E-Mail als Administrator, einmal pro Version.\n",
             'role.owner' => 'Besitzer',
@@ -46,6 +50,8 @@ final class Emails
             'shared.body' => "Bonjour {recipient}\n\n{name} a partagé l'espace « {space} » avec vous dans Sodeli, en tant que {role}. Il apparaît dans la barre latérale à votre prochaine synchronisation :\n{url}\n",
             'reminder.subject' => 'Rappel : {task}',
             'reminder.body' => "{task}\n\nDans « {page} » :\n{url}\n\nVous recevez des rappels par e-mail selon les réglages de Sodeli (Rappels).\n",
+            'sealedReminder.subject' => 'Rappel : une tâche arrive à échéance',
+            'sealedReminder.body' => "Une tâche arrive à échéance. Sa page est chiffrée, cet e-mail ne peut donc pas dire laquelle :\n{url}\n\nVous recevez des rappels par e-mail selon les réglages de Sodeli (Rappels).\n",
             'update.subject' => 'Sodeli {version} est disponible',
             'update.body' => "Bonjour {recipient}\n\nSodeli {version} est disponible ; {server} utilise {running}. Les nouveautés :\n{notes}\n\nInstallez-le dans les réglages (Serveur) :\n{url}\n\nVous recevez cet e-mail en tant qu'administrateur, une fois par version.\n",
             'role.owner' => 'propriétaire',
@@ -60,6 +66,8 @@ final class Emails
             'shared.body' => "Ciao {recipient}\n\n{name} ha condiviso lo spazio «{space}» con te in Sodeli, come {role}. Appare nella barra laterale con la tua prossima sincronizzazione:\n{url}\n",
             'reminder.subject' => 'Promemoria: {task}',
             'reminder.body' => "{task}\n\nIn «{page}»:\n{url}\n\nRicevi i promemoria per e-mail come dicono le impostazioni di Sodeli (Promemoria).\n",
+            'sealedReminder.subject' => 'Promemoria: un compito è in scadenza',
+            'sealedReminder.body' => "Un compito è in scadenza. La sua pagina è cifrata, perciò questa e-mail non può dire quale:\n{url}\n\nRicevi i promemoria per e-mail come dicono le impostazioni di Sodeli (Promemoria).\n",
             'update.subject' => 'Sodeli {version} è disponibile',
             'update.body' => "Ciao {recipient}\n\nSodeli {version} è disponibile; {server} usa {running}. Le novità:\n{notes}\n\nInstallalo nelle impostazioni (Server):\n{url}\n\nRicevi questa e-mail come amministratore, una volta per versione.\n",
             'role.owner' => 'proprietario',
@@ -98,6 +106,14 @@ final class Emails
         $values = ['task' => trim($task) === '' ? $title : $task, 'page' => $title, 'url' => $url];
 
         return new Message($to, $recipient, self::text($language, 'reminder.subject', $values), self::text($language, 'reminder.body', $values));
+    }
+
+    /** A reminder of a task in an encrypted space, which the server can't read: only that one is due, and the link. */
+    public static function sealedReminder(string $language, string $to, string $recipient, string $url): Message
+    {
+        $values = ['url' => $url];
+
+        return new Message($to, $recipient, self::text($language, 'sealedReminder.subject', $values), self::text($language, 'sealedReminder.body', $values));
     }
 
     /** A newer release, to an admin: which, what the server runs, its release notes, and a link to the settings. */

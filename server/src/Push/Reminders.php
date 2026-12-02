@@ -9,6 +9,10 @@ namespace Sodeli\Push;
  * milliseconds) is due, and a database's row whose `remindAt` the device set from a date its database reminds of (a
  * date property's rows as tasks), which it takes away once the row is done. Kept as its block's record changes, from the record as it is then, and claimed once each,
  * so that two runs at once never send one twice. A new time makes it due again.
+ *
+ * In an encrypted space the server can't read a task's text or kind: the device writes `task` and
+ * `checked` in plaintext, which count as the kind and the checkbox do, and the reminder's text sealed in `remindText`,
+ * which is kept as it is (`sealed`) for the devices to open.
  */
 final readonly class Reminders
 {
@@ -33,10 +37,10 @@ final readonly class Reminders
         );
         $statement->execute([$spaceId, ...$recordIds]);
         $upsert = $this->pdo->prepare(
-            'INSERT INTO reminders (space_id, record_id, page_id, remind_at, text) VALUES (?, ?, ?, ?, ?)'
+            'INSERT INTO reminders (space_id, record_id, page_id, remind_at, text, sealed) VALUES (?, ?, ?, ?, ?, ?)'
             // sent_at first: it compares with the time before this one replaces it.
             . ' ON DUPLICATE KEY UPDATE sent_at = IF(remind_at = VALUES(remind_at), sent_at, NULL),'
-            . ' remind_at = VALUES(remind_at), page_id = VALUES(page_id), text = VALUES(text)',
+            . ' remind_at = VALUES(remind_at), page_id = VALUES(page_id), text = VALUES(text), sealed = VALUES(sealed)',
         );
         $delete = $this->pdo->prepare('DELETE FROM reminders WHERE space_id = ? AND record_id = ?');
         $found = [];
@@ -47,7 +51,7 @@ final readonly class Reminders
             if ($reminder === null) {
                 $delete->execute([$spaceId, $row['id']]);
             } else {
-                $upsert->execute([$spaceId, $row['id'], $reminder['page'], $reminder['remindAt'], $reminder['text']]);
+                $upsert->execute([$spaceId, $row['id'], $reminder['page'], $reminder['remindAt'], $reminder['text'], $reminder['sealed']]);
             }
         }
         foreach ($recordIds as $id) {
@@ -61,12 +65,12 @@ final readonly class Reminders
      * Claims the reminders due by `$now` (milliseconds), at most `$limit`, oldest first: each is marked sent as it's
      * claimed, by one run alone.
      *
-     * @return list<array{space: string, record: string, page: string, remindAt: int, text: string}>
+     * @return list<array{space: string, record: string, page: string, remindAt: int, text: string, sealed: ?string}>
      */
     public function claimDue(int $now, int $limit): array
     {
         $statement = $this->pdo->prepare(
-            'SELECT space_id, record_id, page_id, remind_at, text FROM reminders WHERE sent_at IS NULL AND remind_at <= ? ORDER BY remind_at LIMIT ' . $limit,
+            'SELECT space_id, record_id, page_id, remind_at, text, sealed FROM reminders WHERE sent_at IS NULL AND remind_at <= ? ORDER BY remind_at LIMIT ' . $limit,
         );
         $statement->execute([$now]);
         $claim = $this->pdo->prepare(
@@ -77,7 +81,14 @@ final readonly class Reminders
             assert(is_array($row) && is_string($row['space_id']) && is_string($row['record_id']) && is_string($row['page_id']) && is_numeric($row['remind_at']) && is_string($row['text']));
             $claim->execute([$row['space_id'], $row['record_id'], $row['remind_at']]);
             if ($claim->rowCount() === 1) {
-                $claimed[] = ['space' => $row['space_id'], 'record' => $row['record_id'], 'page' => $row['page_id'], 'remindAt' => (int) $row['remind_at'], 'text' => $row['text']];
+                $claimed[] = [
+                    'space' => $row['space_id'],
+                    'record' => $row['record_id'],
+                    'page' => $row['page_id'],
+                    'remindAt' => (int) $row['remind_at'],
+                    'text' => $row['text'],
+                    'sealed' => is_string($row['sealed']) ? $row['sealed'] : null,
+                ];
             }
         }
 
@@ -108,7 +119,7 @@ final readonly class Reminders
     /**
      * What a row reminds of, if anything: itself, its title as the reminder's.
      *
-     * @return array{page: string, remindAt: int, text: string}|null
+     * @return array{page: string, remindAt: int, text: string, sealed: ?string}|null
      */
     private static function rowReminderOf(string $id, string $json): ?array
     {
@@ -117,10 +128,10 @@ final readonly class Reminders
             return null;
         }
 
-        return ['page' => $id, 'remindAt' => $fields['remindAt'], 'text' => ''];
+        return ['page' => $id, 'remindAt' => $fields['remindAt'], 'text' => '', 'sealed' => self::sealed($fields)];
     }
 
-    /** @return array{page: string, remindAt: int, text: string}|null what a block's fields remind of, if anything */
+    /** @return array{page: string, remindAt: int, text: string, sealed: ?string}|null what a block's fields remind of, if anything */
     private static function reminderOf(string $json): ?array
     {
         $fields = json_decode($json, true);
@@ -129,13 +140,32 @@ final readonly class Reminders
         }
         $remindAt = $fields['remindAt'] ?? null;
         $props = is_array($fields['props'] ?? null) ? $fields['props'] : [];
-        if (($fields['kind'] ?? null) !== 'checkListItem' || !is_int($remindAt) || ($props['checked'] ?? false) === true
-            || ($fields['deleted'] ?? false) === true || !is_string($fields['page'] ?? null)) {
+        $task = ($fields['kind'] ?? null) === 'checkListItem' || ($fields['task'] ?? null) === true;
+        $checked = ($props['checked'] ?? false) === true || ($fields['checked'] ?? null) === true;
+        if (!$task || !is_int($remindAt) || $checked || ($fields['deleted'] ?? false) === true || !is_string($fields['page'] ?? null)) {
             return null;
         }
         $text = trim(preg_replace('/\s+/u', ' ', self::text($fields['content'] ?? null)) ?? '');
 
-        return ['page' => $fields['page'], 'remindAt' => $remindAt, 'text' => (string) preg_replace('/^(.{0,' . self::TEXT_MAX . '}).*$/su', '$1', $text)];
+        return [
+            'page' => $fields['page'],
+            'remindAt' => $remindAt,
+            'text' => (string) preg_replace('/^(.{0,' . self::TEXT_MAX . '}).*$/su', '$1', $text),
+            'sealed' => self::sealed($fields),
+        ];
+    }
+
+    /**
+     * The reminder's text as the device sealed it, in an encrypted space, or null.
+     *
+     * @param array<mixed> $fields
+     */
+    private static function sealed(array $fields): ?string
+    {
+        $sealed = $fields['remindText'] ?? null;
+
+        return is_string($sealed) && str_starts_with($sealed, 'enc1:') && strlen($sealed) <= 4000
+            && preg_match('/^enc1:[A-Za-z0-9_-]+$/', $sealed) === 1 ? $sealed : null;
     }
 
     /** Inline content's text: its text, and its links' text. */

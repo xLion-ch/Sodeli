@@ -827,6 +827,111 @@ const en = {
   "pageUpdate.ready": "A new version of Sodeli is ready.",
   "pageUpdate.reload": "Reload",
   "pageUpdate.later": "Later",
+  "sync.locked": "Waiting for the key",
+  "sync.lockedHint": "Your encrypted pages sync once you enter your key on this device. Click to enter it.",
+  "encryption.title": "Encryption",
+  "encryption.text":
+    "Encrypts your pages on your devices, with a key only you have, so that the server stores them without being able to read them.",
+  "encryption.state.off": "Off",
+  "encryption.state.enabling": "Turning on",
+  "encryption.state.on": "On",
+  "encryption.state.disabling": "Turning off",
+  "encryption.turnOn": "Turn on encryption",
+  "encryption.turnOff": "Turn off encryption",
+  "encryption.turnOnText":
+    "Your key is shown once. Without it, no one can read your encrypted pages again, not the server's admin either. Save it where you won't lose it.",
+  "encryption.turnOffText":
+    "Everything encrypted is rewritten unencrypted on the server, and your key is forgotten on every device. This device keeps working while it runs.",
+  "encryption.reset": "Reset encryption",
+  "encryption.resetText":
+    "For a lost key: everything encrypted on the server is deleted, and encrypted again with a new key from what this device has. What only other devices or the server had is lost, and so are versions and files this device doesn't have.",
+  "encryption.resetSubmit": "Delete and encrypt again",
+  "encryption.encrypt": "Encrypt",
+  "encryption.saveKey": "Copy your key, write it down or download it. You'll need it on every other device.",
+  "encryption.saved": "I saved it",
+  "encryption.pasteKey": "Enter your key again, to be sure you saved it.",
+  "encryption.keyMismatch": "That's not the key shown before.",
+  "encryption.back": "Back",
+  "encryption.download": "Download",
+  "encryption.keyFileText": "Your Sodeli encryption key. Keep it safe: without it, your encrypted pages can't be read.",
+  "encryption.key": "Key",
+  "encryption.keyTitle": "Your encryption key",
+  "encryption.keyText":
+    "Your pages are encrypted. Enter your key, or scan it from another device (Settings › Encryption › Show key), for them to sync here. Spaces others share with you sync meanwhile.",
+  "encryption.enterKey": "Enter key",
+  "encryption.unlock": "Unlock",
+  "encryption.scan": "Scan a QR code",
+  "encryption.scanHint": "Hold the key's QR code from your other device in front of the camera.",
+  "encryption.typeInstead": "Type it instead",
+  "encryption.cameraFailed": "The camera can't be used here. Type or paste your key instead.",
+  "encryption.keyMalformed": "A key is 32 letters and digits.",
+  "encryption.keyWrong": "That's not your account's key.",
+  "encryption.keyLost":
+    "Lost your key? With no device that still has it, Settings › Encryption › Reset starts over from what this device has.",
+  "encryption.showKey": "Show key",
+  "encryption.showKeyWarning":
+    "Anyone who sees this key, or photographs its QR code, can read your encrypted pages. Close this when you're done.",
+  "encryption.keyUnreadable":
+    "This device can't read its copy of the key any more. Enter it again, or show it on another device.",
+  "encryption.qrLabel": "QR code of your encryption key",
+  "encryption.copy": "Copy",
+  "encryption.copied": "Copied",
+  "encryption.confirmText": "Enter your password to show your key.",
+  "encryption.confirm": "Show",
+  "encryption.confirmPasskey": "Use a passkey",
+  "encryption.passkeyFailed": "That passkey didn't confirm it's you.",
+  "encryption.retry": "Go on",
+  "encryption.stopped":
+    "Stopped, as the server couldn't be reached or failed. It goes on by itself with the next sync.",
+  "encryption.spaceOf": "space {index} of {count}",
+  "encryption.job.enable": "Encrypting",
+  "encryption.job.disable": "Decrypting",
+  "encryption.job.share-page": "Storing a shared page unencrypted",
+  "encryption.job.seal-page": "Encrypting a page again",
+  "encryption.job.share-space": "Storing a shared space unencrypted",
+  "encryption.job.seal-space": "Encrypting a space again",
+  "encryption.step.prepare": "starting",
+  "encryption.step.pull": "fetching the latest",
+  "encryption.step.records": "rewriting pages",
+  "encryption.step.push": "sending",
+  "encryption.step.versions": "rewriting versions",
+  "encryption.step.files": "rewriting files",
+  "encryption.step.compact": "clearing the history",
+  "encryption.step.finish": "finishing",
+  "encryption.limitsTitle": "What it does, and doesn't",
+  "encryption.limitWhat":
+    "Encrypted: the pages, blocks, databases, versions and files of the spaces only you are a member of.",
+  "encryption.limitShared":
+    "Not encrypted: spaces with other members, pages shared by link, and databases shown as calendars, which those you share them with must be able to read.",
+  "encryption.limitLost": "A lost key is lost data: no one can recover it, not the server's admin either.",
+  "encryption.limitShape":
+    "The server still knows the shape: how many pages and blocks there are, how they nest, their sizes, when they changed, which blocks are tasks and when they're due. Not what any of it says.",
+  "encryption.limitWeb":
+    "In the browser, the app comes from your server: a server that's been tampered with could send one that reads the key. The desktop app carries its own.",
+  "encryption.limitDevices":
+    "Your devices keep your pages unencrypted, and the key: it protects the server's copy, not a device's.",
+  "encryption.limitBackups":
+    "Backups your hosting made of the database before encryption was turned on still hold the old text until they expire.",
+  "encryption.shareTitle": "Stored unencrypted",
+  "encryption.shareContinue": "Continue",
+  "encryption.rewriting": "Rewriting it unencrypted on the server…",
+  "encryption.shareLinkText":
+    "This page and its subpages will be stored unencrypted on the server, for the link to show them.",
+  "encryption.shareCalendarText":
+    "This database and its rows will be stored unencrypted on the server, for calendar apps to read them.",
+  "encryption.shareSpaceText": "This space will be stored unencrypted on the server, for its new member to read it.",
+  "encryption.sealAgain": "Encrypt again",
+  "encryption.sealLater": "Not now",
+  "encryption.sealLinkText": "The page has no link any more. Encrypt it and its subpages again?",
+  "encryption.sealCalendarText": "The database has no calendar any more. Encrypt it and its rows again?",
+  "encryption.sealSpaceText": "You're the space's only member again. Encrypt it again?",
+  "encryption.keyNeeded": "This device needs your encryption key first.",
+  "encryption.stillEncrypted": "It's still encrypted on the server. Try again once it synced.",
+  "lock.encrypted": "Encrypted: the server stores this page without being able to read it.",
+  "lock.off": "Not encrypted: encryption is off (Settings › Encryption).",
+  "lock.shared": "Not encrypted: the space is shared with others.",
+  "lock.link": "Not encrypted: the page, or one above it, is shared by link.",
+  "lock.calendar": "Not encrypted: the database is shown as a calendar.",
 };
 
 export type TextId = keyof typeof en;
@@ -1685,6 +1790,118 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "pageUpdate.ready": "Eine neue Version von Sodeli ist bereit.",
     "pageUpdate.reload": "Neu laden",
     "pageUpdate.later": "Später",
+    "sync.locked": "Wartet auf den Schlüssel",
+    "sync.lockedHint":
+      "Deine verschlüsselten Seiten werden synchronisiert, sobald du deinen Schlüssel auf diesem Gerät eingibst. Klicke, um ihn einzugeben.",
+    "encryption.title": "Verschlüsselung",
+    "encryption.text":
+      "Verschlüsselt deine Seiten auf deinen Geräten, mit einem Schlüssel, den nur du hast, sodass der Server sie speichert, ohne sie lesen zu können.",
+    "encryption.state.off": "Aus",
+    "encryption.state.enabling": "Wird eingeschaltet",
+    "encryption.state.on": "Ein",
+    "encryption.state.disabling": "Wird ausgeschaltet",
+    "encryption.turnOn": "Verschlüsselung einschalten",
+    "encryption.turnOff": "Verschlüsselung ausschalten",
+    "encryption.turnOnText":
+      "Dein Schlüssel wird einmal angezeigt. Ohne ihn kann niemand deine verschlüsselten Seiten wieder lesen, auch nicht der Admin des Servers. Bewahre ihn so auf, dass du ihn nicht verlierst.",
+    "encryption.turnOffText":
+      "Alles Verschlüsselte wird unverschlüsselt auf dem Server neu geschrieben, und dein Schlüssel wird auf jedem Gerät vergessen. Dieses Gerät arbeitet währenddessen weiter.",
+    "encryption.reset": "Verschlüsselung zurücksetzen",
+    "encryption.resetText":
+      "Für einen verlorenen Schlüssel: Alles Verschlüsselte auf dem Server wird gelöscht und mit einem neuen Schlüssel aus dem, was dieses Gerät hat, wieder verschlüsselt. Was nur andere Geräte oder der Server hatten, geht verloren, ebenso Versionen und Dateien, die dieses Gerät nicht hat.",
+    "encryption.resetSubmit": "Löschen und neu verschlüsseln",
+    "encryption.encrypt": "Verschlüsseln",
+    "encryption.saveKey":
+      "Kopiere deinen Schlüssel, schreibe ihn auf oder lade ihn herunter. Du brauchst ihn auf jedem anderen Gerät.",
+    "encryption.saved": "Ich habe ihn gespeichert",
+    "encryption.pasteKey": "Gib deinen Schlüssel noch einmal ein, um sicher zu sein, dass du ihn gespeichert hast.",
+    "encryption.keyMismatch": "Das ist nicht der Schlüssel von vorhin.",
+    "encryption.back": "Zurück",
+    "encryption.download": "Herunterladen",
+    "encryption.keyFileText":
+      "Dein Sodeli-Verschlüsselungsschlüssel. Bewahre ihn sicher auf: Ohne ihn können deine verschlüsselten Seiten nicht gelesen werden.",
+    "encryption.key": "Schlüssel",
+    "encryption.keyTitle": "Dein Verschlüsselungsschlüssel",
+    "encryption.keyText":
+      "Deine Seiten sind verschlüsselt. Gib deinen Schlüssel ein oder scanne ihn von einem anderen Gerät (Einstellungen › Verschlüsselung › Schlüssel anzeigen), damit sie hier synchronisiert werden. Räume, die andere mit dir teilen, werden derweil synchronisiert.",
+    "encryption.enterKey": "Schlüssel eingeben",
+    "encryption.unlock": "Entsperren",
+    "encryption.scan": "QR-Code scannen",
+    "encryption.scanHint": "Halte den QR-Code des Schlüssels von deinem anderen Gerät vor die Kamera.",
+    "encryption.typeInstead": "Stattdessen eintippen",
+    "encryption.cameraFailed":
+      "Die Kamera kann hier nicht verwendet werden. Tippe oder füge deinen Schlüssel stattdessen ein.",
+    "encryption.keyMalformed": "Ein Schlüssel besteht aus 32 Buchstaben und Ziffern.",
+    "encryption.keyWrong": "Das ist nicht der Schlüssel deines Kontos.",
+    "encryption.keyLost":
+      "Schlüssel verloren? Hat ihn kein Gerät mehr, beginnt Einstellungen › Verschlüsselung › Zurücksetzen neu mit dem, was dieses Gerät hat.",
+    "encryption.showKey": "Schlüssel anzeigen",
+    "encryption.showKeyWarning":
+      "Wer diesen Schlüssel sieht oder seinen QR-Code fotografiert, kann deine verschlüsselten Seiten lesen. Schliesse dies, wenn du fertig bist.",
+    "encryption.keyUnreadable":
+      "Dieses Gerät kann seine Kopie des Schlüssels nicht mehr lesen. Gib ihn erneut ein oder zeige ihn auf einem anderen Gerät an.",
+    "encryption.qrLabel": "QR-Code deines Verschlüsselungsschlüssels",
+    "encryption.copy": "Kopieren",
+    "encryption.copied": "Kopiert",
+    "encryption.confirmText": "Gib dein Passwort ein, um deinen Schlüssel anzuzeigen.",
+    "encryption.confirm": "Anzeigen",
+    "encryption.confirmPasskey": "Passkey verwenden",
+    "encryption.passkeyFailed": "Dieser Passkey hat nicht bestätigt, dass du es bist.",
+    "encryption.retry": "Fortsetzen",
+    "encryption.stopped":
+      "Angehalten, da der Server nicht erreichbar war oder einen Fehler hatte. Es geht beim nächsten Synchronisieren von selbst weiter.",
+    "encryption.spaceOf": "Raum {index} von {count}",
+    "encryption.job.enable": "Verschlüsseln",
+    "encryption.job.disable": "Entschlüsseln",
+    "encryption.job.share-page": "Geteilte Seite unverschlüsselt speichern",
+    "encryption.job.seal-page": "Seite wieder verschlüsseln",
+    "encryption.job.share-space": "Geteilten Raum unverschlüsselt speichern",
+    "encryption.job.seal-space": "Raum wieder verschlüsseln",
+    "encryption.step.prepare": "Start",
+    "encryption.step.pull": "Neuestes holen",
+    "encryption.step.records": "Seiten neu schreiben",
+    "encryption.step.push": "Senden",
+    "encryption.step.versions": "Versionen neu schreiben",
+    "encryption.step.files": "Dateien neu schreiben",
+    "encryption.step.compact": "Verlauf bereinigen",
+    "encryption.step.finish": "Abschliessen",
+    "encryption.limitsTitle": "Was sie tut und was nicht",
+    "encryption.limitWhat":
+      "Verschlüsselt: Seiten, Blöcke, Datenbanken, Versionen und Dateien der Räume, deren einziges Mitglied du bist.",
+    "encryption.limitShared":
+      "Nicht verschlüsselt: Räume mit anderen Mitgliedern, per Link geteilte Seiten und als Kalender gezeigte Datenbanken, die lesbar sein müssen für die, mit denen du sie teilst.",
+    "encryption.limitLost":
+      "Ein verlorener Schlüssel heisst verlorene Daten: Niemand kann ihn wiederherstellen, auch nicht der Admin des Servers.",
+    "encryption.limitShape":
+      "Der Server kennt weiterhin die Form: wie viele Seiten und Blöcke es gibt, wie sie verschachtelt sind, ihre Grösse, wann sie sich änderten, welche Blöcke Aufgaben sind und wann sie fällig sind. Nicht, was darin steht.",
+    "encryption.limitWeb":
+      "Im Browser kommt die App von deinem Server: Ein manipulierter Server könnte eine App senden, die den Schlüssel liest. Die Desktop-App bringt ihre eigene mit.",
+    "encryption.limitDevices":
+      "Deine Geräte bewahren deine Seiten unverschlüsselt auf, und den Schlüssel: Er schützt die Kopie des Servers, nicht die eines Geräts.",
+    "encryption.limitBackups":
+      "Sicherungen, die dein Hosting vor dem Einschalten der Verschlüsselung von der Datenbank gemacht hat, enthalten den alten Text, bis sie ablaufen.",
+    "encryption.shareTitle": "Unverschlüsselt gespeichert",
+    "encryption.shareContinue": "Fortfahren",
+    "encryption.rewriting": "Wird unverschlüsselt auf dem Server neu geschrieben …",
+    "encryption.shareLinkText":
+      "Diese Seite und ihre Unterseiten werden unverschlüsselt auf dem Server gespeichert, damit der Link sie zeigen kann.",
+    "encryption.shareCalendarText":
+      "Diese Datenbank und ihre Zeilen werden unverschlüsselt auf dem Server gespeichert, damit Kalender-Apps sie lesen können.",
+    "encryption.shareSpaceText":
+      "Dieser Raum wird unverschlüsselt auf dem Server gespeichert, damit sein neues Mitglied ihn lesen kann.",
+    "encryption.sealAgain": "Wieder verschlüsseln",
+    "encryption.sealLater": "Nicht jetzt",
+    "encryption.sealLinkText": "Die Seite hat keinen Link mehr. Sie und ihre Unterseiten wieder verschlüsseln?",
+    "encryption.sealCalendarText": "Die Datenbank hat keinen Kalender mehr. Sie und ihre Zeilen wieder verschlüsseln?",
+    "encryption.sealSpaceText": "Du bist wieder das einzige Mitglied des Raums. Ihn wieder verschlüsseln?",
+    "encryption.keyNeeded": "Dieses Gerät braucht zuerst deinen Verschlüsselungsschlüssel.",
+    "encryption.stillEncrypted":
+      "Es ist auf dem Server noch verschlüsselt. Versuche es erneut, sobald synchronisiert wurde.",
+    "lock.encrypted": "Verschlüsselt: Der Server speichert diese Seite, ohne sie lesen zu können.",
+    "lock.off": "Nicht verschlüsselt: Die Verschlüsselung ist aus (Einstellungen › Verschlüsselung).",
+    "lock.shared": "Nicht verschlüsselt: Der Raum ist mit anderen geteilt.",
+    "lock.link": "Nicht verschlüsselt: Die Seite oder eine darüber ist per Link geteilt.",
+    "lock.calendar": "Nicht verschlüsselt: Die Datenbank wird als Kalender gezeigt.",
   },
   fr: {
     "app.tagline": "Pages, notes et bases de données sur votre propre serveur.",
@@ -2539,6 +2756,117 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "pageUpdate.ready": "Une nouvelle version de Sodeli est prête.",
     "pageUpdate.reload": "Recharger",
     "pageUpdate.later": "Plus tard",
+    "sync.locked": "En attente de la clé",
+    "sync.lockedHint":
+      "Vos pages chiffrées se synchronisent dès que vous saisissez votre clé sur cet appareil. Cliquez pour la saisir.",
+    "encryption.title": "Chiffrement",
+    "encryption.text":
+      "Chiffre vos pages sur vos appareils, avec une clé que vous seul avez : le serveur les stocke sans pouvoir les lire.",
+    "encryption.state.off": "Désactivé",
+    "encryption.state.enabling": "Activation en cours",
+    "encryption.state.on": "Activé",
+    "encryption.state.disabling": "Désactivation en cours",
+    "encryption.turnOn": "Activer le chiffrement",
+    "encryption.turnOff": "Désactiver le chiffrement",
+    "encryption.turnOnText":
+      "Votre clé n'est affichée qu'une fois. Sans elle, personne ne pourra relire vos pages chiffrées, pas même l'admin du serveur. Conservez-la là où vous ne la perdrez pas.",
+    "encryption.turnOffText":
+      "Tout ce qui est chiffré est réécrit en clair sur le serveur, et votre clé est oubliée sur chaque appareil. Cet appareil reste utilisable pendant ce temps.",
+    "encryption.reset": "Réinitialiser le chiffrement",
+    "encryption.resetText":
+      "Pour une clé perdue : tout ce qui est chiffré sur le serveur est supprimé, puis chiffré à nouveau avec une nouvelle clé à partir de ce que cet appareil possède. Ce que seuls d'autres appareils ou le serveur avaient est perdu, de même que les versions et fichiers absents de cet appareil.",
+    "encryption.resetSubmit": "Supprimer et chiffrer à nouveau",
+    "encryption.encrypt": "Chiffrer",
+    "encryption.saveKey":
+      "Copiez votre clé, notez-la ou téléchargez-la. Vous en aurez besoin sur chaque autre appareil.",
+    "encryption.saved": "Je l'ai enregistrée",
+    "encryption.pasteKey": "Saisissez à nouveau votre clé, pour être sûr de l'avoir enregistrée.",
+    "encryption.keyMismatch": "Ce n'est pas la clé affichée précédemment.",
+    "encryption.back": "Retour",
+    "encryption.download": "Télécharger",
+    "encryption.keyFileText":
+      "Votre clé de chiffrement Sodeli. Gardez-la en lieu sûr : sans elle, vos pages chiffrées ne peuvent pas être lues.",
+    "encryption.key": "Clé",
+    "encryption.keyTitle": "Votre clé de chiffrement",
+    "encryption.keyText":
+      "Vos pages sont chiffrées. Saisissez votre clé, ou scannez-la depuis un autre appareil (Réglages › Chiffrement › Afficher la clé), pour qu'elles se synchronisent ici. Les espaces que d'autres partagent avec vous se synchronisent entre-temps.",
+    "encryption.enterKey": "Saisir la clé",
+    "encryption.unlock": "Déverrouiller",
+    "encryption.scan": "Scanner un code QR",
+    "encryption.scanHint": "Placez le code QR de la clé affiché sur votre autre appareil devant la caméra.",
+    "encryption.typeInstead": "La saisir plutôt",
+    "encryption.cameraFailed": "La caméra ne peut pas être utilisée ici. Saisissez ou collez plutôt votre clé.",
+    "encryption.keyMalformed": "Une clé compte 32 lettres et chiffres.",
+    "encryption.keyWrong": "Ce n'est pas la clé de votre compte.",
+    "encryption.keyLost":
+      "Clé perdue ? Si aucun appareil ne l'a plus, Réglages › Chiffrement › Réinitialiser repart de ce que cet appareil possède.",
+    "encryption.showKey": "Afficher la clé",
+    "encryption.showKeyWarning":
+      "Quiconque voit cette clé, ou photographie son code QR, peut lire vos pages chiffrées. Fermez ceci une fois terminé.",
+    "encryption.keyUnreadable":
+      "Cet appareil ne peut plus lire sa copie de la clé. Saisissez-la à nouveau, ou affichez-la sur un autre appareil.",
+    "encryption.qrLabel": "Code QR de votre clé de chiffrement",
+    "encryption.copy": "Copier",
+    "encryption.copied": "Copiée",
+    "encryption.confirmText": "Saisissez votre mot de passe pour afficher votre clé.",
+    "encryption.confirm": "Afficher",
+    "encryption.confirmPasskey": "Utiliser une clé d'accès",
+    "encryption.passkeyFailed": "Cette clé d'accès n'a pas confirmé que c'est vous.",
+    "encryption.retry": "Continuer",
+    "encryption.stopped":
+      "Interrompu, car le serveur était injoignable ou en erreur. Cela reprend de lui-même à la prochaine synchronisation.",
+    "encryption.spaceOf": "espace {index} sur {count}",
+    "encryption.job.enable": "Chiffrement",
+    "encryption.job.disable": "Déchiffrement",
+    "encryption.job.share-page": "Enregistrement en clair d'une page partagée",
+    "encryption.job.seal-page": "Nouveau chiffrement d'une page",
+    "encryption.job.share-space": "Enregistrement en clair d'un espace partagé",
+    "encryption.job.seal-space": "Nouveau chiffrement d'un espace",
+    "encryption.step.prepare": "démarrage",
+    "encryption.step.pull": "récupération des dernières modifications",
+    "encryption.step.records": "réécriture des pages",
+    "encryption.step.push": "envoi",
+    "encryption.step.versions": "réécriture des versions",
+    "encryption.step.files": "réécriture des fichiers",
+    "encryption.step.compact": "nettoyage de l'historique",
+    "encryption.step.finish": "finalisation",
+    "encryption.limitsTitle": "Ce qu'il fait, et ne fait pas",
+    "encryption.limitWhat":
+      "Chiffrés : les pages, blocs, bases de données, versions et fichiers des espaces dont vous êtes le seul membre.",
+    "encryption.limitShared":
+      "Non chiffrés : les espaces avec d'autres membres, les pages partagées par lien et les bases de données affichées en calendrier, que ceux avec qui vous les partagez doivent pouvoir lire.",
+    "encryption.limitLost":
+      "Une clé perdue, ce sont des données perdues : personne ne peut la récupérer, pas même l'admin du serveur.",
+    "encryption.limitShape":
+      "Le serveur connaît toujours la forme : combien de pages et de blocs, leur imbrication, leur taille, quand ils ont changé, quels blocs sont des tâches et leur échéance. Pas ce qu'ils disent.",
+    "encryption.limitWeb":
+      "Dans le navigateur, l'app vient de votre serveur : un serveur compromis pourrait envoyer une app qui lit la clé. L'app de bureau embarque la sienne.",
+    "encryption.limitDevices":
+      "Vos appareils gardent vos pages en clair, ainsi que la clé : elle protège la copie du serveur, pas celle d'un appareil.",
+    "encryption.limitBackups":
+      "Les sauvegardes de la base de données faites par votre hébergeur avant l'activation du chiffrement contiennent l'ancien texte jusqu'à leur expiration.",
+    "encryption.shareTitle": "Stocké en clair",
+    "encryption.shareContinue": "Continuer",
+    "encryption.rewriting": "Réécriture en clair sur le serveur…",
+    "encryption.shareLinkText":
+      "Cette page et ses sous-pages seront stockées en clair sur le serveur, pour que le lien puisse les afficher.",
+    "encryption.shareCalendarText":
+      "Cette base de données et ses lignes seront stockées en clair sur le serveur, pour que les apps de calendrier puissent les lire.",
+    "encryption.shareSpaceText":
+      "Cet espace sera stocké en clair sur le serveur, pour que son nouveau membre puisse le lire.",
+    "encryption.sealAgain": "Chiffrer à nouveau",
+    "encryption.sealLater": "Pas maintenant",
+    "encryption.sealLinkText": "La page n'a plus de lien. La chiffrer à nouveau, avec ses sous-pages ?",
+    "encryption.sealCalendarText":
+      "La base de données n'a plus de calendrier. La chiffrer à nouveau, avec ses lignes ?",
+    "encryption.sealSpaceText": "Vous êtes à nouveau le seul membre de l'espace. Le chiffrer à nouveau ?",
+    "encryption.keyNeeded": "Cet appareil a d'abord besoin de votre clé de chiffrement.",
+    "encryption.stillEncrypted": "C'est encore chiffré sur le serveur. Réessayez une fois la synchronisation faite.",
+    "lock.encrypted": "Chiffrée : le serveur stocke cette page sans pouvoir la lire.",
+    "lock.off": "Non chiffrée : le chiffrement est désactivé (Réglages › Chiffrement).",
+    "lock.shared": "Non chiffrée : l'espace est partagé avec d'autres.",
+    "lock.link": "Non chiffrée : la page, ou une page parente, est partagée par lien.",
+    "lock.calendar": "Non chiffrée : la base de données est affichée comme calendrier.",
   },
   it: {
     "app.tagline": "Pagine, note e database sul proprio server.",
@@ -3387,6 +3715,115 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "pageUpdate.ready": "Una nuova versione di Sodeli è pronta.",
     "pageUpdate.reload": "Ricarica",
     "pageUpdate.later": "Più tardi",
+    "sync.locked": "In attesa della chiave",
+    "sync.lockedHint":
+      "Le tue pagine cifrate si sincronizzano appena inserisci la chiave su questo dispositivo. Fai clic per inserirla.",
+    "encryption.title": "Crittografia",
+    "encryption.text":
+      "Cifra le tue pagine sui tuoi dispositivi, con una chiave che hai solo tu: il server le conserva senza poterle leggere.",
+    "encryption.state.off": "Disattivata",
+    "encryption.state.enabling": "Attivazione in corso",
+    "encryption.state.on": "Attivata",
+    "encryption.state.disabling": "Disattivazione in corso",
+    "encryption.turnOn": "Attiva la crittografia",
+    "encryption.turnOff": "Disattiva la crittografia",
+    "encryption.turnOnText":
+      "La chiave viene mostrata una sola volta. Senza di essa nessuno potrà più leggere le tue pagine cifrate, nemmeno l'admin del server. Conservala dove non la perderai.",
+    "encryption.turnOffText":
+      "Tutto ciò che è cifrato viene riscritto in chiaro sul server e la chiave viene dimenticata su ogni dispositivo. Nel frattempo questo dispositivo resta utilizzabile.",
+    "encryption.reset": "Reimposta la crittografia",
+    "encryption.resetText":
+      "Per una chiave persa: tutto ciò che è cifrato sul server viene eliminato e cifrato di nuovo con una nuova chiave a partire da ciò che ha questo dispositivo. Ciò che avevano solo altri dispositivi o il server va perso, come pure versioni e file che questo dispositivo non ha.",
+    "encryption.resetSubmit": "Elimina e cifra di nuovo",
+    "encryption.encrypt": "Cifra",
+    "encryption.saveKey": "Copia la chiave, scrivila o scaricala. Ti servirà su ogni altro dispositivo.",
+    "encryption.saved": "L'ho salvata",
+    "encryption.pasteKey": "Inserisci di nuovo la chiave, per essere sicuro di averla salvata.",
+    "encryption.keyMismatch": "Non è la chiave mostrata prima.",
+    "encryption.back": "Indietro",
+    "encryption.download": "Scarica",
+    "encryption.keyFileText":
+      "La tua chiave di crittografia Sodeli. Conservala al sicuro: senza di essa le tue pagine cifrate non si possono leggere.",
+    "encryption.key": "Chiave",
+    "encryption.keyTitle": "La tua chiave di crittografia",
+    "encryption.keyText":
+      "Le tue pagine sono cifrate. Inserisci la chiave o scansionala da un altro dispositivo (Impostazioni › Crittografia › Mostra chiave) perché si sincronizzino qui. Gli spazi che altri condividono con te si sincronizzano nel frattempo.",
+    "encryption.enterKey": "Inserisci la chiave",
+    "encryption.unlock": "Sblocca",
+    "encryption.scan": "Scansiona un codice QR",
+    "encryption.scanHint": "Tieni il codice QR della chiave dell'altro dispositivo davanti alla fotocamera.",
+    "encryption.typeInstead": "Digitala invece",
+    "encryption.cameraFailed": "Qui non si può usare la fotocamera. Digita o incolla invece la chiave.",
+    "encryption.keyMalformed": "Una chiave è composta da 32 lettere e cifre.",
+    "encryption.keyWrong": "Non è la chiave del tuo account.",
+    "encryption.keyLost":
+      "Chiave persa? Se nessun dispositivo la ha più, Impostazioni › Crittografia › Reimposta riparte da ciò che ha questo dispositivo.",
+    "encryption.showKey": "Mostra chiave",
+    "encryption.showKeyWarning":
+      "Chi vede questa chiave o fotografa il suo codice QR può leggere le tue pagine cifrate. Chiudi quando hai finito.",
+    "encryption.keyUnreadable":
+      "Questo dispositivo non riesce più a leggere la sua copia della chiave. Inseriscila di nuovo o mostrala su un altro dispositivo.",
+    "encryption.qrLabel": "Codice QR della tua chiave di crittografia",
+    "encryption.copy": "Copia",
+    "encryption.copied": "Copiata",
+    "encryption.confirmText": "Inserisci la password per mostrare la chiave.",
+    "encryption.confirm": "Mostra",
+    "encryption.confirmPasskey": "Usa una passkey",
+    "encryption.passkeyFailed": "Questa passkey non ha confermato che sei tu.",
+    "encryption.retry": "Continua",
+    "encryption.stopped":
+      "Interrotto perché il server non era raggiungibile o ha dato errore. Riprende da solo alla prossima sincronizzazione.",
+    "encryption.spaceOf": "spazio {index} di {count}",
+    "encryption.job.enable": "Cifratura",
+    "encryption.job.disable": "Decifratura",
+    "encryption.job.share-page": "Salvataggio in chiaro di una pagina condivisa",
+    "encryption.job.seal-page": "Nuova cifratura di una pagina",
+    "encryption.job.share-space": "Salvataggio in chiaro di uno spazio condiviso",
+    "encryption.job.seal-space": "Nuova cifratura di uno spazio",
+    "encryption.step.prepare": "avvio",
+    "encryption.step.pull": "recupero delle ultime modifiche",
+    "encryption.step.records": "riscrittura delle pagine",
+    "encryption.step.push": "invio",
+    "encryption.step.versions": "riscrittura delle versioni",
+    "encryption.step.files": "riscrittura dei file",
+    "encryption.step.compact": "pulizia della cronologia",
+    "encryption.step.finish": "conclusione",
+    "encryption.limitsTitle": "Cosa fa e cosa no",
+    "encryption.limitWhat":
+      "Cifrati: pagine, blocchi, database, versioni e file degli spazi di cui sei l'unico membro.",
+    "encryption.limitShared":
+      "Non cifrati: spazi con altri membri, pagine condivise tramite link e database mostrati come calendari, che chi li riceve deve poter leggere.",
+    "encryption.limitLost":
+      "Una chiave persa significa dati persi: nessuno può recuperarla, nemmeno l'admin del server.",
+    "encryption.limitShape":
+      "Il server conosce ancora la forma: quante pagine e blocchi ci sono, come sono annidati, le dimensioni, quando sono cambiati, quali blocchi sono compiti e quando scadono. Non cosa dicono.",
+    "encryption.limitWeb":
+      "Nel browser l'app arriva dal tuo server: un server manomesso potrebbe inviarne una che legge la chiave. L'app desktop porta con sé la propria.",
+    "encryption.limitDevices":
+      "I tuoi dispositivi conservano le pagine in chiaro, e la chiave: protegge la copia del server, non quella di un dispositivo.",
+    "encryption.limitBackups":
+      "I backup del database fatti dal tuo hosting prima di attivare la crittografia contengono il vecchio testo finché non scadono.",
+    "encryption.shareTitle": "Salvato in chiaro",
+    "encryption.shareContinue": "Continua",
+    "encryption.rewriting": "Riscrittura in chiaro sul server…",
+    "encryption.shareLinkText":
+      "Questa pagina e le sue sottopagine saranno salvate in chiaro sul server, perché il link possa mostrarle.",
+    "encryption.shareCalendarText":
+      "Questo database e le sue righe saranno salvati in chiaro sul server, perché le app di calendario possano leggerli.",
+    "encryption.shareSpaceText":
+      "Questo spazio sarà salvato in chiaro sul server, perché il nuovo membro possa leggerlo.",
+    "encryption.sealAgain": "Cifra di nuovo",
+    "encryption.sealLater": "Non ora",
+    "encryption.sealLinkText": "La pagina non ha più link. Cifrarla di nuovo con le sue sottopagine?",
+    "encryption.sealCalendarText": "Il database non ha più calendari. Cifrarlo di nuovo con le sue righe?",
+    "encryption.sealSpaceText": "Sei di nuovo l'unico membro dello spazio. Cifrarlo di nuovo?",
+    "encryption.keyNeeded": "Questo dispositivo ha prima bisogno della tua chiave di crittografia.",
+    "encryption.stillEncrypted": "È ancora cifrato sul server. Riprova dopo la sincronizzazione.",
+    "lock.encrypted": "Cifrata: il server conserva questa pagina senza poterla leggere.",
+    "lock.off": "Non cifrata: la crittografia è disattivata (Impostazioni › Crittografia).",
+    "lock.shared": "Non cifrata: lo spazio è condiviso con altri.",
+    "lock.link": "Non cifrata: la pagina, o una superiore, è condivisa tramite link.",
+    "lock.calendar": "Non cifrata: il database è mostrato come calendario.",
   },
 };
 

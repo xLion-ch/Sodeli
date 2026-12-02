@@ -1,7 +1,7 @@
 import { OfflineError } from "../api/client";
 import { refreshRowReminders } from "./rowTasks";
 import type { LocalStore } from "./store";
-import { fetchImages, pull, push, pushFiles, pushVersions, type SyncServer } from "./sync";
+import { fetchImages, lockedSpaces, pull, push, pushFiles, pushVersions, type SyncServer } from "./sync";
 
 const RETRY_FIRST = 5_000;
 const RETRY_MAX = 5 * 60_000;
@@ -9,13 +9,15 @@ const POLL = 3 * 60_000;
 
 /**
  * Where the sync stands, for the UI: syncing, synced, changes waiting to be pushed, files waiting because the server
- * has no room for them (`noRoom` of them), offline (the server can't be reached), or failed (it refused or broke).
- * `lastSynced` is when a sync last went through.
+ * has no room for them (`noRoom` of them), encrypted spaces waiting for the account's key on this device (locked),
+ * offline (the server can't be reached), or failed (it refused or broke). `lastSynced` is when a sync last went through.
  */
 export interface SyncStatus {
-  kind: "syncing" | "synced" | "waiting" | "full" | "offline" | "error";
+  kind: "syncing" | "synced" | "waiting" | "full" | "locked" | "offline" | "error";
   pending: number;
   noRoom: number;
+  /** How many encrypted spaces wait for the key here. */
+  locked: number;
   lastSynced: number | null;
 }
 
@@ -46,8 +48,9 @@ export class Syncer {
   private failure: "offline" | "error" | null = null;
   private pending = 0;
   private noRoom = 0;
+  private lockedSpaces = 0;
   private lastSynced: number | null = null;
-  private current: SyncStatus = { kind: "synced", pending: 0, noRoom: 0, lastSynced: null };
+  private current: SyncStatus = { kind: "synced", pending: 0, noRoom: 0, locked: 0, lastSynced: null };
 
   constructor(
     store: LocalStore,
@@ -142,6 +145,7 @@ export class Syncer {
     try {
       // Changes refused for good: their space starts over from the server's records, now.
       if ((await push(this.store, this.server)).refused) this.pullToo = true;
+      this.lockedSpaces = (await lockedSpaces(this.store)).length;
       this.noRoom = (await pushFiles(this.store, this.server)).noRoom;
       await pushVersions(this.store, this.server);
       if (this.pullToo) {
@@ -151,6 +155,7 @@ export class Syncer {
         if (pulled > 0) await refreshRowReminders(this.store);
         // Other devices' pages may hold images this one doesn't have.
         if (pulled > 0 || this.imagesDue) this.imagesDue = (await fetchImages(this.store, this.server)).missing > 0;
+        this.lockedSpaces = (await lockedSpaces(this.store)).length;
       }
       this.retry = this.retryFirst;
       this.failure = null;
@@ -176,12 +181,20 @@ export class Syncer {
   private update(): void {
     const kind = this.running
       ? "syncing"
-      : (this.failure ?? (this.noRoom > 0 ? "full" : this.pending > 0 ? "waiting" : "synced"));
-    const next: SyncStatus = { kind, pending: this.pending, noRoom: this.noRoom, lastSynced: this.lastSynced };
+      : (this.failure ??
+        (this.lockedSpaces > 0 ? "locked" : this.noRoom > 0 ? "full" : this.pending > 0 ? "waiting" : "synced"));
+    const next: SyncStatus = {
+      kind,
+      pending: this.pending,
+      noRoom: this.noRoom,
+      locked: this.lockedSpaces,
+      lastSynced: this.lastSynced,
+    };
     if (
       next.kind === this.current.kind &&
       next.pending === this.current.pending &&
       next.noRoom === this.current.noRoom &&
+      next.locked === this.current.locked &&
       next.lastSynced === this.current.lastSynced
     ) {
       return;

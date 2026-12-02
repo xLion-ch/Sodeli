@@ -12,7 +12,7 @@ use Sodeli\DatabaseConfig;
 
 /**
  * Runs requests through the whole app with a real database: CI's MySQL service, or compose.yaml's locally. Every
- * test starts from an empty database with every migration applied. Skipped without SODELI_TEST_DSN (README.md).
+ * test starts from an empty database with every migration applied. Skipped without SODELI_TEST_DSN.
  */
 abstract class DatabaseTestCase extends AppTestCase
 {

@@ -48,7 +48,7 @@ final class AuthTest extends DatabaseTestCase
         $response = $this->request('GET', '/api/auth/me', ['Authorization' => "Bearer {$token}"]);
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame(['id' => 1, 'email' => 'admin@example.com', 'name' => 'Admin', 'isAdmin' => true, 'twoFactor' => false], self::json($response)['user']);
+        self::assertSame(['id' => 1, 'email' => 'admin@example.com', 'name' => 'Admin', 'isAdmin' => true, 'twoFactor' => false, 'encryption' => ['state' => 'off', 'salt' => null, 'check' => null]], self::json($response)['user']);
     }
 
     public function testNeedsAValidToken(): void

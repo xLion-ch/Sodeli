@@ -32,6 +32,7 @@ import { Link, useParams, useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { History } from "../components/History";
 import { FileProblemAlert } from "../components/FileProblemAlert";
+import { PageLock } from "../components/encryption/PageLock";
 import { FavoriteButton } from "../components/FavoriteButton";
 import { TitleIcon } from "../components/TitleIcon";
 import { PageIcon } from "../components/PageIcon";
@@ -135,6 +136,7 @@ export function PageScreen() {
       <Group justify="space-between" gap="sm" wrap="nowrap" mb="md">
         <PagePath space={space} ancestors={state.ancestors} page={state.page} />
         <Group gap={6} wrap="nowrap">
+          <PageLock space={space} page={id} />
           <Menu position="bottom-end" withArrow>
             <Menu.Target>
               <Tooltip label={t("export.title")} withArrow>

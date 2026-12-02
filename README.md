@@ -8,8 +8,6 @@ Pages, notes and databases, on your own server. A web app and a desktop app for 
 - `app/`: the client, React 19, TypeScript, Vite and Mantine, built into a single `index.html`, which also runs in Electron
 - `server/`: PHP with Slim 4 and MySQL, which serves that `index.html` and the API at `/api`
 
-[CLAUDE.md](CLAUDE.md) describes how everything fits together.
-
 ## Development
 
 You need Node 24 (`nvm use`), PHP 8.3 or later with `pdo_mysql`, Composer, and Docker for MySQL.
@@ -114,6 +112,20 @@ Events go both ways: a title, a date, notes (the row's other properties as "Prop
 
 To see what a client sends, set `caldav.record` in `config.php`: every CalDAV request and its answer goes into `var/caldav/`, the password left out. Such files replay as tests in `server/tests/fixtures/caldav-client/`, whose requests are written by hand after common clients' and not recorded from any.
 
+### Encryption
+
+Every user can turn on encryption in the settings (Encryption), off by default. Their devices then encrypt their pages with a key only they have, so that the server stores them without being able to read them. The key is made on the device, shown once to copy, write down or download, and pasted back before anything is encrypted. Every other device of the account asks for it after logging in, typed, pasted, or scanned as a QR code that a device with the key shows (Settings › Encryption › Show key, after the password or a passkey).
+
+- **Encrypted:** the spaces only the user is a member of: their pages' titles and icons, blocks, database cells, properties, views, versions, files and their names, and tasks' reminder texts.
+- **Not encrypted:** spaces with other members, pages shared by link (with their subpages), and databases shown as calendars (with their rows), which those they're shared with must read. Sharing something encrypted asks first, then stores it unencrypted; once it's no longer shared, the app offers to encrypt it again. Every page shows which it is with a lock beside its buttons.
+- **A lost key is lost data.** No one can recover it, not the admin either. Without a device that still has it, Reset encryption deletes what's encrypted on the server and starts over with a new key from what the device still has.
+- **The server still knows the shape:** how many pages, spaces and blocks there are, how they nest and are ordered, their sizes, when they changed and from which device, which blocks are tasks and when they're due, how large the files are. Not what any of it says.
+- **The web app trusts its server,** which sends it: a server that has been tampered with could send an app that reads the key. The desktop app carries its own build.
+- **Devices hold plaintext, and the key,** as they always did: the key protects the server's copy, not a device's. The desktop app keeps the key encrypted by the system (Keychain, DPAPI, or a Linux secret service); the browser as it is.
+- **Backups the hosting makes of MySQL** from before encryption was turned on still hold the old text until they expire. The account's own backup (Backup above) is made on the device and holds plaintext.
+
+Reminders of encrypted tasks come by Web Push with their text sealed, which the browser opens; by email they say only that a task is due, with a link. Turning encryption on or off rewrites everything on the server, a page of records at a time, resumable when interrupted, with its progress in the settings.
+
 ### Backups and moving a server
 
 Every user can back up their spaces in the settings (Backup): a ZIP of their pages, every version and the files, which restores on any Sodeli server as new spaces. The admin can also back up the whole server there: every table and file, made by the app a page at a time, since the webspace runs nothing long. To move a server, or bring one back, install the same version on the new one as above, and at the installer's last step choose to restore the backup instead of creating an admin. The backup holds the server's secrets (password hashes, OTP secrets, devices' token hashes): keep it safe. A backup is a plain ZIP without ZIP64, so it stays below 4 GB.
@@ -144,7 +156,8 @@ The app is built on:
 - [Day.js](https://day.js.org) by iamkun, for the date pickers (MIT)
 - [pdfmake](https://github.com/bpampuch/pdfmake) by Bartek Pampuch, which makes the PDF export (MIT)
 - [Temml](https://temml.org) by Ron Kok, which draws formulas (MIT)
-- [uqr](https://github.com/unjs/uqr) by Anthony Fu, the QR code that sets up two-factor login (MIT)
+- [uqr](https://github.com/unjs/uqr) by Anthony Fu, the QR codes that set up two-factor login and show the encryption key (MIT)
+- [jsQR](https://github.com/cozmo/jsQR) by Cosmo Wolfe, which reads the encryption key's QR code from the camera (Apache-2.0)
 - [Electron](https://www.electronjs.org) (MIT)
 - [electron-updater](https://github.com/electron-userland/electron-builder/tree/master/packages/electron-updater), which downloads and installs the desktop app's updates (MIT)
 

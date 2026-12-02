@@ -1,7 +1,12 @@
-import type { Space, WireChange } from "../api/client";
+import type { EncryptionState, Space, WireChange } from "../api/client";
 import { ApiError, OfflineError } from "../api/client";
-import type { OutboxEntry } from "./db";
-import { confirmFileUploaded, keepFile, missingImages, nextFileUpload } from "./files";
+import type { Keys } from "../crypto/cipher";
+import { openFile, sealFile, sealSnapshot } from "../crypto/files";
+import { keepAccountEncryption, loadKeys, toAccountEncryption } from "../crypto/keyStore";
+import { openFields } from "../crypto/records";
+import { KeyMissing, Sealer } from "../crypto/sealer";
+import type { StoredSpace } from "./db";
+import { confirmFileUploaded, fileIdOf, keepFile, missingImages, nextFileUpload } from "./files";
 import { keepServerConfig, loadServerConfig } from "./serverConfig";
 import type { LocalStore } from "./store";
 import { confirmUploaded, discardUploads, nextUpload } from "./versions";
@@ -10,9 +15,14 @@ import { confirmUploaded, discardUploads, nextUpload } from "./versions";
 export interface SyncServer {
   /** The server's config.php, as it tells the app (serverConfig.ts). */
   config(): Promise<unknown>;
-  spaces(): Promise<{ spaces: Space[] }>;
+  /** The account's spaces, and its encryption, which a link's server has none of. */
+  spaces(): Promise<{ spaces: Space[]; encryption?: EncryptionState }>;
   push(space: string, changes: WireChange[]): Promise<{ stored: number; now: number }>;
-  pull(space: string, after: number): Promise<{ changes: WireChange[]; cursor: number; more: boolean; now: number }>;
+  /** `reset` when the server compacted the changes after `after` away: the space starts over from its records. */
+  pull(
+    space: string,
+    after: number,
+  ): Promise<{ changes: WireChange[]; cursor: number; more: boolean; now: number; reset?: boolean }>;
   records(space: string, after: string | null): Promise<RecordsPage>;
   pushVersions(
     space: string,
@@ -40,23 +50,56 @@ export const VERSIONS_LIMIT = 20;
  * Pushes the outbox: the oldest changes first, a space at a time, until it's empty. A change leaves the outbox only
  * once the server confirmed it, so an interrupted push sends it again, which the server takes only once. Changes the
  * server refuses for good are taken back (refused()): then `refused`, and their space needs a pull to start over.
+ *
+ * An encrypted space's changes go sealed (crypto/sealer.ts). Without the key on this device they wait: `locked`
+ * counts those spaces. When the server says the space is encrypted (or its page shared) unlike this device thought
+ * ("key-required", "encrypted"), the device takes in the spaces and the space's changes, and tries once more.
  * Throws when the server can't be reached or fails, with the rest still waiting.
  */
 export async function push(
   store: LocalStore,
   server: SyncServer,
   now: () => number = Date.now,
-): Promise<{ pushed: number; refused: boolean }> {
+): Promise<{ pushed: number; refused: boolean; locked: number }> {
   let pushed = 0;
   let wasRefused = false;
+  const locked = new Set<string>();
+  const retried = new Set<string>();
+  let keys = await loadKeys(store);
   for (;;) {
-    const next = await store.nextPush(PUSH_LIMIT);
-    if (!next) return { pushed, refused: wasRefused };
+    const next = await store.nextPush(PUSH_LIMIT, locked);
+    if (!next) return { pushed, refused: wasRefused, locked: locked.size };
+    const space = await spaceOf(store, next.space);
+    const sealer = new Sealer(store, keys);
+    let wire: WireChange[];
+    try {
+      wire = await Promise.all(next.entries.map((entry) => sealer.toWire(space, entry)));
+    } catch (error) {
+      if (!(error instanceof KeyMissing)) throw error;
+      locked.add(next.space);
+      continue;
+    }
     const sent = now();
     let serverNow;
     try {
-      ({ now: serverNow } = await server.push(next.space, next.entries.map(toWire)));
+      ({ now: serverNow } = await server.push(next.space, wire));
     } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.status === 409 &&
+        (error.code === "key-required" || error.code === "encrypted")
+      ) {
+        // Encrypted, or shared, unlike this device knew: once more, with what the server says now.
+        if (retried.has(next.space)) {
+          locked.add(next.space);
+          continue;
+        }
+        retried.add(next.space);
+        await takeSpaces(store, server);
+        await pullSpace(store, server, next.space, now);
+        keys = await loadKeys(store);
+        continue;
+      }
       if (!(await refused(store, next.space, error))) throw error;
       wasRefused = true;
       continue;
@@ -98,14 +141,21 @@ async function refused(store: LocalStore, space: string, error: unknown): Promis
  */
 export async function pushVersions(store: LocalStore, server: SyncServer): Promise<number> {
   let pushed = 0;
+  const keys = await loadKeys(store);
+  const locked = new Set<string>();
   for (;;) {
-    const next = await nextUpload(store, VERSIONS_LIMIT);
+    const next = await nextUpload(store, VERSIONS_LIMIT, locked);
     if (!next) return pushed;
+    let versions;
     try {
-      await server.pushVersions(
-        next.space,
-        next.versions.map(({ id, page, madeAt, snapshot }) => ({ id, page, madeAt, snapshot })),
-      );
+      versions = await sealVersions(store, keys, await spaceOf(store, next.space), next.versions);
+    } catch (error) {
+      if (!(error instanceof KeyMissing)) throw error;
+      locked.add(next.space);
+      continue;
+    }
+    try {
+      await server.pushVersions(next.space, versions);
     } catch (error) {
       if (gone(error)) {
         await store.forgetSpace(next.space);
@@ -135,15 +185,28 @@ export async function pushFiles(store: LocalStore, server: SyncServer): Promise<
   let uploaded = 0;
   let room = (await loadServerConfig(store)).files.room ?? Infinity;
   const skipped = new Set<string>();
+  let noRoom = 0;
+  const keys = await loadKeys(store);
   for (;;) {
     const next = await nextFileUpload(store, skipped);
-    if (!next) return { uploaded, noRoom: skipped.size };
+    if (!next) return { uploaded, noRoom };
     if (next.size > room) {
       skipped.add(`${next.space}/${next.id}`);
+      noRoom++;
       continue;
     }
+    // An encrypted space's goes sealed, unless a plain page uses it; without the key here, it waits.
+    let body = { name: next.name, type: next.type, blob: next.blob };
+    const sealer = new Sealer(store, keys);
+    if (!(await sealer.isPlainFile(await spaceOf(store, next.space), next.id))) {
+      if (keys === null) {
+        skipped.add(`${next.space}/${next.id}`);
+        continue;
+      }
+      body = await sealFile(keys, next.space, next.id, body);
+    }
     try {
-      await server.uploadFile(next.space, next.id, next);
+      await server.uploadFile(next.space, next.id, body);
     } catch (error) {
       if (gone(error)) {
         // The space isn't the account's any more, which the pull sees, and forgets it.
@@ -160,6 +223,7 @@ export async function pushFiles(store: LocalStore, server: SyncServer): Promise<
         // Nothing more fits: the others wait too, without being sent in vain.
         room = 0;
         skipped.add(`${next.space}/${next.id}`);
+        noRoom++;
         continue;
       }
       await confirmFileUploaded(store, next.space, next.id, "too-large");
@@ -182,11 +246,12 @@ export async function fetchImages(
 ): Promise<{ fetched: number; missing: number }> {
   let fetched = 0;
   let missing = 0;
+  const keys = await loadKeys(store);
   for (const space of await store.spaces()) {
     for (const id of await missingImages(store, space.id)) {
       let file;
       try {
-        file = await server.downloadFile(space.id, id);
+        file = await openFile(keys, space.id, id, await server.downloadFile(space.id, id));
       } catch (error) {
         // Not uploaded yet, or the server failed on it: asked for again next time.
         if (error instanceof OfflineError) throw error;
@@ -201,40 +266,79 @@ export async function fetchImages(
 }
 
 /**
- * Pulls what other devices pushed: the server's config and the account's spaces first, which may have new ones, then each space's changes
- * after its cursor, page by page, each page applied with its cursor in one transaction. A space this device never
- * pulled starts from its records as they are now, instead of every change they ever had. A space made here and not
- * pushed yet isn't on the server: it has nothing to pull.
+ * Pulls what other devices pushed: the server's config and the account's spaces first, which may have new ones, and
+ * its encryption, then each space's changes after its cursor (pullSpace()). An encrypted space waits while this
+ * device has no key: it couldn't read it.
  */
 export async function pull(store: LocalStore, server: SyncServer, now: () => number = Date.now): Promise<number> {
   await keepServerConfig(store, await server.config());
-  await store.updateSpaces((await server.spaces()).spaces);
+  await takeSpaces(store, server);
+  const keys = await loadKeys(store);
   let pulled = 0;
   for (const space of await store.spaces()) {
-    let cursor = space.cursor;
+    if (space.encrypted === true && keys === null) continue;
+    pulled += await pullSpace(store, server, space.id, now);
+  }
+  return pulled;
+}
+
+/** Whether a space of this device's waits for the key: it's encrypted, and the key isn't here. */
+export async function lockedSpaces(store: LocalStore): Promise<string[]> {
+  if ((await loadKeys(store)) !== null) return [];
+  return (await store.spaces()).filter((space) => space.encrypted === true).map((space) => space.id);
+}
+
+/** Takes in the server's list of the account's spaces, and its encryption. */
+async function takeSpaces(store: LocalStore, server: SyncServer): Promise<void> {
+  const { spaces, encryption } = await server.spaces();
+  if (encryption !== undefined) await keepAccountEncryption(store, toAccountEncryption(encryption));
+  await store.updateSpaces(spaces);
+}
+
+/**
+ * A space's changes after its cursor, page by page, each page applied with its cursor in one transaction, sealed
+ * fields opened. A space this device never pulled starts from its records as they are now, instead of every change
+ * they ever had, as does one whose changes the server compacted (`reset`). A space made here and not pushed yet isn't
+ * on the server: it has nothing to pull.
+ */
+async function pullSpace(store: LocalStore, server: SyncServer, id: string, now: () => number): Promise<number> {
+  const keys = await loadKeys(store);
+  let pulled = 0;
+  let cursor = (await spaceOf(store, id)).cursor;
+  for (let restarts = 0; ;) {
     if (cursor === null) {
-      const start = await startFromRecords(store, server, space.id);
-      if (start === null) continue;
+      const start = await startFromRecords(store, server, id, keys);
+      if (start === null) return pulled;
       pulled += start.records;
       cursor = start.cursor;
     }
-    for (;;) {
-      let page;
-      const sent = now();
-      try {
-        page = await server.pull(space.id, cursor);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 404) break;
-        throw error;
-      }
-      await store.setServerTime(page.now, Math.round((sent + now()) / 2));
-      await store.applyPulled(space.id, page.changes, page.cursor);
-      pulled += page.changes.length;
-      cursor = page.cursor;
-      if (!page.more) break;
+    let page;
+    const sent = now();
+    try {
+      page = await server.pull(id, cursor);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return pulled;
+      throw error;
     }
+    if (page.reset === true) {
+      // Once: a server that keeps saying so would otherwise keep this device busy.
+      if (restarts++ > 0) return pulled;
+      await store.restart(id);
+      cursor = null;
+      continue;
+    }
+    await store.setServerTime(page.now, Math.round((sent + now()) / 2));
+    const changes = await Promise.all(
+      page.changes.map(async (change) => ({
+        ...change,
+        set: await openFields(keys?.records ?? null, id, change.record, change.set),
+      })),
+    );
+    await store.applyPulled(id, changes, page.cursor);
+    pulled += page.changes.length;
+    cursor = page.cursor;
+    if (!page.more) return pulled;
   }
-  return pulled;
 }
 
 /**
@@ -246,6 +350,7 @@ async function startFromRecords(
   store: LocalStore,
   server: SyncServer,
   space: string,
+  keys: Keys | null,
 ): Promise<{ cursor: number; records: number } | null> {
   let after: string | null = null;
   let cursor: number | null = null;
@@ -259,7 +364,13 @@ async function startFromRecords(
       throw error;
     }
     cursor ??= page.cursor ?? 0;
-    await store.applyRecords(space, page.records);
+    const opened = await Promise.all(
+      page.records.map(async (record) => ({
+        ...record,
+        fields: await openFields(keys?.records ?? null, space, record.id, record.fields),
+      })),
+    );
+    await store.applyRecords(space, opened);
     records += page.records.length;
     if (page.next === null) break;
     after = page.next;
@@ -275,6 +386,43 @@ function gone(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404 && error.code === "not-found";
 }
 
-function toWire({ id, record, type, set, hlc }: OutboxEntry): WireChange {
-  return { id, record, type, set, hlc };
+/** A space as this device has it; a space it doesn't know is taken as one that isn't encrypted. */
+async function spaceOf(store: LocalStore, id: string): Promise<StoredSpace> {
+  return (
+    (await store.spaces()).find((space) => space.id === id) ?? { id, cursor: null, role: "owner", personal: false }
+  );
+}
+
+/** A space's versions as they go: sealed where their page is. Throws KeyMissing without the key. */
+async function sealVersions(
+  store: LocalStore,
+  keys: Keys | null,
+  space: StoredSpace,
+  versions: { id: string; page: string; madeAt: number; snapshot: unknown }[],
+): Promise<{ id: string; page: string; madeAt: number; snapshot: unknown }[]> {
+  const sealer = new Sealer(store, keys);
+  return Promise.all(
+    versions.map(async ({ id, page, madeAt, snapshot }) => {
+      if (!(await sealer.isSealed(space, "page", page))) return { id, page, madeAt, snapshot };
+      if (keys === null) throw new KeyMissing();
+      return { id, page, madeAt, snapshot: await sealSnapshot(keys, space.id, id, page, snapshot, filesIn(snapshot)) };
+    }),
+  );
+}
+
+/** The files a snapshot uses, for the server's file trash, which can't read a sealed one. */
+export function filesIn(snapshot: unknown): string[] {
+  const ids = new Set<string>();
+  const visit = (value: unknown) => {
+    if (typeof value === "string") {
+      const id = fileIdOf(value);
+      if (id !== null) ids.add(id);
+    } else if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+    } else if (typeof value === "object" && value !== null) {
+      for (const [key, item] of Object.entries(value)) if (key !== "cover") visit(item);
+    }
+  };
+  visit(snapshot);
+  return [...ids];
 }

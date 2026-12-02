@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sodeli\CalDav;
 
 use Sodeli\Sync\Changes;
+use Sodeli\Sync\Encryption;
 use Sodeli\Sync\Role;
 use Sodeli\Sync\Spaces;
 
@@ -17,6 +18,9 @@ use Sodeli\Sync\Spaces;
  */
 final class Store
 {
+    /** Marks a page whose fields were sealed: a row that isn't served (Database). */
+    public const string SEALED = '_sealed';
+
     /** @var array<string, list<StoredRecord>> by space */
     private array $records = [];
 
@@ -180,6 +184,15 @@ final class Store
             $fields = is_array($fields) ? $fields : [];
             /** @var array<string, mixed> $stamps */
             $stamps = is_array($stamps) ? $stamps : [];
+            // An encrypted space's: its sealed fields are left out, and its properties and calendars,
+            // which calendar apps couldn't read; a page keeps its place in the tree, marked, and isn't served as a row.
+            $sealed = array_filter($fields, Encryption::isSealed(...));
+            if ($sealed !== []) {
+                if ($row['type'] !== 'page') {
+                    continue;
+                }
+                $fields = array_diff_key($fields, $sealed) + [self::SEALED => true];
+            }
             $records[] = ['id' => $row['id'], 'type' => $row['type'], 'fields' => $fields, 'stamps' => $stamps];
         }
 

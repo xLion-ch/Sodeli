@@ -61,12 +61,16 @@ final readonly class Changes
 
     /**
      * The changes after the cursor, oldest first: at most PAGE of them, and fewer when their fields grow past
-     * PAGE_BYTES. `cursor` is the last one's number, to pull from next, and `more` whether more wait.
+     * PAGE_BYTES. `cursor` is the last one's number, to pull from next, and `more` whether more wait. `reset` when
+     * changes after the cursor were compacted away (compact()): the device starts over from the records.
      *
-     * @return array{changes: list<array{id: string, record: string, type: string, set: object, hlc: string}>, cursor: int, more: bool}
+     * @return array{changes: list<array{id: string, record: string, type: string, set: object, hlc: string}>, cursor: int, more: bool, reset?: true}
      */
     public function since(string $spaceId, int $after, int $limit = self::PAGE): array
     {
+        if ($after < $this->compacted($spaceId)) {
+            return ['changes' => [], 'cursor' => $after, 'more' => false, 'reset' => true];
+        }
         $statement = $this->pdo->prepare(
             'SELECT seq, change_id, record_id, record_type, hlc, fields FROM changes WHERE space_id = ? AND seq > ? ORDER BY seq LIMIT ' . ($limit + 1),
         );
@@ -90,10 +94,44 @@ final readonly class Changes
         return ['changes' => $changes, 'cursor' => $cursor, 'more' => $more];
     }
 
-    /** The number of the space's latest change, 0 before its first. */
+    /** The number of the space's latest change, or of the last it compacted away; 0 before its first. */
     public function cursor(string $spaceId): int
     {
         $statement = $this->pdo->prepare('SELECT COALESCE(MAX(seq), 0) FROM changes WHERE space_id = ?');
+        $statement->execute([$spaceId]);
+
+        return max((int) $statement->fetchColumn(), $this->compacted($spaceId));
+    }
+
+    /**
+     * Deletes the space's changes, keeping its records as they are: once a device rewrote them encrypted, the server
+     * keeps nothing of what they were. A device that pulled less than the latest is told to start over from the
+     * records (since()), as is an editable link.
+     *
+     * @return int the last change deleted, from which on pulls go on
+     */
+    public function compact(string $spaceId): int
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare('SELECT id FROM spaces WHERE id = ? FOR UPDATE')->execute([$spaceId]);
+            $latest = $this->cursor($spaceId);
+            $this->pdo->prepare('DELETE FROM changes WHERE space_id = ? AND seq <= ?')->execute([$spaceId, $latest]);
+            $this->pdo->prepare('UPDATE spaces SET compacted_seq = ? WHERE id = ?')->execute([$latest, $spaceId]);
+            $this->pdo->commit();
+
+            return $latest;
+        } catch (\Throwable $exception) {
+            $this->pdo->rollBack();
+
+            throw $exception;
+        }
+    }
+
+    /** The last change compact() deleted: pulls from before it start over. */
+    private function compacted(string $spaceId): int
+    {
+        $statement = $this->pdo->prepare('SELECT compacted_seq FROM spaces WHERE id = ?');
         $statement->execute([$spaceId]);
 
         return (int) $statement->fetchColumn();

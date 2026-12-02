@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { encode as encodeQr } from "uqr";
 import { APP_DIR, INSTALL_CODE, SERVER_CONFIG, TMP_DIR } from "./env";
 
 export const ADMIN = { name: "Ada", email: "ada@example.com", password: "a long password" };
@@ -13,6 +14,41 @@ export function resetDatabase(): void {
     env: { ...process.env, SODELI_CONFIG: SERVER_CONFIG, SODELI_INSTALL_CODE: INSTALL_CODE },
     stdio: "inherit",
   });
+}
+
+/** Everything the test server's database holds of pages (records, changes, versions), as one text. */
+export function serverText(): string {
+  return execFileSync("php", [path.join(APP_DIR, "e2e/support/server-text.php")], {
+    env: { ...process.env, SODELI_CONFIG: SERVER_CONFIG },
+    encoding: "utf8",
+  });
+}
+
+/**
+ * A video of a QR code, as Chromium's fake camera plays it (--use-file-for-fake-video-capture): frames of 4:2:0 YUV,
+ * the code black on white, filling the middle of the picture.
+ */
+export function qrVideo(text: string, file: string): void {
+  const { size, data } = encodeQr(text, { ecc: "M", border: 4 });
+  const width = 640;
+  const height = 480;
+  const scale = Math.floor(Math.min(width, height) / size);
+  const left = Math.floor((width - size * scale) / 2);
+  const top = Math.floor((height - size * scale) / 2);
+  const luma = Buffer.alloc(width * height, 235);
+  for (let y = 0; y < size * scale; y++) {
+    for (let x = 0; x < size * scale; x++) {
+      if (data[Math.floor(y / scale)]![Math.floor(x / scale)]) luma[(top + y) * width + left + x] = 16;
+    }
+  }
+  const chroma = Buffer.alloc((width / 2) * (height / 2) * 2, 128);
+  const frame = Buffer.concat([Buffer.from("FRAME\n"), luma, chroma]);
+  const frames = Array.from({ length: 10 }, () => frame);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(
+    file,
+    Buffer.concat([Buffer.from(`YUV4MPEG2 W${width} H${height} F10:1 Ip A1:1 C420jpeg\n`), ...frames]),
+  );
 }
 
 /** Types the install code on the setup screen, which comes before the admin's account. */

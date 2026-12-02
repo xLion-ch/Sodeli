@@ -90,7 +90,9 @@ async function keep(response) {
   return build;
 }
 
-// A reminder: {title, body, url, tag}, as the server's ReminderSender sends it.
+// A reminder: {title, body, url, tag}, as the server's ReminderSender sends it; or, of an encrypted page,
+// {sealed, space, record, url, tag}, whose text this opens with the reminders key the app keeps in the account's
+// IndexedDB (src/crypto/keyStore.ts), or else says only that a task is due.
 self.addEventListener("push", (event) => {
   let message = {};
   try {
@@ -98,16 +100,73 @@ self.addEventListener("push", (event) => {
   } catch {
     // Not one of the server's: shown as a plain reminder.
   }
-  const title = typeof message.title === "string" && message.title !== "" ? message.title : "Sodeli";
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body: typeof message.body === "string" ? message.body : "",
-      tag: typeof message.tag === "string" ? message.tag : undefined,
-      icon: "/app-icons/icon-192.png",
-      data: { url: typeof message.url === "string" && message.url.startsWith("/") ? message.url : "/" },
-    }),
+    (async () => {
+      if ("sealed" in message) message = { ...message, ...(await openReminder(message)) };
+      const title = typeof message.title === "string" && message.title !== "" ? message.title : "Sodeli";
+      await self.registration.showNotification(title, {
+        body: typeof message.body === "string" ? message.body : "",
+        tag: typeof message.tag === "string" ? message.tag : undefined,
+        icon: "/app-icons/icon-192.png",
+        data: { url: typeof message.url === "string" && message.url.startsWith("/") ? message.url : "/" },
+      });
+    })(),
   );
 });
+
+/** A sealed reminder's {title, body}, or "A task is due" in the browser's language where it can't be opened. */
+async function openReminder({ sealed, space, record }) {
+  try {
+    const key = await remindersKey();
+    if (key && typeof sealed === "string" && sealed.startsWith("enc1:")) {
+      const bytes = Uint8Array.from(atob(sealed.slice(5).replace(/-/g, "+").replace(/_/g, "/")), (c) =>
+        c.charCodeAt(0),
+      );
+      const plain = await crypto.subtle.decrypt(
+        {
+          name: "AES-GCM",
+          iv: bytes.subarray(0, 12),
+          additionalData: new TextEncoder().encode(`sodeli:reminder:${space}:${record}`),
+        },
+        key,
+        bytes.subarray(12),
+      );
+      const { title, body } = JSON.parse(new TextDecoder().decode(plain));
+      if (typeof title === "string") return { title: title || body || "Sodeli", body: title ? body : "" };
+    }
+  } catch {
+    // No key on this device, or not this account's: the plain message below.
+  }
+  const language = (self.navigator.language || "en").slice(0, 2);
+  const due = { de: "Eine Aufgabe ist fällig", fr: "Une tâche arrive à échéance", it: "Un compito è in scadenza" };
+  return { title: due[language] ?? "A task is due", body: "" };
+}
+
+/** The reminders key the app keeps: the one account's database on this device, sodeli-<id>. */
+async function remindersKey() {
+  const databases = typeof indexedDB.databases === "function" ? await indexedDB.databases() : [];
+  for (const { name } of databases) {
+    if (!name || !/^sodeli-\d+$/.test(name)) continue;
+    const key = await new Promise((resolve) => {
+      const request = indexedDB.open(name);
+      request.onerror = () => resolve(null);
+      request.onsuccess = () => {
+        const db = request.result;
+        try {
+          const get = db.transaction("meta").objectStore("meta").get("encryption");
+          get.onsuccess = () => resolve(get.result?.keys?.reminders ?? null);
+          get.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        } finally {
+          db.close();
+        }
+      };
+    });
+    if (key) return key;
+  }
+  return null;
+}
 
 // A click opens the task's page: in a window of the app that's open, else in a new one.
 self.addEventListener("notificationclick", (event) => {

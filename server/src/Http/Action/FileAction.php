@@ -7,12 +7,14 @@ namespace Sodeli\Http\Action;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Psr7\Stream;
+use Sodeli\Account\Encryption;
 use Sodeli\Config;
 use Sodeli\Http\ClientError;
 use Sodeli\Http\Json;
 use Sodeli\Http\Middleware\AuthenticateMiddleware;
 use Sodeli\Sync\Files;
 use Sodeli\Sync\FileTrash;
+use Sodeli\Sync\Role;
 use Sodeli\Sync\Spaces;
 
 /**
@@ -23,6 +25,10 @@ use Sodeli\Sync\Spaces;
  * already, which leaves it as it was. 404 for a space the user isn't a member of, 403 "read-only" for a reader, 413
  * "too-large" beyond config.php's size per file, and 413 "no-room" when it doesn't fit in what's left of the account's
  * total or the server's, with "account" or "server" as its field.
+ *
+ * PUT with `X-Replace: 1` replaces a file the space has, its contents, name and type, as its owner's device rewrites it
+ * encrypted or in plaintext: only for the space's owner, 403 "not-owner" for others, and only while
+ * their account's encryption isn't off, 409 "state". 404 for a file the space doesn't have; 413 "too-large" as above.
  *
  * DELETE /api/spaces/{space}/files/{file}: deletes a file in the trash now (FileTrash), and answers 204. 409 "in-use"
  * for one that isn't in the trash, 403 "read-only" for a reader.
@@ -38,6 +44,7 @@ final readonly class FileAction
         private Files $files,
         private Config $config,
         private FileTrash $trash,
+        private Encryption $encryption,
     ) {}
 
     /** @param array{space: string, file: string} $args */
@@ -64,6 +71,9 @@ final readonly class FileAction
                 false => throw new ClientError($request, 404, 'not-found'),
                 null => throw new ClientError($request, 409, 'in-use'),
             };
+        }
+        if ($request->getHeaderLine('X-Replace') === '1') {
+            return $this->replace($request, $response, $role, $user->id, $spaceId, $id);
         }
         if ($this->files->find($spaceId, $id) !== null) {
             return Json::respond($response, ['stored' => false]);
@@ -96,6 +106,32 @@ final readonly class FileAction
         $this->trash->purge();
 
         return Json::respond($response, ['stored' => $stored]);
+    }
+
+    private function replace(ServerRequestInterface $request, ResponseInterface $response, Role $role, int $userId, string $spaceId, string $id): ResponseInterface
+    {
+        if ($role !== Role::Owner) {
+            throw new ClientError($request, 403, 'not-owner');
+        }
+        if (!$this->encryption->isRewriting($userId)) {
+            throw new ClientError($request, 409, 'state');
+        }
+        // Sealing adds a few bytes, which the limit per file allows for; the account's total doesn't count them.
+        $maxFile = ($this->config->files->maxFileBytes ?? PHP_INT_MAX - 64) + 64;
+        $replaced = $this->files->replace(
+            $spaceId,
+            $id,
+            self::name($request->getHeaderLine('X-File-Name')),
+            self::type($request->getHeaderLine('Content-Type')),
+            $request->getBody(),
+            $maxFile,
+        );
+
+        return match ($replaced) {
+            true => Json::respond($response, ['stored' => true]),
+            false => throw new ClientError($request, 404, 'not-found'),
+            null => throw new ClientError($request, 413, 'too-large'),
+        };
     }
 
     /**

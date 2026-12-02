@@ -1,3 +1,5 @@
+import { openSnapshot } from "../crypto/files";
+import { loadKeys } from "../crypto/keyStore";
 import { ApiError, type BackupVersion } from "../api/client";
 import type { Export } from "../export/exportPages";
 import { zip } from "../export/zip";
@@ -103,6 +105,7 @@ async function allVersions(
       snapshot: version.snapshot,
     });
   }
+  const keys = await loadKeys(store);
   let after: string | null = null;
   for (;;) {
     let page: { versions: BackupVersion[]; next: string | null };
@@ -113,8 +116,11 @@ async function allVersions(
       if (error instanceof ApiError && error.status === 404) break;
       throw error;
     }
-    for (const { id, page: of, madeAt, snapshot } of page.versions)
-      versions.set(id, { id, page: of, madeAt, snapshot });
+    for (const { id, page: of, madeAt, snapshot } of page.versions) {
+      // The backup holds plaintext, made on the device: a sealed one is opened, or left out if it can't be.
+      const opened = await openSnapshot(keys, space, id, of, snapshot);
+      if (opened !== null) versions.set(id, { id, page: of, madeAt, snapshot: opened });
+    }
     if (page.next === null) break;
     after = page.next;
   }

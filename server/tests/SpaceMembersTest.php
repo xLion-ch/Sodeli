@@ -45,7 +45,7 @@ final class SpaceMembersTest extends DatabaseTestCase
         self::assertSame(204, $this->share($this->grace['id'], 'editor')->getStatusCode());
 
         $spaces = self::list(self::json($this->as($this->grace['token'], 'GET', '/api/spaces'))['spaces']);
-        self::assertContains(['id' => $this->space, 'role' => 'editor', 'personal' => false], $spaces);
+        self::assertContains(['id' => $this->space, 'role' => 'editor', 'personal' => false, 'encrypted' => false], $spaces);
         $members = self::list(self::json($this->as($this->grace['token'], 'GET', "/api/spaces/{$this->space}/members"))['members']);
         self::assertSame([['Admin', 'owner'], ['Grace', 'editor']], array_map(static fn(array $member): array => [$member['name'], $member['role']], $members));
     }

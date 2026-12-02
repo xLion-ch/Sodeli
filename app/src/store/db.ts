@@ -31,6 +31,8 @@ export interface StoredSpace {
   role: "owner" | "editor" | "reader";
   /** The account's own space, which came with it. */
   personal: boolean;
+  /** Whether its content is sealed on the server: as the server says, and new ones as the account. */
+  encrypted?: boolean;
 }
 
 /**
@@ -99,6 +101,10 @@ export const MIGRATIONS: readonly Migration[] = [
   // 5: files in pages, by space and id, and those waiting to be uploaded (only they have `upload`).
   (db) => {
     db.createObjectStore("files", { keyPath: ["space", "id"] }).createIndex("upload", "upload");
+  },
+  // 6: records by the files they use (their field `files`, a list of ids), for whether a file is in plain pages.
+  (_db, transaction) => {
+    transaction.objectStore("records").createIndex("files", "fields.files", { multiEntry: true });
   },
 ];
 

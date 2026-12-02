@@ -9,6 +9,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Http\ClientError;
 use Sodeli\Http\Json;
 use Sodeli\Sync\Changes;
+use Sodeli\Sync\Encryption;
 use Sodeli\Sync\Pushes;
 use Sodeli\Sync\SharedPages;
 use Sodeli\Sync\ShareLinks;
@@ -23,7 +24,8 @@ use Sodeli\Sync\Spaces;
  * records.
  * POST /api/shared/{token}/changes {changes}: an editable link's edits, stored as its maker's, {stored, now}. 403
  * "read-only" for a link that only shows, or whose maker can't edit the space any more (or is gone); 403
- * "out-of-scope" for a change beyond the link's pages (ChangesInput validates them as for a device).
+ * "out-of-scope" for a change beyond the link's pages (ChangesInput validates them as for a device), and 409 as a
+ * device's for plaintext into an encrypted space's pages that aren't plain. Pulls answer {reset: true} as a device's.
  *
  * 404 "not-found" for a link that was revoked or never was, and for one whose page is in the trash.
  */
@@ -35,6 +37,7 @@ final readonly class SharedChangesAction
         private Changes $changes,
         private Pushes $pushes,
         private Spaces $spaces,
+        private Encryption $encryption,
     ) {}
 
     /** @param array{token: string, what: string} $args */
@@ -76,6 +79,11 @@ final readonly class SharedChangesAction
         }
         if (!$this->pages->allows($space, $link['page'], $tree, $changes)) {
             throw new ClientError($request, 403, 'out-of-scope');
+        }
+
+        $refusal = $this->encryption->refusal($space, $changes);
+        if ($refusal !== null) {
+            throw new ClientError($request, 409, $refusal);
         }
 
         return self::respond($response, ['stored' => $this->pushes->push($space, $maker, null, $changes), 'now' => self::now()]);

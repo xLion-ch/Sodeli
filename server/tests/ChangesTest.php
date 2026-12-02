@@ -138,7 +138,7 @@ final class ChangesTest extends DatabaseTestCase
 
         $spaces = self::json($this->request('GET', '/api/spaces', $this->auth()))['spaces'];
         self::assertIsArray($spaces);
-        self::assertContains(['id' => $space, 'role' => 'owner', 'personal' => false], $spaces);
+        self::assertContains(['id' => $space, 'role' => 'owner', 'personal' => false, 'encrypted' => false], $spaces);
     }
 
     public function testKeepsOthersOutOfASpace(): void

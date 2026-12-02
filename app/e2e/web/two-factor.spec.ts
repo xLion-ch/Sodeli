@@ -6,7 +6,7 @@ test.beforeEach(() => resetDatabase());
 test("turns on two-factor login, which then asks for a code or a recovery code", async ({ page }) => {
   await setUpAdmin(page);
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Turn on" }).click();
+  await page.getByRole("button", { name: "Turn on", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Password", { exact: true }).fill(ADMIN.password);
   await dialog.getByRole("button", { name: "Continue" }).click();

@@ -1,0 +1,32 @@
+{
+  "comment": "Per record type, the fields that stay in plaintext in an encrypted space, the ones the server reads; every other field is sealed. \"*\" keeps all of a type's fields. Types not named keep none. app/src/crypto/records.ts and server/src/Sync/Encryption.php hold the same lists, and are tested against these cases.",
+  "plain": {
+    "page": ["parent", "position", "deleted", "purged", "plain", "files", "remindAt", "remindText"],
+    "block": ["page", "parent", "position", "deleted", "task", "checked", "remindAt", "remindText", "files"],
+    "property": ["database", "position", "deleted"],
+    "view": ["database", "position", "deleted"],
+    "calendar": ["database", "position", "deleted"],
+    "space": [],
+    "settings": "*",
+    "favorite": "*"
+  },
+  "cases": [
+    {
+      "type": "page",
+      "set": { "title": "Plans", "icon": null, "parent": null, "position": "V", "deleted": false, "kind": "page", "v_x": 3, "files": [] },
+      "sealed": ["title", "icon", "kind", "v_x"]
+    },
+    {
+      "type": "block",
+      "set": { "page": "p", "parent": null, "position": "V", "kind": "checkListItem", "props": { "checked": false }, "content": [], "links": [], "task": true, "checked": false, "remindAt": 1, "deleted": false },
+      "sealed": ["kind", "props", "content", "links"]
+    },
+    { "type": "property", "set": { "database": "d", "name": "Due", "type": "date", "position": "V" }, "sealed": ["name", "type"] },
+    { "type": "view", "set": { "database": "d", "kind": "table", "filters": [], "deleted": true }, "sealed": ["kind", "filters"] },
+    { "type": "calendar", "set": { "database": "d", "name": "Work", "title": [] }, "sealed": ["name", "title"] },
+    { "type": "space", "set": { "name": "Home", "icon": null }, "sealed": ["name", "icon"] },
+    { "type": "settings", "set": { "language": "de", "emailReminders": true }, "sealed": [] },
+    { "type": "favorite", "set": { "space": "s", "page": "p", "position": "V" }, "sealed": [] },
+    { "type": "unknown", "set": { "deleted": true, "anything": 1 }, "sealed": ["deleted", "anything"] }
+  ]
+}

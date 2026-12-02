@@ -6,11 +6,13 @@ namespace Sodeli\Http\Action;
 
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Sodeli\Account\Encryption;
 use Sodeli\Http\ClientError;
 use Sodeli\Http\Json;
 use Sodeli\Http\Middleware\AuthenticateMiddleware;
 use Sodeli\Sync\Change;
 use Sodeli\Sync\FileTrash;
+use Sodeli\Sync\Role;
 use Sodeli\Sync\Spaces;
 use Sodeli\Sync\Versions;
 
@@ -19,7 +21,10 @@ use Sodeli\Sync\Versions;
  *
  * POST /api/spaces/{space}/versions, {versions: [{id, page, madeAt, snapshot}]}: stores the versions the space doesn't
  * have yet, at most Versions::PAGE at once, with the user and the device as who made them, prunes their pages'
- * versions, and answers {stored}. 404 for a space the user isn't a member of, 403 "read-only" for a reader.
+ * versions, and answers {stored}. 404 for a space the user isn't a member of, 403 "read-only" for a reader. With
+ * {replace: true}, replaces the snapshots of versions the space has instead, as its owner's device rewrites them
+ * encrypted or in plaintext: only for the owner (403 "not-owner"), and only while their account's
+ * encryption isn't off (409 "state").
  *
  * GET /api/spaces/{space}/versions?page=ID: {versions: [{id, madeAt, author, device}]}, the page's versions, the
  * newest first, without their snapshots. 404 for a space the user isn't a member of.
@@ -33,6 +38,7 @@ final readonly class VersionsAction
         private Spaces $spaces,
         private Versions $versions,
         private FileTrash $trash,
+        private Encryption $encryption,
     ) {}
 
     /** @param array{space: string} $args */
@@ -68,11 +74,30 @@ final readonly class VersionsAction
         }
         $now = (int) floor(microtime(true) * 1000);
         $input = $this->input($request, $now);
+        if (self::replacing($request)) {
+            if ($role !== Role::Owner) {
+                throw new ClientError($request, 403, 'not-owner');
+            }
+            if (!$this->encryption->isRewriting($user->id)) {
+                throw new ClientError($request, 409, 'state');
+            }
+            $replaced = $this->versions->replace($spaceId, $input);
+            $this->trash->versionsChanged($spaceId, array_column($input, 'snapshot'), $replaced['replaced']);
+
+            return Json::respond($response, ['stored' => $replaced['stored']]);
+        }
         $pushed = $this->versions->push($spaceId, $user->id, AuthenticateMiddleware::deviceId($request), $input, $now);
         $this->trash->versionsChanged($spaceId, array_column($input, 'snapshot'), $pushed['pruned']);
         $this->trash->purge();
 
         return Json::respond($response, ['stored' => $pushed['stored']]);
+    }
+
+    private static function replacing(ServerRequestInterface $request): bool
+    {
+        $body = json_decode((string) $request->getBody(), false);
+
+        return is_object($body) && ($body->replace ?? false) === true;
     }
 
     /** @return list<array{id: string, page: string, madeAt: int, snapshot: string}> */

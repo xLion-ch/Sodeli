@@ -21,7 +21,8 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
             ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withHeader('Referrer-Policy', 'same-origin')
             ->withHeader('X-Frame-Options', 'DENY')
-            ->withHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+            // The camera for the app's own page alone, which reads another device's encryption key from its QR code.
+            ->withHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
 
         if ($request->getUri()->getScheme() === 'https') {
             $response = $response->withHeader('Strict-Transport-Security', 'max-age=31536000');

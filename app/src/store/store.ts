@@ -7,6 +7,7 @@ import {
   type StoredSpace,
   transact,
 } from "./db";
+import { derivedFields, isPlainValue } from "./derived";
 import { newNode, receive, tick } from "./hlc";
 import { newId } from "./ids";
 import { apply, type Change, mergeRecord } from "./merge";
@@ -19,6 +20,7 @@ import { apply, type Change, mergeRecord } from "./merge";
 export class LocalStore {
   private readonly listeners = new Set<() => void>();
   private readonly editListeners = new Set<(space: string, pages: string[]) => void>();
+  private readonly moveListeners = new Set<(space: string, pages: string[]) => void>();
   private beforePull: ((space: string, pages: string[]) => Promise<void>) | null = null;
   private readonly channel: BroadcastChannel | null;
   readonly db: IDBDatabase;
@@ -96,14 +98,18 @@ export class LocalStore {
 
   /**
    * Sets fields of several records of a space in one transaction, in order: all of them are saved and queued, or
-   * none. Each is a change of its own, stamped after the one before.
+   * none. Each is a change of its own, stamped after the one before, with the fields derived from what it sets
+   * (derived.ts). `quiet` writes, such as a rewrite's, aren't edits: no versions follow from them.
    */
   async writeMany(
     space: string,
     writes: { record: string; type: string; set: Record<string, unknown> }[],
+    { quiet = false }: { quiet?: boolean } = {},
   ): Promise<Change[]> {
     if (writes.length === 0) return [];
     const pages = new Set<string>();
+    /** Pages moved under a parent that's plain, or isn't, unlike before: their subtrees follow (onMove). */
+    const moved: string[] = [];
     const changes = await transact(this.db, ["records", "outbox", "meta"], "readwrite", async (transaction) => {
       const meta = transaction.objectStore("meta");
       const [node, last, offset] = await Promise.all([
@@ -117,8 +123,19 @@ export class LocalStore {
       const changes: Change[] = [];
       for (const { record, type, set } of writes) {
         clock = tick(clock, node, this.now() + (offset ?? 0));
-        const change: Change = { id: newId(), space, record, type, set, hlc: clock };
         const existing = await result(records.get([space, record]) as IDBRequest<StoredRecord | undefined>);
+        const fields = { ...existing?.fields, ...set };
+        const parent = type === "page" && typeof fields.parent === "string" ? fields.parent : null;
+        const parentRecord =
+          parent === null
+            ? undefined
+            : await result(records.get([space, parent]) as IDBRequest<StoredRecord | undefined>);
+        const parentPlain = isPlainValue(parentRecord?.fields.plain);
+        const derived = derivedFields(type, existing?.fields, fields, parentPlain);
+        const change: Change = { id: newId(), space, record, type, set: { ...set, ...derived }, hlc: clock };
+        if (existing && type === "page" && "parent" in set && set.parent !== existing.fields.parent) {
+          if (isPlainValue(fields.plain) !== parentPlain) moved.push(record);
+        }
         const updated = apply(existing, change);
         if (updated) records.put(updated);
         const page = pageOf(type, record, updated ?? existing);
@@ -130,8 +147,18 @@ export class LocalStore {
       return changes;
     });
     this.changed();
-    for (const listener of this.editListeners) listener(space, [...pages]);
+    if (!quiet) for (const listener of this.editListeners) listener(space, [...pages]);
+    if (moved.length > 0) for (const listener of this.moveListeners) listener(space, moved);
     return changes;
+  }
+
+  /**
+   * Calls `listener` with the pages moved under a parent whose plainness differs from theirs (derived.ts): in an
+   * encrypted space, their subtrees are rewritten to match (crypto/rewrite.ts).
+   */
+  onMove(listener: (space: string, pages: string[]) => void): () => void {
+    this.moveListeners.add(listener);
+    return () => this.moveListeners.delete(listener);
   }
 
   /** Calls `listener` with the pages each write here changed (a page's own record, or its blocks). */
@@ -166,8 +193,14 @@ export class LocalStore {
    */
   async createSpace(name: string): Promise<string> {
     const id = newId();
-    await transact(this.db, ["spaces"], "readwrite", (transaction) => {
-      transaction.objectStore("spaces").put({ id, cursor: null, role: "owner", personal: false } satisfies StoredSpace);
+    await transact(this.db, ["spaces", "meta"], "readwrite", async (transaction) => {
+      // Encrypted from the start while the account encrypts, as the server makes it (ChangesAction).
+      const encryption = (await result(transaction.objectStore("meta").get("accountEncryption"))) as
+        { state?: string } | undefined;
+      const encrypted = encryption?.state === "enabling" || encryption?.state === "on";
+      transaction
+        .objectStore("spaces")
+        .put({ id, cursor: null, role: "owner", personal: false, encrypted } satisfies StoredSpace);
     });
     await this.write(id, id, "space", { name });
     return id;
@@ -179,7 +212,9 @@ export class LocalStore {
    * (forgetSpace()), unless it's new here and not pushed yet, never pulled and with changes waiting. Answers the
    * spaces forgotten.
    */
-  async updateSpaces(listed: { id: string; role: StoredSpace["role"]; personal: boolean }[]): Promise<string[]> {
+  async updateSpaces(
+    listed: { id: string; role: StoredSpace["role"]; personal: boolean; encrypted?: boolean }[],
+  ): Promise<string[]> {
     const gone = await transact(this.db, ["spaces", "outbox"], "readwrite", async (transaction) => {
       const spaces = transaction.objectStore("spaces");
       const outbox = transaction.objectStore("outbox").index("space");
@@ -188,9 +223,15 @@ export class LocalStore {
         if (listed.some((space) => space.id === known.id)) continue;
         if (known.cursor !== null || (await result(outbox.count(known.id))) === 0) gone.push(known.id);
       }
-      for (const { id, role, personal } of listed) {
+      for (const { id, role, personal, encrypted } of listed) {
         const known = (await result(spaces.get(id))) as StoredSpace | undefined;
-        spaces.put({ id, cursor: known?.cursor ?? null, role, personal } satisfies StoredSpace);
+        spaces.put({
+          id,
+          cursor: known?.cursor ?? null,
+          role,
+          personal,
+          encrypted: encrypted ?? known?.encrypted ?? false,
+        } satisfies StoredSpace);
       }
       return gone;
     });
@@ -220,12 +261,37 @@ export class LocalStore {
 
   /**
    * The next push: the oldest changes waiting, at most `limit`, all of the space of the oldest one, in the order they
-   * were made. Null when the outbox is empty.
+   * were made, but for those of the spaces `skipped`. Null when no other change waits.
    */
-  nextPush(limit: number): Promise<{ space: string; entries: OutboxEntry[] } | null> {
+  nextPush(
+    limit: number,
+    skipped: ReadonlySet<string> = new Set(),
+  ): Promise<{ space: string; entries: OutboxEntry[] } | null> {
     return transact(this.db, ["outbox"], "readonly", async (transaction) => {
       const outbox = transaction.objectStore("outbox");
-      const [oldest] = (await result(outbox.getAll(null, 1))) as OutboxEntry[];
+      let oldest: OutboxEntry | undefined;
+      if (skipped.size === 0) {
+        [oldest] = (await result(outbox.getAll(null, 1))) as OutboxEntry[];
+      } else {
+        // The oldest of another space: the first of each space, as its index lists them, then the oldest of those.
+        const spaces = await new Promise<string[]>((resolve, reject) => {
+          const found: string[] = [];
+          const request = outbox.index("space").openKeyCursor(null, "nextunique");
+          request.onsuccess = () => {
+            const cursor = request.result;
+            if (!cursor) return resolve(found);
+            found.push(cursor.key as string);
+            cursor.continue();
+          };
+          request.onerror = () => reject(request.error ?? new Error("IndexedDB cursor failed"));
+        });
+        const firsts = await Promise.all(
+          spaces
+            .filter((space) => !skipped.has(space))
+            .map((space) => result(outbox.index("space").get(space)) as Promise<OutboxEntry | undefined>),
+        );
+        oldest = firsts.filter((entry) => entry !== undefined).sort((a, b) => a.seq! - b.seq!)[0];
+      }
       if (!oldest) return null;
       // An index lists equal keys in the order of their primary keys: here, the order the changes were made in.
       const entries = (await result(outbox.index("space").getAll(oldest.space, limit))) as OutboxEntry[];
@@ -266,6 +332,35 @@ export class LocalStore {
     });
     this.changed();
     return count;
+  }
+
+  /**
+   * Starts the space over from the server's records with its next pull, keeping what's here, which merges with them:
+   * the server compacted its changes (Changes::compact()), so those after this device's cursor are gone.
+   */
+  async restart(space: string): Promise<void> {
+    await transact(this.db, ["spaces"], "readwrite", async (transaction) => {
+      const spaces = transaction.objectStore("spaces");
+      const known = (await result(spaces.get(space))) as StoredSpace | undefined;
+      if (known) spaces.put({ ...known, cursor: null } satisfies StoredSpace);
+    });
+  }
+
+  /** Marks a space encrypted or not here, as its owner's device rewrites it (crypto/rewrite.ts). */
+  async setEncrypted(space: string, encrypted: boolean): Promise<void> {
+    await transact(this.db, ["spaces"], "readwrite", async (transaction) => {
+      const spaces = transaction.objectStore("spaces");
+      const known = (await result(spaces.get(space))) as StoredSpace | undefined;
+      if (known) spaces.put({ ...known, encrypted } satisfies StoredSpace);
+    });
+    this.changed();
+  }
+
+  /** The records, of any space, that use a file (their field `files`). */
+  usingFile(file: string): Promise<StoredRecord[]> {
+    return transact(this.db, ["records"], "readonly", (transaction) =>
+      result(transaction.objectStore("records").index("files").getAll(file) as IDBRequest<StoredRecord[]>),
+    );
   }
 
   /** Applies the space's changes still waiting to be pushed to its records again, after it started over. */

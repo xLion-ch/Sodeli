@@ -57,6 +57,34 @@ final readonly class Versions
     }
 
     /**
+     * Replaces the snapshots of versions the space has, as its owner's device rewrites them encrypted or in plaintext
+     *. Who made them, and when, stay.
+     *
+     * @param list<array{id: string, page: string, madeAt: int, snapshot: string}> $versions
+     *
+     * @return array{stored: int, replaced: list<string>} how many it had, and their snapshots before
+     */
+    public function replace(string $spaceId, array $versions): array
+    {
+        $select = $this->pdo->prepare('SELECT snapshot FROM versions WHERE space_id = ? AND id = ? AND page_id = ?');
+        $update = $this->pdo->prepare('UPDATE versions SET snapshot = ? WHERE space_id = ? AND id = ? AND page_id = ?');
+        $stored = 0;
+        $replaced = [];
+        foreach ($versions as $version) {
+            $select->execute([$spaceId, $version['id'], $version['page']]);
+            $before = $select->fetchColumn();
+            if (!is_string($before)) {
+                continue;
+            }
+            $update->execute([$version['snapshot'], $spaceId, $version['id'], $version['page']]);
+            $replaced[] = $before;
+            $stored++;
+        }
+
+        return ['stored' => $stored, 'replaced' => $replaced];
+    }
+
+    /**
      * Deletes the versions of pages deleted for good.
      *
      * @param list<string> $pageIds

@@ -15,15 +15,20 @@ import {
 } from "@mantine/core";
 import { IconAlertCircle, IconCheck, IconCopy, IconLink } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { api, type ShareLink } from "../api/client";
+import { api, ApiError, type ShareLink } from "../api/client";
 import { t } from "../i18n";
 import { timeAgo } from "../i18n/time";
+import { canSealAgain, isPageSealed, makePagePlain, sealPageAgain } from "./encryption/plain";
+import { PlainConfirm, SealAgainOffer } from "./encryption/PlainConfirm";
 import { formError } from "./formErrors";
+import { useStore, useSyncer } from "../store/useStore";
 
 /**
  * A page's links: whoever has one sees the page and its subpages without an account (SharedScreen), and edits them
  * too where the link was made editable (off unless chosen). The space's owners and editors make them, and revoke
- * them; a link shows once, as it's made, since the server keeps only its hash. It needs the server.
+ * them; a link shows once, as it's made, since the server keeps only its hash. It needs the server. A page of an
+ * encrypted space is rewritten in plaintext first, as the link needs, once that's confirmed; its
+ * last link revoked, it may be encrypted again.
  */
 export function ShareLinks({
   space,
@@ -51,8 +56,12 @@ function LinksList({ space, page, editable }: { space: string; page: string; edi
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [sealable, setSealable] = useState(false);
   // Counts up to load the list again.
   const [loads, setLoads] = useState(0);
+  const store = useStore();
+  const syncer = useSyncer();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,13 +77,19 @@ function LinksList({ space, page, editable }: { space: string; page: string; edi
     return () => controller.abort();
   }, [space, page, loads]);
 
-  const create = async () => {
+  const create = async (plainNow = false) => {
+    if (!plainNow && (await isPageSealed(store, space, page))) return setConfirming(true);
     setCreating(true);
+    setSealable(false);
     try {
+      if (plainNow) await makePagePlain(store, syncer, space, page);
       setCreated((await api.createLink(space, page, editing)).url);
+      setConfirming(false);
       setError(null);
     } catch (caught) {
-      setError(formError(caught).message);
+      if (caught instanceof Error && caught.message === "key-missing") setError(t("encryption.keyNeeded"));
+      else if (caught instanceof ApiError && caught.code === "encrypted") setError(t("encryption.stillEncrypted"));
+      else setError(formError(caught).message);
     } finally {
       setCreating(false);
       setLoads((count) => count + 1);
@@ -85,6 +100,7 @@ function LinksList({ space, page, editable }: { space: string; page: string; edi
     try {
       await api.deleteLink(space, link.id);
       setError(null);
+      setSealable(await canSealAgain(store, space, page, (links?.length ?? 1) > 1));
     } catch (caught) {
       setError(formError(caught).message);
     }
@@ -130,6 +146,16 @@ function LinksList({ space, page, editable }: { space: string; page: string; edi
             />
           </Stack>
         </Alert>
+      )}
+      {confirming && (
+        <PlainConfirm
+          text={t("encryption.shareLinkText")}
+          onConfirm={() => create(true)}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
+      {sealable && (
+        <SealAgainOffer text={t("encryption.sealLinkText")} onSeal={() => sealPageAgain(store, syncer, space, page)} />
       )}
       {!links && !error && <Loader size="sm" />}
       {links && links.length === 0 && (

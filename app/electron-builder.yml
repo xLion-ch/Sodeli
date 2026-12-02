@@ -35,6 +35,11 @@ mac:
   # and flipping the fuses changes the Electron binary.
   identity: "-"
   hardenedRuntime: true
+  # The camera reads another device's encryption key from its QR code (electron/main.ts asks for it).
+  extendInfo:
+    NSCameraUsageDescription: Sodeli uses the camera to read the QR code of your encryption key from another device.
+  entitlementsInherit: resources/entitlements.mac.plist
+  entitlements: resources/entitlements.mac.plist
 # Makes the Mac app's designated requirement its bundle ID, so that Squirrel.Mac installs the next build as an update.
 afterSign: ./scripts/after-sign.js
 win:

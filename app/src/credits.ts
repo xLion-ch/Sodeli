@@ -1,9 +1,8 @@
 import type { TextId } from "./i18n/texts";
 
 /**
- * The third-party projects Sodeli is made of and made with, for About Sodeli's Licences (InfoDialog). README.md lists
- * the same ones under Credits, and credits.test.ts checks that both name the same links. A new dependency goes into
- * both, with what it bundles: the app's are what Vite puts into dist/index.html, the server's what `composer licenses
+ * The third-party projects Sodeli is made of and made with, for About Sodeli's Licences (InfoDialog), which
+ * credits.test.ts checks against the project's credits. A new dependency goes in with what it bundles: the app's are what Vite puts into dist/index.html, the server's what `composer licenses
  * --no-dev` lists, the desktop app's what `npm ls --omit=dev --all` lists.
  */
 
@@ -42,6 +41,8 @@ export const CREDITS: CreditsGroup[] = [
       { name: "Temml", by: "Ron Kok", license: "MIT", url: "https://temml.org" },
       // The QR code of two-factor login's setup (components/QrCode.tsx).
       { name: "uqr", by: "Anthony Fu", license: "MIT", url: "https://github.com/unjs/uqr" },
+      // Reads the encryption key's QR code from the camera (components/encryption/QrScanner.tsx).
+      { name: "jsQR", by: "Cosmo Wolfe", license: "Apache-2.0", url: "https://github.com/cozmo/jsQR" },
       { name: "Electron", license: "MIT", url: "https://www.electronjs.org" },
       // Downloads and installs the desktop app's updates (electron/updates.ts).
       {

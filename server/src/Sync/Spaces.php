@@ -64,11 +64,15 @@ final readonly class Spaces
         return $statement->fetchColumn() !== false;
     }
 
-    /** @return list<array{id: string, role: string, personal: bool}> the user's spaces, their personal one first */
+    /**
+     * The user's spaces, their personal one first, and whether each is encrypted (Account\Encryption).
+     *
+     * @return list<array{id: string, role: string, personal: bool, encrypted: bool}>
+     */
     public function listForUser(int $userId): array
     {
         $statement = $this->pdo->prepare(
-            'SELECT s.id, m.role, s.personal_of FROM space_members m JOIN spaces s ON s.id = m.space_id'
+            'SELECT s.id, m.role, s.personal_of, s.encrypted FROM space_members m JOIN spaces s ON s.id = m.space_id'
             . ' WHERE m.user_id = ? ORDER BY s.personal_of IS NULL, s.created_at, s.id',
         );
         $statement->execute([$userId]);
@@ -79,6 +83,7 @@ final readonly class Spaces
                 'id' => $row['id'],
                 'role' => $row['role'],
                 'personal' => is_numeric($row['personal_of']) && (int) $row['personal_of'] === $userId,
+                'encrypted' => is_numeric($row['encrypted']) && (int) $row['encrypted'] === 1,
             ];
         }
 

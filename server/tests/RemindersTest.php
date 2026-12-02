@@ -137,6 +137,35 @@ final class RemindersTest extends DatabaseTestCase
         self::assertSame(['row1'], $this->column('SELECT record_id FROM reminders'));
     }
 
+    public function testSendsAnEncryptedTaskSealedForTheDevicesToOpen(): void
+    {
+        $this->subscribe();
+        $now = (int) floor(microtime(true) * 1000);
+        $sealed = 'enc1:' . str_repeat('A', 60);
+        // As a device of an encrypted account writes it: kind, props and content sealed, `task` and `checked` plain.
+        $this->push([
+            self::change('c1', 'page1', 1, ['title' => 'enc1:' . str_repeat('B', 40), 'parent' => null], 'page'),
+            self::change('c2', 'task1', 2, [
+                'kind' => 'enc1:' . str_repeat('C', 40),
+                'props' => 'enc1:' . str_repeat('D', 40),
+                'content' => 'enc1:' . str_repeat('E', 40),
+                'page' => 'page1',
+                'task' => true,
+                'checked' => false,
+                'remindAt' => $now - 1000,
+                'remindText' => $sealed,
+            ]),
+            self::change('c3', 'task2', 3, ['kind' => 'enc1:' . str_repeat('F', 40), 'page' => 'page1', 'task' => true, 'checked' => true, 'remindAt' => $now - 1000]),
+        ]);
+        self::assertSame(['task1'], $this->column('SELECT record_id FROM reminders'));
+
+        self::assertSame(['reminders' => 1, 'sent' => 1, 'failed' => 0, 'emailed' => 0, 'update' => 'none'], $this->runReminders());
+        self::assertSame(
+            ['sealed' => $sealed, 'space' => $this->space, 'record' => 'task1', 'url' => "/spaces/{$this->space}/pages/page1", 'tag' => "{$this->space}:task1"],
+            json_decode($this->decrypt($this->transport->sent[0]['body']), true),
+        );
+    }
+
     public function testLeavesOutLateRemindersPagesInTheTrashAndGoneSubscriptions(): void
     {
         $this->subscribe();

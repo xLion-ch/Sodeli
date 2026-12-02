@@ -30,6 +30,11 @@ contextBridge.exposeInMainWorld("sodeli", {
       body: String(message.body),
       path: String(message.path),
     }),
+  /** Keeps a secret (the account's encryption key) encrypted by the system: null where it has no way to. */
+  secrets: {
+    protect: (text: string) => ipcRenderer.invoke("sodeli:protect", String(text)),
+    unprotect: (bytes: Uint8Array) => ipcRenderer.invoke("sodeli:unprotect", bytes),
+  },
   /** Calls back with "markdown" or "pdf" when the menu asks to export. Answers a function that stops it. */
   onExport: (callback: (format: "markdown" | "pdf") => void) => {
     const listener = (_event: unknown, format: unknown) => callback(format === "pdf" ? "pdf" : "markdown");

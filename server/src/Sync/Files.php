@@ -80,6 +80,72 @@ final readonly class Files
     }
 
     /**
+     * Replaces a file the space has with new contents, name and type, as its owner's device rewrites it encrypted or
+     * in plaintext. Its id, who uploaded it and when stay.
+     *
+     * @return bool|null whether the space has it; null when the new contents are more than $maxBytes, which leaves it
+     *                   as it was
+     */
+    public function replace(string $spaceId, string $id, string $name, string $type, StreamInterface $body, int $maxBytes): ?bool
+    {
+        if ($this->find($spaceId, $id) === null) {
+            return false;
+        }
+        $folder = $this->paths->files() . '/' . $spaceId;
+        $temporary = $folder . '/.' . $id . '.' . bin2hex(random_bytes(6));
+        $out = fopen($temporary, 'xb');
+        if ($out === false) {
+            throw new \RuntimeException("Can't write {$temporary}");
+        }
+        $size = 0;
+        try {
+            while (!$body->eof()) {
+                $chunk = $body->read(1 << 16);
+                $size += strlen($chunk);
+                if ($size > $maxBytes) {
+                    return null;
+                }
+                if (fwrite($out, $chunk) !== strlen($chunk)) {
+                    throw new \RuntimeException("Can't write {$temporary}");
+                }
+            }
+        } finally {
+            fclose($out);
+            if ($size > $maxBytes) {
+                unlink($temporary);
+            }
+        }
+        if (!rename($temporary, $this->path($spaceId, $id))) {
+            unlink($temporary);
+
+            throw new \RuntimeException("Can't store the file {$id}");
+        }
+        $this->pdo
+            ->prepare('UPDATE files SET name = ?, type = ?, size = ? WHERE space_id = ? AND id = ?')
+            ->execute([$name, $type, $size, $spaceId, $id]);
+
+        return true;
+    }
+
+    /**
+     * The space's files, by id after `$after`, at most `$limit`, those in the trash too: what a rewrite goes through.
+     *
+     * @return list<array{id: string, name: string, type: string, size: int}>
+     */
+    public function listForSpace(string $spaceId, string $after, int $limit): array
+    {
+        $statement = $this->pdo->prepare('SELECT id, name, type, size FROM files WHERE space_id = ? AND id > ? ORDER BY id LIMIT ' . $limit);
+        $statement->execute([$spaceId, $after]);
+        $files = [];
+        foreach ($statement->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+            assert(is_array($row) && is_string($row['id']) && is_string($row['name']) && is_string($row['type']) && is_numeric($row['size']));
+            $files[] = ['id' => $row['id'], 'name' => $row['name'], 'type' => $row['type'], 'size' => (int) $row['size']];
+        }
+
+        return $files;
+    }
+
+    /**
      * Writes a file's contents as they are, for a restore of the server, whose files table comes with its rows.
      */
     public function restore(string $spaceId, string $id, StreamInterface $body): void

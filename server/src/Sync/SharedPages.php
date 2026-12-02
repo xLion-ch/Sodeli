@@ -120,6 +120,21 @@ final readonly class SharedPages
     }
 
     /**
+     * Whether the page says it's `plain`: in an encrypted space, it and its subpages are in plaintext, as a link needs
+     * them.
+     */
+    public function isPlain(string $spaceId, string $pageId): bool
+    {
+        $statement = $this->pdo->prepare("SELECT fields FROM records WHERE space_id = ? AND id = ? AND type = 'page'");
+        $statement->execute([$spaceId, $pageId]);
+        $json = $statement->fetchColumn();
+        $fields = is_string($json) ? json_decode($json, true) : null;
+        $plain = is_array($fields) ? ($fields['plain'] ?? null) : null;
+
+        return $plain !== null && $plain !== false && $plain !== '' && $plain !== 0;
+    }
+
+    /**
      * Whether an editable link to `$pageId` may push these changes: to its pages, their blocks, and their databases'
      * properties and views, new ones too, as long as they stay within its pages. Not the link's page's place or its
      * deletion, nothing deleted for good, and nothing else of the space.

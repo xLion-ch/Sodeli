@@ -75,7 +75,7 @@ describe("LocalStore", () => {
     store = await LocalStore.openNamed(NAME);
     const id = await store.createSpace("Family");
 
-    expect(await store.spaces()).toEqual([{ id, cursor: null, role: "owner", personal: false }]);
+    expect(await store.spaces()).toEqual([{ id, cursor: null, role: "owner", personal: false, encrypted: false }]);
     expect((await store.get(id, id))?.fields).toEqual({ name: "Family" });
     expect((await store.get(id, id))?.type).toBe("space");
     expect(await store.pending()).toBe(1);
@@ -92,12 +92,12 @@ describe("LocalStore", () => {
     ]);
 
     const spaces = await store.spaces();
-    expect(spaces[0]).toEqual({ id: "personal", cursor: 7, role: "owner", personal: true });
+    expect(spaces[0]).toEqual({ id: "personal", cursor: 7, role: "owner", personal: true, encrypted: false });
     expect(spaces.slice(1)).toHaveLength(2);
     expect(spaces.slice(1)).toEqual(
       expect.arrayContaining([
-        { id: local, cursor: null, role: "owner", personal: false },
-        { id: "shared", cursor: null, role: "reader", personal: false },
+        { id: local, cursor: null, role: "owner", personal: false, encrypted: false },
+        { id: "shared", cursor: null, role: "reader", personal: false, encrypted: false },
       ]),
     );
   });

@@ -7,6 +7,7 @@ namespace Sodeli\Http\Action;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Account\AccountSettings;
+use Sodeli\Account\Encryption;
 use Sodeli\Account\Users;
 use Sodeli\Http\ClientError;
 use Sodeli\Http\Input;
@@ -25,7 +26,8 @@ use Sodeli\Sync\Spaces;
  * GET /api/spaces/{space}/members: {members: [{id, name, email, role}]}, owners first.
  * POST /api/spaces/{space}/members {user, role}: shares the space with another user of the server, who gets an email
  * saying so where config.php sends emails, in their language (their settings', else the request's). 422 "personal"
- * for a personal space, 409 "member" for a member already, 422 "invalid" for a user who doesn't exist.
+ * for a personal space, 409 "encrypted" for an encrypted one (its owner's device rewrites it in plaintext first), 409
+ * "member" for a member already, 422 "invalid" for a user who doesn't exist.
  * PUT /api/spaces/{space}/members/{member} {role}: changes a member's role.
  * DELETE /api/spaces/{space}/members/{member}: takes a member out, or, for the user themselves, leaves the space,
  * which every member may.
@@ -39,6 +41,7 @@ final readonly class SpaceMembersAction
         private Users $users,
         private Mailer $mailer,
         private AccountSettings $settings,
+        private Encryption $encryption,
     ) {}
 
     /** @param array{space: string, member?: string} $args */
@@ -76,6 +79,9 @@ final readonly class SpaceMembersAction
         $role = self::roleOf($request, $input);
         if ($this->spaces->isPersonal($spaceId)) {
             throw new ClientError($request, 422, 'personal');
+        }
+        if ($this->encryption->isEncrypted($spaceId)) {
+            throw new ClientError($request, 409, 'encrypted');
         }
         $member = $this->users->find($userId);
         if ($member === null) {

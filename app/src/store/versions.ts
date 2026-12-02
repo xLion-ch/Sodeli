@@ -95,14 +95,20 @@ export async function localVersion(store: LocalStore, space: string, id: string)
   return stored ? toVersion(stored) : undefined;
 }
 
-/** The next upload: the oldest versions waiting, at most `limit`, all of one space. Null when none wait. */
+/**
+ * The next upload: the oldest versions waiting, at most `limit`, all of one space, but those of the spaces `skipped`.
+ * Null when none wait.
+ */
 export async function nextUpload(
   store: LocalStore,
   limit: number,
+  skipped: ReadonlySet<string> = new Set(),
 ): Promise<{ space: string; versions: Version[] } | null> {
-  const waiting = await transact(store.db, ["versions"], "readonly", (transaction) =>
-    result(transaction.objectStore("versions").index("upload").getAll(1) as IDBRequest<StoredVersion[]>),
-  );
+  const waiting = (
+    await transact(store.db, ["versions"], "readonly", (transaction) =>
+      result(transaction.objectStore("versions").index("upload").getAll(1) as IDBRequest<StoredVersion[]>),
+    )
+  ).filter((version) => !skipped.has(version.space));
   if (waiting.length === 0) return null;
   waiting.sort((a, b) => a.madeAt - b.madeAt);
   const space = waiting[0]!.space;

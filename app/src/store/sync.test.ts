@@ -27,7 +27,7 @@ describe("push", () => {
     const b1 = await store.write("b", "r2", "block", { text: "2" });
     const a2 = await store.write("a", "r1", "block", { text: "3" });
 
-    expect(await push(store, server)).toEqual({ pushed: 3, refused: false });
+    expect(await push(store, server)).toEqual({ pushed: 3, refused: false, locked: 0 });
 
     expect(server.ids("a")).toEqual([a1.id, a2.id]);
     expect(server.ids("b")).toEqual([b1.id]);
@@ -187,7 +187,7 @@ describe("Syncer's status", () => {
     await store.write("shared", "shared", "space", { name: "Mine" });
     const edit = await store.write("shared", "r1", "block", { text: "an edit" });
 
-    expect(await push(store, server)).toEqual({ pushed: 1, refused: true });
+    expect(await push(store, server)).toEqual({ pushed: 1, refused: true, locked: 0 });
     await pull(store, server);
 
     expect(server.ids("shared").at(-1)).toBe(edit.id);
@@ -240,7 +240,7 @@ describe("a space left, or taken away", () => {
     await store.write("shared", "r1", "block", { text: "2" });
     await store.write("personal", "p1", "block", { text: "mine" });
 
-    expect(await push(store, server)).toEqual({ pushed: 1, refused: true });
+    expect(await push(store, server)).toEqual({ pushed: 1, refused: true, locked: 0 });
     expect(await store.get("shared", "r1")).toBeUndefined();
     expect((await store.spaces()).map((space) => space.id)).toEqual(["personal"]);
   });

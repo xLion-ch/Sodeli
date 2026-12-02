@@ -14,6 +14,7 @@ describe("openDatabase", () => {
     expect([...db.objectStoreNames].sort()).toEqual(["files", "meta", "outbox", "records", "spaces", "versions"]);
     await transact(db, ["records", "outbox"], "readonly", (transaction) => {
       expect([...transaction.objectStore("records").indexNames].sort()).toEqual([
+        "files",
         "links",
         "space",
         "space_page",

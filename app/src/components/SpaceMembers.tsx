@@ -5,7 +5,10 @@ import { ApiError, api, type Member, type Role, type ServerUser } from "../api/c
 import { useSession } from "../auth/session";
 import { t } from "../i18n";
 import type { Space } from "../store/spaces";
-import { useSyncer } from "../store/useStore";
+import { useLocalQuery, useStore, useSyncer } from "../store/useStore";
+import { isSpaceEncrypted, makeSpacePlain, sealSpaceAgain } from "./encryption/plain";
+import { PlainConfirm, SealAgainOffer } from "./encryption/PlainConfirm";
+import { useEncryption } from "./encryption/useEncryption";
 import { formError } from "./formErrors";
 import { spaceName } from "./spaceName";
 
@@ -19,7 +22,8 @@ function roleName(role: Role): string {
 /**
  * A space's members, which every member sees, and which its owners change: they add the server's other users to it,
  * as owners, editors or readers, change their roles, and take them out. It needs the server: members are the
- * server's to keep, not records in the space.
+ * server's to keep, not records in the space. An encrypted space is rewritten in plaintext before someone joins it,
+ * once that's confirmed, and may be encrypted again once its owner is its only member.
  */
 export function SpaceMembers({ space, opened, onClose }: { space: Space; opened: boolean; onClose: () => void }) {
   return (
@@ -38,6 +42,26 @@ function MembersList({ space }: { space: Space }) {
   const [error, setError] = useState<string | null>(null);
   // Counts up to load the list again.
   const [loads, setLoads] = useState(0);
+  const store = useStore();
+  const encryption = useEncryption();
+  const encrypted = useLocalQuery((store) => isSpaceEncrypted(store, space.id), [space.id]);
+  const [pending, setPending] = useState<{ user: number; role: Role } | null>(null);
+  const sealable =
+    owner &&
+    encrypted === false &&
+    encryption?.account.state === "on" &&
+    encryption.hasKey &&
+    members?.length === 1 &&
+    members[0]?.id === session?.user.id;
+
+  const add = async (user: number, role: Role, plainNow = false) => {
+    if (!plainNow && encrypted) return setPending({ user, role });
+    await change(async () => {
+      if (plainNow) await makeSpacePlain(store, syncer, space.id);
+      await api.share(space.id, user, role);
+    });
+    setPending(null);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -132,9 +156,17 @@ function MembersList({ space }: { space: Space }) {
           })}
         </Stack>
       )}
-      {owner && members && (
-        <AddMember users={others} onAdd={(user, role) => change(() => api.share(space.id, user, role))} />
+      {pending && (
+        <PlainConfirm
+          text={t("encryption.shareSpaceText")}
+          onConfirm={() => add(pending.user, pending.role, true)}
+          onCancel={() => setPending(null)}
+        />
       )}
+      {sealable && (
+        <SealAgainOffer text={t("encryption.sealSpaceText")} onSeal={() => sealSpaceAgain(store, syncer, space.id)} />
+      )}
+      {owner && members && <AddMember users={others} onAdd={(user, role) => add(user, role)} />}
     </Stack>
   );
 }
@@ -199,5 +231,7 @@ function RoleSelect({ value, label, onChange }: { value: Role; label: string; on
 
 function errorText(error: unknown): string {
   if (error instanceof ApiError && error.code === "last-owner") return t("members.lastOwner");
+  if (error instanceof Error && error.message === "key-missing") return t("encryption.keyNeeded");
+  if (error instanceof ApiError && error.code === "encrypted") return t("encryption.stillEncrypted");
   return formError(error).message;
 }

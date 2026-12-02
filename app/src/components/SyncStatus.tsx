@@ -7,13 +7,16 @@ import {
   IconDatabaseExclamation,
   IconInfoCircle,
   IconListCheck,
+  IconLock,
 } from "@tabler/icons-react";
+import { useState } from "react";
 import { useDisclosure } from "@mantine/hooks";
 import { t } from "../i18n";
 import { timeAgo } from "../i18n/time";
 import { changeAccountSettings, loadAccountSettings } from "../store/accountSettings";
 import { useLocalQuery, useStore, useSyncer, useSyncStatus } from "../store/useStore";
 import { useShortcut } from "../shortcuts/useShortcut";
+import { KeyDialog } from "./encryption/KeyDialog";
 import { InfoDialog } from "./InfoDialog";
 
 /**
@@ -56,13 +59,14 @@ export function SidebarFooter() {
 }
 
 /**
- * Where the sync stands: synced, changes waiting, no room on the server for files, offline or failed, as an icon,
- * which says so as the pointer rests on it, and is named so. Clicking it syncs now. Nothing waits for it: every change
- * is saved on the device first.
+ * Where the sync stands: synced, changes waiting, no room on the server for files, encrypted spaces waiting for the
+ * key, offline or failed, as an icon, which says so as the pointer rests on it, and is named so. Clicking it syncs
+ * now, or asks for the key. Nothing waits for it: every change is saved on the device first.
  */
 export function SyncStatus() {
   const syncer = useSyncer();
   const status = useSyncStatus();
+  const [asking, setAsking] = useState(false);
 
   const { color, icon, label, hint } = (() => {
     switch (status.kind) {
@@ -91,6 +95,13 @@ export function SyncStatus() {
           label: t("sync.full"),
           hint: status.noRoom === 1 ? t("sync.fullHintOne") : t("sync.fullHint", { count: String(status.noRoom) }),
         };
+      case "locked":
+        return {
+          color: "orange",
+          icon: <IconLock size={18} />,
+          label: t("sync.locked"),
+          hint: t("sync.lockedHint"),
+        };
       case "offline":
         return {
           color: "orange",
@@ -109,22 +120,25 @@ export function SyncStatus() {
   })();
 
   return (
-    <Tooltip
-      label={[label + ".", hint, t("sync.now")].filter(Boolean).join(" ")}
-      multiline
-      w={260}
-      withArrow
-      position="top-start"
-    >
-      <ActionIcon
-        variant="subtle"
-        color={color}
-        aria-label={label}
-        onClick={() => void syncer.sync()}
-        data-sync={status.kind}
+    <>
+      <Tooltip
+        label={[label + ".", hint, status.kind === "locked" ? null : t("sync.now")].filter(Boolean).join(" ")}
+        multiline
+        w={260}
+        withArrow
+        position="top-start"
       >
-        {icon}
-      </ActionIcon>
-    </Tooltip>
+        <ActionIcon
+          variant="subtle"
+          color={color}
+          aria-label={label}
+          onClick={() => (status.kind === "locked" ? setAsking(true) : void syncer.sync())}
+          data-sync={status.kind}
+        >
+          {icon}
+        </ActionIcon>
+      </Tooltip>
+      <KeyDialog opened={asking} onClose={() => setAsking(false)} />
+    </>
   );
 }

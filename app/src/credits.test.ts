@@ -5,7 +5,7 @@ import { CREDITS, LICENSE } from "./credits";
 
 const components = CREDITS.flatMap((group) => group.components);
 
-/** A section of README.md, from its heading to the next of its level. */
+/** A section of the readme, from its heading to the next of its level. */
 function section(heading: string): string | undefined {
   return README.split(new RegExp(`^## ${heading}$`, "m"))[1]?.split(/^## /m)[0];
 }

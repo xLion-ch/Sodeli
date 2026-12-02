@@ -30,7 +30,10 @@ import {
   updateCalendar,
 } from "../store/calendars";
 import { type CellValue, type DatabaseData, OPTION_COLORS, type PropertyType } from "../store/databases";
-import { useLocalQuery, useStore } from "../store/useStore";
+import { useLocalQuery, useStore, useSyncer } from "../store/useStore";
+import { api } from "../api/client";
+import { canSealAgain, isPageSealed, makePagePlain, sealPageAgain } from "../components/encryption/plain";
+import { PlainConfirm, SealAgainOffer } from "../components/encryption/PlainConfirm";
 import { FREE_TEXT_TYPES, renderTitle, TITLE_KEY, type TitlePart, TOKEN_TYPES } from "./calendarTitle";
 import { type Column, columnName, columnType } from "./columns";
 import { applyView } from "./query";
@@ -46,7 +49,8 @@ function nameOf(column: Column): string {
 /**
  * A database's calendars, which calendar apps show by CalDAV: each the rows with a date that pass its filter, titled
  * by a template, with values for the events made there, a colour and its address. The same for every member; readers
- * see them, owners and editors change them.
+ * see them, owners and editors change them. A database of an encrypted space is rewritten in plaintext first, as
+ * calendar apps need, once that's confirmed; its last calendar gone, it may be encrypted again.
  */
 export function CalendarsDialog({
   opened,
@@ -65,11 +69,30 @@ export function CalendarsDialog({
   const { space, id: database } = data.database;
   const calendars = useLocalQuery((store) => listCalendars(store, space, database), [space, database]);
   const [open, setOpen] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [sealable, setSealable] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const syncer = useSyncer();
   const dates = columns.filter((column) => columnType(column) === "date");
 
-  const add = async () => {
+  const add = async (plainNow = false) => {
+    if (!plainNow && (await isPageSealed(store, space, database))) return setConfirming(true);
+    setSealable(false);
+    try {
+      if (plainNow) await makePagePlain(store, syncer, space, database);
+    } catch {
+      return setError(t("encryption.keyNeeded"));
+    }
+    setConfirming(false);
+    setError(null);
     const name = data.database.title.trim() || t("calendars.untitled");
     setOpen(await createCalendar(store, space, database, name, dates[0]?.key ?? null));
+  };
+
+  const deleted = async () => {
+    const links = await api.links(space, database).catch(() => null);
+    const left = (await listCalendars(store, space, database)).length;
+    setSealable(links !== null && (await canSealAgain(store, space, database, left > 0 || links.links.length > 0)));
   };
 
   return (
@@ -94,11 +117,35 @@ export function CalendarsDialog({
                   {calendar.name || t("calendars.untitled")}
                 </Accordion.Control>
                 <Accordion.Panel>
-                  <CalendarEditor calendar={calendar} data={data} columns={columns} editable={editable} />
+                  <CalendarEditor
+                    calendar={calendar}
+                    data={data}
+                    columns={columns}
+                    editable={editable}
+                    onDeleted={() => void deleted()}
+                  />
                 </Accordion.Panel>
               </Accordion.Item>
             ))}
           </Accordion>
+        )}
+        {confirming && (
+          <PlainConfirm
+            text={t("encryption.shareCalendarText")}
+            onConfirm={() => add(true)}
+            onCancel={() => setConfirming(false)}
+          />
+        )}
+        {sealable && (
+          <SealAgainOffer
+            text={t("encryption.sealCalendarText")}
+            onSeal={() => sealPageAgain(store, syncer, space, database)}
+          />
+        )}
+        {error && (
+          <Text size="sm" c="red">
+            {error}
+          </Text>
         )}
         {editable && dates.length > 0 && (
           <Group>
@@ -117,11 +164,13 @@ function CalendarEditor({
   data,
   columns,
   editable,
+  onDeleted,
 }: {
   calendar: Calendar;
   data: DatabaseData;
   columns: Column[];
   editable: boolean;
+  onDeleted: () => void;
 }) {
   const store = useStore();
   const server = useServerAddress();
@@ -206,7 +255,7 @@ function CalendarEditor({
             variant="subtle"
             color="red"
             leftSection={<IconTrash size={16} />}
-            onClick={() => save({ deleted: true })}
+            onClick={() => void updateCalendar(store, calendar.space, calendar.id, { deleted: true }).then(onDeleted)}
           >
             {t("calendars.delete")}
           </Button>

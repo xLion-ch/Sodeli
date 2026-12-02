@@ -1,4 +1,6 @@
 import { getSession, setSession } from "../auth/session";
+import { openFile } from "../crypto/files";
+import { getKeys } from "../crypto/keyring";
 
 /**
  * The server's API, always at /api on the page's own origin: the server's on the web, Vite's proxy in development,
@@ -73,9 +75,12 @@ async function send(
   return response;
 }
 
-/** A file's contents as the server has them, with its type and name, which the server names apart (FileAction.php). */
-function downloadFile(space: string, id: string): Promise<{ blob: Blob; type: string; name: string }> {
-  return download(filePath(space, id));
+/**
+ * A file's contents as the server has them, with its type and name, which the server names apart (FileAction.php).
+ * One of an encrypted space is opened with this device's keys (crypto/files.ts).
+ */
+async function downloadFile(space: string, id: string): Promise<{ blob: Blob; type: string; name: string }> {
+  return openFile(getKeys(), space, id, await download(filePath(space, id)));
 }
 
 async function download(path: string): Promise<{ blob: Blob; type: string; name: string }> {
@@ -108,6 +113,15 @@ export interface User {
   isAdmin: boolean;
   /** Whether a login needs a second factor. */
   twoFactor: boolean;
+  /** The account's encryption; missing on servers from before it. */
+  encryption?: EncryptionState;
+}
+
+/** An account's encryption, as the server keeps it: never the key, only the salt its keys are derived with and the check. */
+export interface EncryptionState {
+  state: "off" | "enabling" | "on" | "disabling";
+  salt: string | null;
+  check: string | null;
 }
 
 /** Whether the server still needs its admin, and whether it's configured: without config.php, it's the installer. */
@@ -190,6 +204,8 @@ export interface Space {
   role: "owner" | "editor" | "reader";
   /** The account's own space, which came with it. */
   personal: boolean;
+  /** Whether its content is sealed with its owner's key; missing on servers from before it. */
+  encrypted?: boolean;
 }
 
 export type Role = Space["role"];
@@ -332,7 +348,22 @@ export const api = {
   subscribePush: (subscription: { endpoint: string; p256dh: string; auth: string }) =>
     request<void>("PUT", "push/subscription", subscription),
   unsubscribePush: () => request<void>("DELETE", "push/subscription"),
-  spaces: (signal?: AbortSignal) => request<{ spaces: Space[] }>("GET", "spaces", undefined, signal),
+  spaces: (signal?: AbortSignal) =>
+    request<{ spaces: Space[]; encryption?: EncryptionState }>("GET", "spaces", undefined, signal),
+  encryption: (signal?: AbortSignal) => request<EncryptionState>("GET", "encryption", undefined, signal),
+  startEncryption: (salt: string, check: string) =>
+    request<EncryptionState>("POST", "encryption/start", { salt, check }),
+  resetEncryption: (salt: string, check: string) =>
+    request<EncryptionState>("POST", "encryption/reset", { salt, check }),
+  disableEncryption: () => request<EncryptionState>("POST", "encryption/disable"),
+  finishEncryption: () => request<EncryptionState>("POST", "encryption/finish"),
+  markSpace: (space: string, encrypted: boolean) =>
+    request<{ encrypted: boolean }>("PUT", `spaces/${encodeURIComponent(space)}/encryption`, { encrypted }),
+  compactSpace: (space: string) => request<{ cursor: number }>("POST", `spaces/${encodeURIComponent(space)}/compact`),
+  confirmPassword: (password: string) => request<void>("POST", "auth/confirm", { password }),
+  confirmOptions: () =>
+    request<{ challenge: string; options: PublicKeyCredentialRequestOptionsJSON }>("POST", "auth/confirm/options"),
+  confirmPasskey: (input: { challenge: string; credential: unknown }) => request<void>("POST", "auth/confirm", input),
   users: (signal?: AbortSignal) => request<{ users: ServerUser[] }>("GET", "users", undefined, signal),
   members: (space: string, signal?: AbortSignal) =>
     request<{ members: Member[] }>("GET", `spaces/${encodeURIComponent(space)}/members`, undefined, signal),
@@ -345,7 +376,7 @@ export const api = {
   pushChanges: (space: string, changes: WireChange[]) =>
     request<{ stored: number; now: number }>("POST", `spaces/${encodeURIComponent(space)}/changes`, { changes }),
   pullChanges: (space: string, after: number) =>
-    request<{ changes: WireChange[]; cursor: number; more: boolean; now: number }>(
+    request<{ changes: WireChange[]; cursor: number; more: boolean; now: number; reset?: boolean }>(
       "GET",
       `spaces/${encodeURIComponent(space)}/changes?after=${after}`,
     ),
@@ -359,16 +390,35 @@ export const api = {
       "GET",
       `spaces/${encodeURIComponent(space)}/records${after === null ? "" : `?after=${encodeURIComponent(after)}`}`,
     ),
-  uploadFile: (space: string, id: string, file: { name: string; type: string; blob: Blob }) =>
+  uploadFile: (space: string, id: string, file: { name: string; type: string; blob: Blob }, replace = false) =>
     send("PUT", filePath(space, id), {
-      headers: { "Content-Type": file.type, "X-File-Name": encodeURIComponent(file.name) },
+      headers: {
+        "Content-Type": file.type,
+        "X-File-Name": encodeURIComponent(file.name),
+        ...(replace ? { "X-Replace": "1" } : {}),
+      },
       body: file.blob,
     }).then((response) => response.json() as Promise<{ stored: boolean }>),
+  /** The space's files on the server, as stored (sealed ones sealed), by id. */
+  spaceFiles: (space: string, after: string | null) =>
+    request<{ files: { id: string; name: string; type: string; size: number }[]; next: string | null }>(
+      "GET",
+      `spaces/${encodeURIComponent(space)}/files${after === null ? "" : `?after=${encodeURIComponent(after)}`}`,
+    ),
+  /** A file as the server stores it, not opened: a rewrite opens it itself. */
+  downloadStoredFile: (space: string, id: string) => download(filePath(space, id)),
   downloadFile,
   fileTrash: (signal?: AbortSignal) => request<{ files: TrashedFile[] }>("GET", "files/trash", undefined, signal),
   deleteFile: (space: string, id: string) => request<void>("DELETE", filePath(space, id)),
-  pushVersions: (space: string, versions: { id: string; page: string; madeAt: number; snapshot: unknown }[]) =>
-    request<{ stored: number }>("POST", `spaces/${encodeURIComponent(space)}/versions`, { versions }),
+  pushVersions: (
+    space: string,
+    versions: { id: string; page: string; madeAt: number; snapshot: unknown }[],
+    replace = false,
+  ) =>
+    request<{ stored: number }>("POST", `spaces/${encodeURIComponent(space)}/versions`, {
+      versions,
+      ...(replace ? { replace } : {}),
+    }),
   pageVersions: (space: string, page: string, signal?: AbortSignal) =>
     request<{ versions: WireVersion[] }>(
       "GET",
@@ -405,7 +455,7 @@ export const api = {
       now: number;
     }>("GET", `shared/${encodeURIComponent(token)}/records`),
   sharedChanges: (token: string, after: number) =>
-    request<{ changes: WireChange[]; cursor: number; more: boolean; now: number }>(
+    request<{ changes: WireChange[]; cursor: number; more: boolean; now: number; reset?: boolean }>(
       "GET",
       `shared/${encodeURIComponent(token)}/changes?after=${after}`,
     ),

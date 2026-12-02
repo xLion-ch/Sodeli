@@ -15,6 +15,14 @@ export interface DesktopApi {
   };
   /** A native notification, a task's reminder, which opens `path` in the app when clicked. */
   notify(message: { title: string; body: string; path: string }): Promise<boolean>;
+  /**
+   * The system's encryption for the account's key (electron/secrets.ts): null where it has none. Missing in desktop
+   * apps from before it.
+   */
+  secrets?: {
+    protect(text: string): Promise<Uint8Array | null>;
+    unprotect(bytes: Uint8Array): Promise<string | null>;
+  };
   /** The menu's File › Export as Markdown… and Export as PDF…. */
   onExport(callback: (format: "markdown" | "pdf") => void): () => void;
   /** The menu's items that have keyboard shortcuts, as the page's actions (src/shortcuts/shortcuts.ts). */
