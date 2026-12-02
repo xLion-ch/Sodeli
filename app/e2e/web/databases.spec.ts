@@ -739,3 +739,47 @@ test("resizes a table's columns by their headers' edges, for the view, and back 
   await page.getByRole("separator", { name: "Resize Status" }).dblclick();
   await expect.poll(width).toBe(180);
 });
+
+test("edits values in place on boards, lists and galleries, an unticked checkbox shown too", async ({ page }) => {
+  await setUpAdmin(page);
+  await newDatabase(page, "Tasks");
+  await addProperty(page, "Status", "Select");
+  await addProperty(page, "Done", "Checkbox");
+  await addProperty(page, "Note", "Text");
+  await addRow(page, "Plant tulips");
+  const tulips = page.locator('[data-database-table] tbody tr[data-row="Plant tulips"]');
+  await tulips.getByRole("textbox", { name: "Note" }).fill("Bulbs");
+
+  // A board's card: the checkbox shows unticked, and ticks there.
+  await page.getByRole("button", { name: "Add a view" }).click();
+  await page.getByRole("menuitem", { name: "Board" }).click();
+  const card = page.locator('[data-card="Plant tulips"]');
+  await expect(card.getByRole("checkbox", { name: "Done" })).not.toBeChecked();
+  await card.getByRole("checkbox", { name: "Done" }).click();
+  await expect(card.getByRole("checkbox", { name: "Done" })).toBeChecked();
+  // A text emptied as it's typed stays until the focus leaves.
+  const note = card.getByRole("textbox", { name: "Note" });
+  await note.fill("");
+  await expect(note).toBeFocused();
+  await note.fill("Bulbs and bonemeal");
+  await note.press("Enter");
+  await expect(card.getByRole("textbox", { name: "Note" })).toHaveValue("Bulbs and bonemeal");
+
+  // A list's row.
+  await page.getByRole("button", { name: "Add a view" }).click();
+  await page.getByRole("menuitem", { name: "List" }).click();
+  const item = page.locator('[data-list-row="Plant tulips"]');
+  await item.getByRole("checkbox", { name: "Done" }).click();
+  await expect(item.getByRole("checkbox", { name: "Done" })).not.toBeChecked();
+
+  // A gallery's card.
+  await page.getByRole("button", { name: "Add a view" }).click();
+  await page.getByRole("menuitem", { name: "Gallery" }).click();
+  const tile = page.locator('[data-gallery-card="Plant tulips"]');
+  await expect(tile.getByRole("checkbox", { name: "Done" })).not.toBeChecked();
+  await tile.getByRole("textbox", { name: "Note" }).fill("Bulbs");
+
+  await page.locator("[data-views] [data-view]").filter({ hasText: "Table" }).click();
+  await expect(tulips.getByRole("checkbox", { name: "Done" })).not.toBeChecked();
+  await expect(tulips.getByRole("textbox", { name: "Note" })).toHaveValue("Bulbs");
+});

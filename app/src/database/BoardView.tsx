@@ -9,7 +9,6 @@ import { t } from "../i18n";
 import {
   type CellValue,
   type DatabaseData,
-  isEmpty,
   moveOption,
   moveRow,
   type Row,
@@ -22,12 +21,13 @@ import { ContextMenu } from "../components/ContextMenu";
 import { RowMenuItems } from "./TableView";
 import { type Column, columnName, valueOf } from "./columns";
 import { useColumnDrag } from "./useColumnDrag";
-import { useValueDrag } from "./useValueDrag";
+import { inField, shownValues, useFocusHold, useValueDrag } from "./useValueDrag";
 
 /**
  * Rows as cards in columns, one per option of a select (and one for none): dragging a card to another column sets
  * its option, and onto another card puts it before that one, where the view isn't sorted. A card's value dragged
  * onto another moves its column, and a column dragged by its name moves among the others: the select's options do.
+ * A card's values are edited in place, a checkbox shown even unticked.
  */
 export function BoardView({
   data,
@@ -52,6 +52,7 @@ export function BoardView({
   const dragged = useRef<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const valueDrag = useValueDrag(data, editable, "y");
+  const hold = useFocusHold();
   const options = group?.kind === "property" ? group.property.options : [];
   const laneDrag = useColumnDrag(
     options.map((option) => option.id),
@@ -153,6 +154,7 @@ export function BoardView({
                   columns={columns.filter((column) => column.key !== group.key)}
                   editable={editable}
                   valueDrag={valueDrag}
+                  hold={hold}
                   onDragStart={() => {
                     dragged.current = row.id;
                   }}
@@ -185,6 +187,7 @@ function Card({
   columns,
   editable,
   valueDrag,
+  hold,
   onDragStart,
   onDrop,
 }: {
@@ -193,18 +196,23 @@ function Card({
   columns: Column[];
   editable: boolean;
   valueDrag: ReturnType<typeof useValueDrag>;
+  hold: ReturnType<typeof useFocusHold>;
   onDragStart: () => void;
   onDrop: () => void;
 }) {
   const navigate = useNavigate();
   const pageRoute = usePageRoute();
-  const shown = columns.filter((column) => column.kind !== "title" && !isEmpty(valueOf(data, row, column)));
+  const { columns: shown, props } = shownValues(data, row, columns, hold);
+  // Pressed in a value's field, the card doesn't drag: its text is selected.
+  const [typing, setTyping] = useState(false);
   return (
     <ContextMenu items={<RowMenuItems row={row} editable={editable} />}>
       <Paper
         withBorder
         p="xs"
-        draggable={editable}
+        draggable={editable && !typing}
+        onPointerDownCapture={(event) => setTyping(inField(event))}
+        {...props}
         data-card={row.title}
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = "move";
@@ -227,7 +235,7 @@ function Card({
         </UnstyledButton>
         {shown.map((column) => (
           <Box key={column.key} title={columnName(column, "")} {...valueDrag(column)}>
-            <Cell data={data} row={row} column={column} editable={false} imageSize={72} />
+            <Cell data={data} row={row} column={column} editable={editable} imageSize={72} />
           </Box>
         ))}
       </Paper>

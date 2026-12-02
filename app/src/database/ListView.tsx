@@ -5,15 +5,17 @@ import { usePageRoute } from "../store/viewing";
 import { PageIcon } from "../components/PageIcon";
 import { pageTitle } from "../components/pageTitle";
 import { t } from "../i18n";
-import { type DatabaseData, isEmpty, type Row } from "../store/databases";
+import { type DatabaseData, type Row } from "../store/databases";
 import { Cell } from "./Cell";
 import { ContextMenu } from "../components/ContextMenu";
 import { RowMenuItems } from "./TableView";
-import { type Column, columnName, valueOf } from "./columns";
-import { useValueDrag } from "./useValueDrag";
+import { type Column, columnName } from "./columns";
+import { shownValues, useFocusHold, useValueDrag } from "./useValueDrag";
 
-/** Rows as a list of pages, each with the values it has, opening the row on a click. Dragging a value
- * moves its column. */
+/**
+ * Rows as a list of pages, each with the values it has (a checkbox even unticked), opening the row by its title. A
+ * value is edited in place, and dragging it moves its column.
+ */
 export function ListView({
   data,
   columns,
@@ -30,39 +32,42 @@ export function ListView({
   const navigate = useNavigate();
   const pageRoute = usePageRoute();
   const valueDrag = useValueDrag(data, editable, "x");
+  const hold = useFocusHold();
   const open = (row: string) => void navigate(pageRoute(data.database.space, row));
   return (
     <Stack gap={0} data-list>
-      {rows.map((row) => (
-        <ContextMenu key={row.id} items={<RowMenuItems row={row} editable={editable} />}>
-          <Group
-            gap="md"
-            wrap="nowrap"
-            py={6}
-            px={4}
-            data-list-row={row.title}
-            style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
-          >
-            <UnstyledButton onClick={() => open(row.id)} style={{ flex: 1, minWidth: 0 }}>
-              <Group gap={6} wrap="nowrap">
-                <PageIcon icon={row.icon} />
-                <Text size="sm" fw={500} truncate c={row.title.trim() === "" ? "dimmed" : undefined}>
-                  {pageTitle(row)}
-                </Text>
-              </Group>
-            </UnstyledButton>
-            <Group gap="sm" wrap="nowrap" style={{ flex: "none", maxWidth: "60%", overflow: "hidden" }}>
-              {columns
-                .filter((column) => column.kind !== "title" && !isEmpty(valueOf(data, row, column)))
-                .map((column) => (
+      {rows.map((row) => {
+        const shown = shownValues(data, row, columns, hold);
+        return (
+          <ContextMenu key={row.id} items={<RowMenuItems row={row} editable={editable} />}>
+            <Group
+              gap="md"
+              wrap="nowrap"
+              py={6}
+              px={4}
+              data-list-row={row.title}
+              {...shown.props}
+              style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
+            >
+              <UnstyledButton onClick={() => open(row.id)} style={{ flex: 1, minWidth: 0 }}>
+                <Group gap={6} wrap="nowrap">
+                  <PageIcon icon={row.icon} />
+                  <Text size="sm" fw={500} truncate c={row.title.trim() === "" ? "dimmed" : undefined}>
+                    {pageTitle(row)}
+                  </Text>
+                </Group>
+              </UnstyledButton>
+              <Group gap="sm" wrap="nowrap" style={{ flex: "none", maxWidth: "60%", overflow: "hidden" }}>
+                {shown.columns.map((column) => (
                   <Box key={column.key} title={columnName(column, "")} maw={200} {...valueDrag(column)}>
-                    <Cell data={data} row={row} column={column} editable={false} />
+                    <Cell data={data} row={row} column={column} editable={editable} />
                   </Box>
                 ))}
+              </Group>
             </Group>
-          </Group>
-        </ContextMenu>
-      ))}
+          </ContextMenu>
+        );
+      })}
       {editable && (
         <Button
           variant="subtle"
