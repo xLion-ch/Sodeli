@@ -1,0 +1,140 @@
+{
+  "about": "Position keys between two others (null for the start or the end), as app/src/store/position.ts makes them, for position.test.ts and server/tests/Sync/PositionTest.php alike.",
+  "cases": [
+    {
+      "before": null,
+      "after": null,
+      "key": "V"
+    },
+    {
+      "before": "V",
+      "after": null,
+      "key": "W"
+    },
+    {
+      "before": null,
+      "after": "V",
+      "key": "U"
+    },
+    {
+      "before": "z",
+      "after": null,
+      "key": "zV"
+    },
+    {
+      "before": "zz",
+      "after": null,
+      "key": "zzV"
+    },
+    {
+      "before": null,
+      "after": "1",
+      "key": "0z"
+    },
+    {
+      "before": null,
+      "after": "01",
+      "key": "00z"
+    },
+    {
+      "before": null,
+      "after": "0001",
+      "key": "0000z"
+    },
+    {
+      "before": "V",
+      "after": "W",
+      "key": "VV"
+    },
+    {
+      "before": "V",
+      "after": "V1",
+      "key": "V0V"
+    },
+    {
+      "before": "a",
+      "after": "c",
+      "key": "b"
+    },
+    {
+      "before": "0z",
+      "after": "1",
+      "key": "0zV"
+    },
+    {
+      "before": "1",
+      "after": "2",
+      "key": "1V"
+    },
+    {
+      "before": "Vz",
+      "after": "W",
+      "key": "VzV"
+    },
+    {
+      "before": "abc",
+      "after": "abd",
+      "key": "abcV"
+    },
+    {
+      "before": "A1",
+      "after": "A2",
+      "key": "A1V"
+    },
+    {
+      "before": "y",
+      "after": "z",
+      "key": "yV"
+    },
+    {
+      "before": "zy",
+      "after": "zz",
+      "key": "zyV"
+    },
+    {
+      "before": "1",
+      "after": null,
+      "key": "2"
+    },
+    {
+      "before": "5",
+      "after": "6",
+      "key": "5V"
+    },
+    {
+      "before": "a0001",
+      "after": "a0002",
+      "key": "a0001V"
+    },
+    {
+      "before": null,
+      "after": "2",
+      "key": "1"
+    },
+    {
+      "before": "Z",
+      "after": "a",
+      "key": "ZV"
+    },
+    {
+      "before": "9",
+      "after": "A",
+      "key": "9V"
+    },
+    {
+      "before": "V1",
+      "after": "V2",
+      "key": "V1V"
+    },
+    {
+      "before": "00001",
+      "after": "00002",
+      "key": "00001V"
+    },
+    {
+      "before": "x",
+      "after": "xz1",
+      "key": "xV"
+    }
+  ]
+}

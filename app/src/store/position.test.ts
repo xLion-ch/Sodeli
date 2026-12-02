@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import sharedPositions from "../../../server/tests/fixtures/positions.json?raw";
 import { compare, POSITION, positionBetween, positionsBetween } from "./position";
 
 describe("positionBetween", () => {
@@ -60,5 +61,16 @@ describe("compare", () => {
     ];
 
     expect(records.sort(compare).map((r) => r.id)).toEqual(["a", "b", "z"]);
+  });
+});
+
+/** The keys the server makes too (server/src/Sync/Position.php), for rows made in calendar apps. */
+describe("positions as the server makes them", () => {
+  const { cases } = JSON.parse(sharedPositions) as {
+    cases: { before: string | null; after: string | null; key: string }[];
+  };
+
+  it.each(cases)("between $before and $after", ({ before, after, key }) => {
+    expect(positionBetween(before, after)).toBe(key);
   });
 });
