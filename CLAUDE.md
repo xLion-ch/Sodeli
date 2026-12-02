@@ -9,7 +9,7 @@ Pages, notes and databases on the user's own server. Two parts:
 
 ## Ground rules
 
-- **Never commit** unless the user asks in so many words. Leave changes in the working tree and suggest a commit message.
+- **Never commit** unless the user asks for it. Leave changes in the working tree and suggest a commit message.
 - **Never name Claude as a co-author**: no `Co-Authored-By` trailer, no "Generated with Claude Code", in commits and pull requests alike.
 - When something needs a decision, stop and ask, and add the outcome to Decisions below.
 - Check library APIs against the installed sources (`app/node_modules/…`, `server/vendor/…`), never from memory. Before relying on an Electron API, check its `@platform` in `electron.d.ts`.
