@@ -32,15 +32,17 @@ final readonly class Database
     /**
      * The database `$id` among a space's records, or null if there's none (or the page isn't one).
      *
-     * @param iterable<array{id: string, type: string, fields: array<string, mixed>}> $records
+     * @param iterable<array{id: string, type: string, fields: array<string, mixed>, stamps?: array<string, mixed>}> $records
      */
     public static function fromRecords(string $id, iterable $records): ?self
     {
         $pages = [];
+        $stamps = [];
         $properties = [];
         foreach ($records as $record) {
             if ($record['type'] === 'page' && ($record['fields']['purged'] ?? null) !== true) {
                 $pages[$record['id']] = $record['fields'];
+                $stamps[$record['id']] = $record['stamps'] ?? [];
             } elseif ($record['type'] === 'property' && ($record['fields']['deleted'] ?? null) !== true) {
                 $properties[] = Property::fromFields($record['id'], $record['fields']);
             }
@@ -56,11 +58,11 @@ final readonly class Database
             static fn(Property $property): bool => $property->type === 'relation' && $property->target === $id && $property->reverse !== null,
         ));
         usort($reverses, Row::compare(...));
-        $rowsIn = static function (string $database) use ($pages): array {
+        $rowsIn = static function (string $database) use ($pages, $stamps): array {
             $rows = [];
             foreach ($pages as $pageId => $fields) {
                 if (($fields['parent'] ?? null) === $database && ($fields['deleted'] ?? null) !== true) {
-                    $rows[] = Row::fromFields((string) $pageId, $fields);
+                    $rows[] = Row::fromFields((string) $pageId, $fields, $stamps[$pageId] ?? []);
                 }
             }
             usort($rows, Row::compare(...));

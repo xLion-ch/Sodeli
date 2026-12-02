@@ -9,16 +9,23 @@ final readonly class Row
 {
     public const string CELL = 'v_';
 
-    /** @param array<string, mixed> $cells by property id, as stored */
+    /**
+     * @param array<string, mixed> $cells     by property id, as stored
+     * @param int                  $updatedAt when it last changed, in milliseconds: its fields' latest stamp's time
+     */
     public function __construct(
         public string $id,
         public string $title,
         public string $position,
         public array $cells,
+        public int $updatedAt = 0,
     ) {}
 
-    /** @param array<string, mixed> $fields */
-    public static function fromFields(string $id, array $fields): self
+    /**
+     * @param array<string, mixed> $fields
+     * @param array<string, mixed> $stamps the fields' stamps
+     */
+    public static function fromFields(string $id, array $fields, array $stamps = []): self
     {
         $cells = [];
         foreach ($fields as $field => $value) {
@@ -27,7 +34,14 @@ final readonly class Row
             }
         }
 
-        return new self($id, is_string($fields['title'] ?? null) ? $fields['title'] : '', self::position($fields['position'] ?? null), $cells);
+        $updatedAt = 0;
+        foreach ($stamps as $stamp) {
+            if (is_string($stamp) && preg_match('/^\d{15}-/', $stamp) === 1) {
+                $updatedAt = max($updatedAt, (int) substr($stamp, 0, 15));
+            }
+        }
+
+        return new self($id, is_string($fields['title'] ?? null) ? $fields['title'] : '', self::position($fields['position'] ?? null), $cells, $updatedAt);
     }
 
     /** A position as position.ts's POSITION has it, else "V", as the app reads one. */
