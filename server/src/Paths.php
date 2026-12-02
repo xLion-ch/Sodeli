@@ -56,6 +56,12 @@ final readonly class Paths
         return $this->code . '/ui/' . $name;
     }
 
+    /** The build, gzipped, kept for as long as it is the build (Http\Action\UiAction). */
+    public function uiCache(): string
+    {
+        return $this->root . '/var/ui-cache';
+    }
+
     public function migrations(): string
     {
         return $this->code . '/migrations';

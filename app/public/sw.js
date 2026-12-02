@@ -1,19 +1,18 @@
-// The web app's service worker: it keeps the last index.html the server answered, so that the app opens without the
-// server, with the local store it then reads. Every path is the same page (UiAction), so one copy serves
-// them all. Online, the server's page always comes first, so an update shows at once. The API is never touched.
+// The web app's service worker: it keeps the last index.html the server answered, and opens the app from it at once,
+// on a slow connection as without the server; the app then reads its local store. Every path is the same page
+// (UiAction), so one copy serves them all. Meanwhile it asks the server for the page again, which answers a 304 while
+// the build is the same (its ETag); a new build replaces the copy, and the open pages hear of it and offer to reload
+// (src/pageUpdate.ts). Pages tell builds apart by <meta name="sodeli-build"> (vite.config.ts). The API is never touched.
 // It also shows tasks' reminders, which the server sends as Web Push (src/reminders/push.ts), and opens the task's
 // page when one is clicked. The desktop app ships the page itself and has no service worker.
 
 const CACHE = "sodeli-app";
 const PAGE = "/";
+// The kept page's build, in a header of its own, so that it's known without reading the page's megabytes.
+const BUILD = "X-Sodeli-Build";
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.add(PAGE))
-      .then(() => self.skipWaiting()),
-  );
+  event.waitUntil(refresh().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -27,17 +26,69 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin || url.pathname === "/api" || url.pathname.startsWith("/api/")) return;
 
   event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          event.waitUntil(caches.open(CACHE).then((cache) => cache.put(PAGE, copy)));
-        }
+    caches.match(PAGE).then((cached) => {
+      if (cached) {
+        event.waitUntil(refresh());
+        return cached;
+      }
+      return fetch(request).then((response) => {
+        if (response.ok) event.waitUntil(keep(response.clone()).catch(() => undefined));
         return response;
-      })
-      .catch(() => caches.match(PAGE).then((cached) => cached ?? Response.error())),
+      });
+    }),
   );
 });
+
+// A page asks which build is kept, when it starts: the answer to a refresh may have come before it listened.
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "sodeli-build?" || !event.source) return;
+  const source = event.source;
+  event.waitUntil(
+    caches.match(PAGE).then((cached) => {
+      const build = cached?.headers.get(BUILD);
+      if (build) source.postMessage({ type: "sodeli-build", build });
+    }),
+  );
+});
+
+let refreshing = null;
+
+/** Asks the server for the page, keeps it if it's another, and tells the open pages its build. One at a time. */
+function refresh() {
+  refreshing ??= (async () => {
+    try {
+      // no-cache: the browser asks the server with the ETag of the copy in its HTTP cache; a 304 comes here as that copy.
+      const response = await fetch(PAGE, { cache: "no-cache" });
+      if (!response.ok) return;
+      const cached = await caches.match(PAGE);
+      const etag = response.headers.get("ETag");
+      if (cached?.headers.get(BUILD) && etag && cached.headers.get("ETag") === etag) return;
+      const build = await keep(response);
+      if (!build || build === cached?.headers.get(BUILD)) return;
+      const windows = await self.clients.matchAll({ type: "window" });
+      for (const client of windows) client.postMessage({ type: "sodeli-build", build });
+    } catch {
+      // Offline, or the server away: the copy stays.
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+/** Keeps the page, with its build in a header, and returns the build. */
+async function keep(response) {
+  const html = await response.text();
+  const build = /<meta name="sodeli-build" content="([^"]+)"/.exec(html)?.[1] ?? "";
+  const headers = new Headers(response.headers);
+  // Its text is decoded: the copy has no encoding, and its own length.
+  headers.delete("Content-Encoding");
+  headers.delete("Content-Length");
+  headers.set(BUILD, build);
+  const cache = await caches.open(CACHE);
+  await cache.put(PAGE, new Response(html, { status: 200, headers }));
+  return build;
+}
 
 // A reminder: {title, body, url, tag}, as the server's ReminderSender sends it.
 self.addEventListener("push", (event) => {

@@ -40,4 +40,6 @@ test("reminders by email are the account's choice, off until turned on", async (
 
   await page.reload();
   await expect(page.getByRole("switch", { name: "Remind me by email too" })).toBeChecked();
+  // The app asks for its config again now and then: one may still be on its way.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });

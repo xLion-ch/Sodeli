@@ -13,9 +13,67 @@
     <meta name="apple-mobile-web-app-title" content="Sodeli" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Sodeli</title>
+    <!-- The splash's, by itself: Mantine's styles come with the code, after it. -->
+    <style>
+      .sodeli-splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #fff;
+      }
+      .sodeli-splash svg {
+        width: 72px;
+        height: 72px;
+        opacity: 0;
+        animation:
+          sodeli-splash-in 0.4s ease-out 0.3s forwards,
+          sodeli-splash-pulse 1.6s ease-in-out 0.7s infinite;
+      }
+      @keyframes sodeli-splash-in {
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes sodeli-splash-pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.55;
+        }
+      }
+      @media (prefers-color-scheme: dark) {
+        .sodeli-splash {
+          background: #242424;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sodeli-splash svg {
+          animation: sodeli-splash-in 0s 0.3s forwards;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- The splash, while the code arrives after it (vite.config.ts): megabytes, on a slow connection a while. It
+         shows only after a moment, so that a fast start doesn't flash it, and React replaces it. The icon is
+         resources/icon.svg; the background Mantine's body, light (white) and dark (dark.7). -->
+    <div id="root">
+      <div class="sodeli-splash" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+          <rect x="100" y="100" width="824" height="824" rx="184" fill="#0ca678" />
+          <g fill="none" stroke="#fff" stroke-width="48" stroke-linecap="round" stroke-linejoin="round">
+            <path
+              d="M352 276h320a56 56 0 0 1 56 56v360a56 56 0 0 1-56 56H352a56 56 0 0 1-56-56V332a56 56 0 0 1 56-56z"
+            />
+            <path d="M412 276v472M528 392h88M528 496h88" />
+          </g>
+        </svg>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

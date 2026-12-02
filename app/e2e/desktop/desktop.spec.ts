@@ -229,6 +229,7 @@ test("logs in with a passkey through the browser", async ({ page: browser }) => 
   await browser.getByLabel("Email address").fill(ADMIN.email);
   await browser.getByLabel("Password", { exact: true }).fill(ADMIN.password);
   await browser.getByRole("button", { name: "Create the admin account" }).click();
+  await expect(browser.getByText(`Welcome, ${ADMIN.name}`)).toBeVisible();
   await addPasskey(browser);
   await logOut(browser);
 

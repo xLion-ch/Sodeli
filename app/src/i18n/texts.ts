@@ -826,6 +826,9 @@ const en = {
   "notice.update": "Sodeli {version} is out",
   "notice.serverOld": "The server runs an older Sodeli than this app needs. Ask your admin to update it.",
   "notice.serverOldAdmin": "The server runs an older Sodeli than this app needs. Update it in the settings.",
+  "pageUpdate.ready": "A new version of Sodeli is ready.",
+  "pageUpdate.reload": "Reload",
+  "pageUpdate.later": "Later",
 };
 
 export type TextId = keyof typeof en;
@@ -1683,6 +1686,9 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Der Server hat ein älteres Sodeli, als diese App braucht. Bitte deinen Admin, ihn zu aktualisieren.",
     "notice.serverOldAdmin":
       "Der Server hat ein älteres Sodeli, als diese App braucht. Aktualisiere ihn in den Einstellungen.",
+    "pageUpdate.ready": "Eine neue Version von Sodeli ist bereit.",
+    "pageUpdate.reload": "Neu laden",
+    "pageUpdate.later": "Später",
   },
   fr: {
     "app.tagline": "Pages, notes et bases de données sur votre propre serveur.",
@@ -2536,6 +2542,9 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Le serveur utilise un Sodeli plus ancien que ce dont cette app a besoin. Demandez à votre admin de le mettre à jour.",
     "notice.serverOldAdmin":
       "Le serveur utilise un Sodeli plus ancien que ce dont cette app a besoin. Mettez-le à jour dans les réglages.",
+    "pageUpdate.ready": "Une nouvelle version de Sodeli est prête.",
+    "pageUpdate.reload": "Recharger",
+    "pageUpdate.later": "Plus tard",
   },
   it: {
     "app.tagline": "Pagine, note e database sul proprio server.",
@@ -3383,6 +3392,9 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Il server usa un Sodeli più vecchio di quanto serve a questa app. Chiedi al tuo amministratore di aggiornarlo.",
     "notice.serverOldAdmin":
       "Il server usa un Sodeli più vecchio di quanto serve a questa app. Aggiornalo nelle impostazioni.",
+    "pageUpdate.ready": "Una nuova versione di Sodeli è pronta.",
+    "pageUpdate.reload": "Ricarica",
+    "pageUpdate.later": "Più tardi",
   },
 };
 

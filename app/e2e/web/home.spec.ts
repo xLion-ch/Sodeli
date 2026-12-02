@@ -38,10 +38,14 @@ test("welcomes, searches every space, and lists the pages last edited, as many a
   // How many, in the settings.
   await page.goto("/settings");
   await page.getByText("2", { exact: true }).click();
+  // Checked once the store has the change: the page opens again at once, from the service worker.
+  await expect(page.getByRole("radio", { name: "2", exact: true })).toBeChecked();
   await page.goto("/");
   await expect(recent).toHaveText([/^Gamma/, /^Beta/]);
   await page.goto("/settings");
   await page.getByText("0", { exact: true }).click();
+  // Checked once the store has the change: the page opens again at once, from the service worker.
+  await expect(page.getByRole("radio", { name: "0", exact: true })).toBeChecked();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: `Welcome, ${ADMIN.name}` })).toBeVisible();
   await expect(page.locator("[data-recent]")).toHaveCount(0);

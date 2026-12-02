@@ -10,18 +10,22 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { LogoutModal } from "./components/LogoutModal";
+import { PageUpdateNotice } from "./components/PageUpdateNotice";
 import { desktop } from "./desktop";
 import { language } from "./i18n";
 import { installed, preventZoom } from "./installed";
+import { watchForNewerPage } from "./pageUpdate";
 import { router } from "./router";
 import { StatusBarBackdrop } from "./components/StatusBarBackdrop";
 import { theme } from "./theme";
 
 document.documentElement.lang = language;
 
-// On the web, a service worker keeps the page, so that it opens without the server (public/sw.js). The desktop app
-// ships the page, and development serves it fresh.
-if (!desktop && import.meta.env.PROD && "serviceWorker" in navigator) {
+// On the web, a service worker keeps the page, so that it opens at once, also without the server, and tells of a newer
+// build (public/sw.js, pageUpdate.ts). The desktop app ships the page, and development serves it fresh.
+const serviceWorker = !desktop && import.meta.env.PROD && "serviceWorker" in navigator;
+if (serviceWorker) {
+  watchForNewerPage();
   void navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 
@@ -36,6 +40,7 @@ createRoot(document.getElementById("root")!).render(
       <DatesProvider settings={{ locale: language, firstDayOfWeek: 1 }}>
         <RouterProvider router={router} />
         <LogoutModal />
+        {serviceWorker && <PageUpdateNotice />}
         <StatusBarBackdrop />
       </DatesProvider>
     </MantineProvider>

@@ -22,6 +22,58 @@ final class UiTest extends AppTestCase
         }
     }
 
+    public function testAnswers304WhileTheBuildIsTheSame(): void
+    {
+        file_put_contents($this->root . '/ui/index.html', self::PAGE);
+        $etag = '"' . hash('sha256', self::PAGE) . '"';
+        $first = $this->request('GET', '/');
+        self::assertSame($etag, $first->getHeaderLine('ETag'));
+        self::assertSame('Accept-Encoding', $first->getHeaderLine('Vary'));
+
+        // Also weak, among others, and as Apache's mod_deflate passes it on.
+        foreach ([$etag, 'W/' . $etag, '"other", ' . $etag, '"' . hash('sha256', self::PAGE) . '-gzip"', '*'] as $tag) {
+            $response = $this->request('GET', '/some/page', ['If-None-Match' => $tag]);
+            self::assertSame(304, $response->getStatusCode(), $tag);
+            self::assertSame('', (string) $response->getBody(), $tag);
+            self::assertSame($etag, $response->getHeaderLine('ETag'), $tag);
+            self::assertSame('no-cache', $response->getHeaderLine('Cache-Control'), $tag);
+            // The browser keeps a 304's headers: the page's own policy, not the middleware's, which blocks everything.
+            self::assertSame($first->getHeaderLine('Content-Security-Policy'), $response->getHeaderLine('Content-Security-Policy'), $tag);
+        }
+
+        file_put_contents($this->root . '/ui/index.html', self::PAGE . ' ');
+        $updated = $this->request('GET', '/', ['If-None-Match' => $etag]);
+        self::assertSame(200, $updated->getStatusCode());
+        self::assertSame(self::PAGE . ' ', (string) $updated->getBody());
+    }
+
+    public function testGzipsForBrowsersThatTakeIt(): void
+    {
+        file_put_contents($this->root . '/ui/index.html', self::PAGE);
+
+        $response = $this->request('GET', '/', ['Accept-Encoding' => 'br, gzip, deflate']);
+        self::assertSame('gzip', $response->getHeaderLine('Content-Encoding'));
+        self::assertSame(self::PAGE, gzdecode((string) $response->getBody()));
+        self::assertFileExists($this->root . '/var/ui-cache/' . hash('sha256', self::PAGE) . '.html.gz');
+        // From the copy, the second time.
+        $again = $this->request('GET', '/', ['Accept-Encoding' => 'gzip']);
+        self::assertSame(self::PAGE, gzdecode((string) $again->getBody()));
+
+        foreach (['', 'br', 'gzip;q=0', 'identity'] as $accept) {
+            $plain = $this->request('GET', '/', ['Accept-Encoding' => $accept]);
+            self::assertSame('', $plain->getHeaderLine('Content-Encoding'), $accept);
+            self::assertSame(self::PAGE, (string) $plain->getBody(), $accept);
+        }
+
+        // A new build's copy replaces the old one.
+        file_put_contents($this->root . '/ui/index.html', self::PAGE . ' ');
+        $this->request('GET', '/', ['Accept-Encoding' => 'gzip']);
+        self::assertSame(
+            [hash('sha256', self::PAGE . ' ') . '.html.gz'],
+            array_values(array_diff(scandir($this->root . '/var/ui-cache') ?: [], ['.', '..'])),
+        );
+    }
+
     public function testAllowsOnlyTheInlineScriptByItsHash(): void
     {
         file_put_contents($this->root . '/ui/index.html', self::PAGE);
