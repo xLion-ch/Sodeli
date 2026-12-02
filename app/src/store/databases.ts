@@ -410,6 +410,15 @@ export async function moveColumn(
   else await store.write(space, key, "property", { position });
 }
 
+/** A select's options with one of them moved right after another (`before`), or first for null. */
+export function moveOption(options: SelectOption[], id: string, before: string | null): SelectOption[] {
+  const moved = options.find((option) => option.id === id);
+  if (!moved) return options;
+  const others = options.filter((option) => option.id !== id);
+  const at = before === null ? 0 : others.findIndex((option) => option.id === before) + 1;
+  return [...others.slice(0, at), moved, ...others.slice(at)];
+}
+
 /** A new option for a select or multi-select, with the next colour of the list after those taken. */
 export function newOption(name: string, options: SelectOption[]): SelectOption {
   const color = OPTION_COLORS[(options.length + 1) % OPTION_COLORS.length]!;

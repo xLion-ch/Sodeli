@@ -6,18 +6,28 @@ import { useRef, useState } from "react";
 import { PageIcon } from "../components/PageIcon";
 import { pageTitle } from "../components/pageTitle";
 import { t } from "../i18n";
-import { type CellValue, type DatabaseData, isEmpty, moveRow, type Row, setCell } from "../store/databases";
+import {
+  type CellValue,
+  type DatabaseData,
+  isEmpty,
+  moveOption,
+  moveRow,
+  type Row,
+  setCell,
+  updateProperty,
+} from "../store/databases";
 import { useStore } from "../store/useStore";
 import { Cell } from "./Cell";
 import { ContextMenu } from "../components/ContextMenu";
 import { RowMenuItems } from "./TableView";
 import { type Column, columnName, valueOf } from "./columns";
+import { useColumnDrag } from "./useColumnDrag";
 import { useValueDrag } from "./useValueDrag";
 
 /**
  * Rows as cards in columns, one per option of a select (and one for none): dragging a card to another column sets
  * its option, and onto another card puts it before that one, where the view isn't sorted. A card's value dragged
- * onto another moves its column.
+ * onto another moves its column, and a column dragged by its name moves among the others: the select's options do.
  */
 export function BoardView({
   data,
@@ -42,6 +52,16 @@ export function BoardView({
   const dragged = useRef<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const valueDrag = useValueDrag(data, editable, "y");
+  const options = group?.kind === "property" ? group.property.options : [];
+  const laneDrag = useColumnDrag(
+    options.map((option) => option.id),
+    (id, before) => {
+      if (group?.kind !== "property") return;
+      const property = group.property;
+      void updateProperty(store, property.space, property.id, { options: moveOption(property.options, id, before) });
+    },
+    "x",
+  );
   if (!group || group.kind !== "property") {
     return (
       <Text size="sm" c="dimmed" py="md">
@@ -79,6 +99,9 @@ export function BoardView({
       <Group align="flex-start" wrap="nowrap" gap="sm" pb="sm" data-board>
         {lanes.map((lane) => {
           const cards = rows.filter((row) => laneOf(row) === lane.id);
+          // The options' lanes move, by their names, the one of rows without an option stays first.
+          const movable = editable && lane.id !== "";
+          const target = movable ? laneDrag.targetProps(lane.id) : undefined;
           return (
             <Stack
               key={lane.id}
@@ -91,8 +114,10 @@ export function BoardView({
                 borderRadius: "var(--mantine-radius-md)",
                 background:
                   over === lane.id ? "var(--mantine-primary-color-light)" : "var(--mantine-color-default-hover)",
+                boxShadow: movable ? laneDrag.dropLine(lane.id) : undefined,
               }}
               onDragOver={(event) => {
+                target?.onDragOver(event);
                 if (!editable || dragged.current === null) return;
                 event.preventDefault();
                 setOver(lane.id);
@@ -101,11 +126,18 @@ export function BoardView({
                 if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null);
               }}
               onDrop={(event) => {
+                target?.onDrop(event);
                 event.preventDefault();
                 void drop(lane.id, null);
               }}
             >
-              <Group gap={6} px={4}>
+              <Group
+                gap={6}
+                px={4}
+                {...(movable ? laneDrag.sourceProps(lane.id) : {})}
+                aria-label={movable ? t("database.moveGroup", { name: lane.name || t("database.unnamed") }) : undefined}
+                style={{ cursor: movable ? "grab" : undefined }}
+              >
                 <Badge color={lane.color} variant="light" tt="none" fw={500}>
                   {lane.name || t("database.unnamed")}
                 </Badge>

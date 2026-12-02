@@ -483,6 +483,33 @@ test("moves properties by dragging their values on a board's cards", async ({ pa
   ]);
 });
 
+test("orders a board's groups by dragging them by their names", async ({ page }) => {
+  await setUpAdmin(page);
+  await newDatabase(page, "Tasks");
+  await addProperty(page, "Status", "Select");
+  await addRow(page, "Plant tulips");
+  const tulips = page.locator('[data-database-table] tbody tr[data-row="Plant tulips"]');
+  for (const name of ["Todo", "Doing", "Done"]) {
+    await tulips.getByRole("button", { name: "Status" }).click();
+    await page.getByRole("textbox", { name: "Find or create an option" }).fill(name);
+    await page.keyboard.press("Enter");
+    await expect(tulips.getByText(name)).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+  await page.getByRole("button", { name: "Add a view" }).click();
+  await page.getByRole("menuitem", { name: "Board" }).click();
+
+  const lanes = page.locator("[data-board] [data-lane]");
+  const order = () => lanes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-lane")));
+  await expect.poll(order).toEqual(["No Status", "Todo", "Doing", "Done"]);
+  await page
+    .getByLabel("Move the group Done")
+    .dragTo(page.getByLabel("Move the group Todo"), { targetPosition: { x: 2, y: 4 } });
+  await expect.poll(order).toEqual(["No Status", "Done", "Todo", "Doing"]);
+  // The group without an option stays first.
+  await expect(page.getByLabel("Move the group No Status")).toHaveCount(0);
+});
+
 test("moves a database's columns by dragging them inside a page", async ({ page }) => {
   await setUpAdmin(page);
   const before = page.url();

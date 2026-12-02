@@ -8,6 +8,7 @@ import {
   createDatabase,
   loadDatabase,
   moveColumn,
+  moveOption,
   newOption,
   readCell,
   setCell,
@@ -204,5 +205,20 @@ describe("databases", () => {
     const data = await load(database);
     expect(data.rows.map((row) => row.id)).toEqual([first, middle, last]);
     expect(data.rows.map((row) => row.cells[done] ?? null)).toEqual([false, true, null]);
+  });
+});
+
+describe("moveOption", () => {
+  const options = ["a", "b", "c"].map((id) => ({ id, name: id, color: "gray" as const }));
+  const ids = (list: { id: string }[]) => list.map((option) => option.id);
+
+  it("puts an option after another, or first", () => {
+    expect(ids(moveOption(options, "a", "c"))).toEqual(["b", "c", "a"]);
+    expect(ids(moveOption(options, "c", "a"))).toEqual(["a", "c", "b"]);
+    expect(ids(moveOption(options, "b", null))).toEqual(["b", "a", "c"]);
+  });
+
+  it("leaves the options as they are for an option they don't have", () => {
+    expect(moveOption(options, "x", "a")).toBe(options);
   });
 });
