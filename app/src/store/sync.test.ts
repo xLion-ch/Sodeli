@@ -4,7 +4,7 @@ import { deleteDatabase } from "./db";
 import { FakeServer } from "./fakeServer";
 import { addFile, fileUrl, localFile } from "./files";
 import { LocalStore } from "./store";
-import { pull, push, PUSH_LIMIT } from "./sync";
+import { jsonKeys, pull, push, PUSH_KEYS, PUSH_LIMIT } from "./sync";
 import { Syncer } from "./syncer";
 
 const NAME = "sodeli-sync-test";
@@ -63,8 +63,37 @@ describe("push", () => {
 
     await push(store, server);
 
-    expect(server.pushes).toBe(2);
+    expect(server.pushes).toBeGreaterThanOrEqual(Math.ceil(ids.length / PUSH_LIMIT));
     expect(server.ids("a")).toEqual(ids);
+  });
+
+  it("keeps each push within PUSH_KEYS JSON keys, in order", async () => {
+    const ids: string[] = [];
+    const set = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`f${i}`, i]));
+    for (let i = 0; i < 100; i++) ids.push((await store.write("a", `r${i}`, "block", set)).id);
+    const sizes: number[] = [];
+    const original = server.push.bind(server);
+    server.push = (space, changes) => {
+      sizes.push(jsonKeys({ changes }));
+      return original(space, changes);
+    };
+
+    await push(store, server);
+
+    expect(sizes.length).toBeGreaterThan(1);
+    for (const size of sizes) expect(size).toBeLessThanOrEqual(PUSH_KEYS);
+    expect(server.ids("a")).toEqual(ids);
+  });
+
+  it("pushes a change beyond PUSH_KEYS on its own", async () => {
+    const set = Object.fromEntries(Array.from({ length: 2 }, (_, i) => [`f${i}`, Array(PUSH_KEYS).fill(0)]));
+    const big = await store.write("a", "r1", "block", set);
+    const small = await store.write("a", "r2", "block", { text: "1" });
+
+    await push(store, server);
+
+    expect(server.pushes).toBe(2);
+    expect(server.ids("a")).toEqual([big.id, small.id]);
   });
 
   it("corrects the clock by the server's", async () => {
@@ -347,5 +376,13 @@ describe("pull", () => {
       other.close();
       await deleteDatabase(OTHER);
     }
+  });
+});
+
+describe("jsonKeys", () => {
+  it("counts objects' keys and arrays' items, all the way down", () => {
+    expect(jsonKeys("text")).toBe(0);
+    expect(jsonKeys({ a: 1, b: null })).toBe(2);
+    expect(jsonKeys({ a: [1, { b: 2, c: [] }] })).toBe(5);
   });
 });

@@ -43,6 +43,11 @@ export interface RecordsPage {
 
 /** At most this many changes per push, as the server takes (Changes::PAGE). */
 export const PUSH_LIMIT = 500;
+/**
+ * At most this many JSON keys per push: web hosts' ModSecurity refuses a body with more than 1000 (SecArgumentsLimit's
+ * default), before the server sees it. Counted by jsonKeys(), which counts at least as many as ModSecurity does.
+ */
+export const PUSH_KEYS = 1000;
 /** At most this many versions per upload, as the server takes (Versions::PAGE). */
 export const VERSIONS_LIMIT = 20;
 
@@ -71,14 +76,23 @@ export async function push(
     if (!next) return { pushed, refused: wasRefused, locked: locked.size };
     const space = await spaceOf(store, next.space);
     const sealer = new Sealer(store, keys);
-    let wire: WireChange[];
+    // The changes that fit PUSH_KEYS, the first one always: the rest go with the next push.
+    const wire: WireChange[] = [];
+    let size = 1; // {changes: [...]}
     try {
-      wire = await Promise.all(next.entries.map((entry) => sealer.toWire(space, entry)));
+      for (const entry of next.entries) {
+        const change = await sealer.toWire(space, entry);
+        const count = 1 + jsonKeys(change); // its place in the array, and its keys
+        if (wire.length > 0 && size + count > PUSH_KEYS) break;
+        wire.push(change);
+        size += count;
+      }
     } catch (error) {
       if (!(error instanceof KeyMissing)) throw error;
       locked.add(next.space);
       continue;
     }
+    const entries = next.entries.slice(0, wire.length);
     const sent = now();
     let serverNow;
     try {
@@ -105,9 +119,19 @@ export async function push(
       continue;
     }
     await store.setServerTime(serverNow, Math.round((sent + now()) / 2));
-    await store.confirm(next.entries.map((entry) => entry.seq!));
-    pushed += next.entries.length;
+    await store.confirm(entries.map((entry) => entry.seq!));
+    pushed += entries.length;
   }
+}
+
+/**
+ * The keys of a JSON value: an object's keys and an array's items, all the way down. At least what ModSecurity counts,
+ * which counts a value's keys, or its scalars.
+ */
+export function jsonKeys(value: unknown): number {
+  if (Array.isArray(value)) return value.reduce((sum: number, item) => sum + 1 + jsonKeys(item), 0);
+  if (value === null || typeof value !== "object") return 0;
+  return Object.values(value).reduce((sum: number, item) => sum + 1 + jsonKeys(item), 0);
 }
 
 /**

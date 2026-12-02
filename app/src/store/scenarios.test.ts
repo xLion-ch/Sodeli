@@ -107,14 +107,18 @@ describe("a push cut off halfway", () => {
   it("sends the rest later, and the server has every change once, in order", async () => {
     const ids: string[] = [];
     for (let i = 0; i < 700; i++) ids.push((await a.write(SPACE, `r${i}`, "block", { n: i })).id);
-    // The first request of 500 goes through; the connection drops before the second.
+    // The first request goes through; the connection drops before the second.
     const original = server.push.bind(server);
     let requests = 0;
-    server.push = (space, changes) =>
-      ++requests === 2 ? Promise.reject(new Error("dropped")) : original(space, changes);
+    let first = 0;
+    server.push = (space, changes) => {
+      if (++requests === 2) return Promise.reject(new Error("dropped"));
+      first = changes.length;
+      return original(space, changes);
+    };
 
     await expect(push(a, server)).rejects.toThrow("dropped");
-    expect(await a.pending()).toBe(200);
+    expect(await a.pending()).toBe(700 - first);
 
     await push(a, server);
     expect(server.ids(SPACE)).toEqual(ids);
