@@ -20,12 +20,13 @@ use Sodeli\CalDav\Xml;
  * - OPTIONS
  * - GET, HEAD: its iCalendar text, with its ETag
  * - PROPFIND: its properties
- * - PUT, with If-Match or If-None-Match: writes it to its row (EventWrites); 412 when the ETag doesn't match, 403 for
- *   a reader or a recurring event, 415 for what isn't an event. No ETag in the answer: the event as stored may read
- *   differently, so the client fetches it again.
- * - DELETE, with If-Match: its row into the trash
+ * - PUT, with If-Match or If-None-Match: writes it to its row, a new one for an event made there (EventWrites); 201
+ *   for one made, 204 for one changed; 412 when the ETag doesn't match, 403 for a reader or a recurring event, 415
+ *   for what isn't an event. No ETag in the answer: the event as stored may read differently, so the client
+ *   fetches it again.
+ * - DELETE, with If-Match: its row into the trash; ignored for a row that isn't an event of the calendar
  *
- * 404 for a calendar that isn't the account's, and for a row that isn't an event of it.
+ * 404 for a calendar that isn't the account's, and for reading a row that isn't an event of it.
  */
 final readonly class CalDavEventAction
 {

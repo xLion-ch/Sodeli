@@ -4,13 +4,21 @@ declare(strict_types=1);
 
 namespace Sodeli\CalDav;
 
+use Sodeli\Sync\Position;
 use Sodeli\Sync\Role;
 use Sodeli\Sync\ServerWrites;
 
 /**
- * An event changed or deleted in a calendar app, written to its row as the calendar password's device: its title
- * back into the row's name and cells (Title), its date into the calendar's date property (Event::dates()). Deleted,
- * the row goes into the trash. Readers' calendars are read-only, and an ETag that doesn't match refuses the change.
+ * An event changed, made or deleted in a calendar app, written to its row as the calendar password's device: its title
+ * back into the row's name and cells (Title), its date into the calendar's date property (Event::dates()). Readers'
+ * calendars are read-only, and an ETag that doesn't match refuses the change.
+ *
+ * An event made there is a row, its UID the row's id, at the database's end, with the calendar's values for new events
+ * (the filter's "is" conditions, the explicit values winning) and what its title says over them (a title that leaves a
+ * checkbox unticked or a select empty doesn't undo them). An event moved to another calendar is the same row, by its
+ * UID, with that calendar's values: moved into its database if it was in another of the space. Deleted, the row goes
+ * into the trash; a delete of a row that isn't an event of the calendar (any more) is ignored, as the old calendar's
+ * after a move. Recurring events are refused, and alerts ignored.
  *
  * @phpstan-import-type Component from ICalendar
  */
@@ -36,13 +44,34 @@ final readonly class EventWrites
         $current = $this->events->find($calendar, $rowId);
         self::checkPreconditions($current, $ifMatch, $ifNoneMatch);
         $database = $this->store->database($calendar);
-        $row = $database?->row($rowId);
-        if ($database === null || $row === null || $current === null) {
-            throw new DavError(403, 'not-an-event');
+        if ($database === null) {
+            throw new DavError(404, 'not-found');
         }
-        $this->write($calendar, $userId, $deviceId, $rowId, $this->changes($calendar, $database, $row, $event));
+        $row = $database->row($rowId);
+        if ($current !== null && $row !== null) {
+            $this->write($calendar, $userId, $deviceId, $rowId, $this->changes($calendar, $database, $row, $event, false));
 
-        return 204;
+            return 204;
+        }
+        // Made here, moved here from another calendar, or brought back from the trash.
+        $record = $this->store->record($calendar->space, $rowId);
+        if ($record !== null && ($record['type'] !== 'page' || ($record['fields']['purged'] ?? null) === true || !is_string($record['fields']['parent'] ?? null))) {
+            throw new DavError(403, 'not-a-row');
+        }
+        $existing = $record === null ? null : Row::fromFields($rowId, $record['fields']);
+        $set = $this->changes($calendar, $database, $existing ?? new Row($rowId, '', 'V', []), $event, true);
+        if ($record === null || $record['fields']['parent'] !== $calendar->database) {
+            $set['parent'] = $calendar->database;
+            $last = $database->rows === [] ? null : $database->rows[count($database->rows) - 1]->position;
+            $set['position'] = Position::between($last, null);
+            $set['title'] ??= $existing === null ? '' : $existing->title;
+        }
+        if (($record['fields']['deleted'] ?? null) === true) {
+            $set['deleted'] = false;
+        }
+        $this->write($calendar, $userId, $deviceId, $rowId, $set);
+
+        return $record === null ? 201 : 204;
     }
 
     /**
@@ -57,28 +86,39 @@ final readonly class EventWrites
         }
         $current = $this->events->find($calendar, $rowId);
         if ($current === null) {
-            throw new DavError(404, 'not-found');
+            // Not an event of the calendar (any more): moved to another, say, whose delete this is.
+            return;
         }
         self::checkPreconditions($current, $ifMatch, '');
         $this->write($calendar, $userId, $deviceId, $rowId, ['deleted' => true, 'deletedAt' => (int) floor(microtime(true) * 1000)]);
     }
 
     /**
-     * The fields of the row that the event changes: its name and the cells its title shows, and its date.
+     * The fields of the row that the event changes: its name and the cells its title shows, and its date; for a row
+     * new to the calendar, the calendar's values for new events first.
      *
      * @param Component $event
      *
      * @return array<string, mixed>
      */
-    private function changes(Calendar $calendar, Database $database, Row $row, array $event): array
+    private function changes(Calendar $calendar, Database $database, Row $row, array $event, bool $new): array
     {
-        $set = [];
         $summary = ICalendar::first($event, 'SUMMARY');
         $parsed = Title::parse($calendar->title, ICalendar::unescape($summary['value'] ?? ''), $database->titleProperties());
-        if (isset($parsed['title']) && $parsed['title'] !== $row->title) {
-            $set['title'] = mb_substr($parsed['title'], 0, 500);
+        $values = [];
+        $title = $parsed['title'] ?? null;
+        if ($new) {
+            $made = self::newValues($calendar, $database);
+            $title ??= $made['title'];
+            $values = $made['cells'];
+            // What the title leaves empty doesn't undo the calendar's values.
+            $parsed['cells'] = array_filter($parsed['cells'], static fn(mixed $value): bool => !Property::isEmpty($value));
         }
-        foreach ($parsed['cells'] as $property => $value) {
+        $set = [];
+        if ($title !== null && $title !== $row->title) {
+            $set['title'] = mb_substr($title, 0, 500);
+        }
+        foreach ([...$values, ...$parsed['cells']] as $property => $value) {
             if (($row->cells[$property] ?? null) !== $value) {
                 $set[Row::CELL . $property] = is_string($value) ? mb_substr($value, 0, 10_000) : $value;
             }
@@ -94,6 +134,54 @@ final readonly class EventWrites
         }
 
         return $set;
+    }
+
+    /**
+     * The cells an event made in the calendar starts with, as cellsFor() in app/src/database/query.ts makes a view's new
+     * rows: what the filter's conditions set (a ticked checkbox, an option, a text, a number, an option or a related
+     * row among others, a day), with the calendar's own values over them; and the name a filter on it sets.
+     *
+     * @return array{title: string|null, cells: array<string, mixed>}
+     */
+    private static function newValues(Calendar $calendar, Database $database): array
+    {
+        $title = null;
+        $cells = [];
+        foreach ($calendar->filters as ['column' => $key, 'op' => $op, 'value' => $value]) {
+            $column = $database->column($key);
+            if ($column === null || $column['kind'] === 'reverse') {
+                continue;
+            }
+            $type = $column['kind'] === 'title' ? 'text' : $column['property']->type;
+            if ($op === 'checked') {
+                $cells[$key] = true;
+            }
+            if ($value === null || $value === '') {
+                continue;
+            }
+            if ($op === 'is' && ($type === 'text' || $type === 'url')) {
+                if ($column['kind'] === 'title') {
+                    $title = (string) $value;
+                } else {
+                    $cells[$key] = (string) $value;
+                }
+            } elseif ($op === 'is' && $type === 'select') {
+                $cells[$key] = (string) $value;
+            } elseif ($op === 'is' && $type === 'number' && is_numeric($value)) {
+                $cells[$key] = $value + 0;
+            } elseif ($op === 'contains' && ($type === 'multiSelect' || $type === 'relation')) {
+                $cells[$key] = [(string) $value];
+            } elseif ($op === 'is' && $type === 'date') {
+                $cells[$key] = ['start' => (string) $value, 'end' => null];
+            }
+        }
+        foreach ($calendar->values as $key => $value) {
+            if ($database->property($key) !== null) {
+                $cells[$key] = $value;
+            }
+        }
+
+        return ['title' => $title, 'cells' => $cells];
     }
 
     /** @param array<string, mixed> $set */

@@ -1,0 +1,116 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Sodeli\Tests\CalDav;
+
+final class CalDavWritesTest extends CalDavTestCase
+{
+    private const string UID = '9A3E5F7B-2C1D-4E6F-8A9B-0C1D2E3F4A5B';
+
+    public function testMakesARowOfAnEventMadeThere(): void
+    {
+        $response = $this->dav('PUT', $this->calendar() . self::UID . '.ics', self::ics(self::UID, 'x Water the plants', 'DTSTART;VALUE=DATE:20261210'), ['If-None-Match' => '*']);
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+        $fields = $this->fields(self::UID);
+        self::assertSame('Water the plants', $fields['title']);
+        self::assertSame('db', $fields['parent']);
+        self::assertTrue($fields['v_done']);
+        // The calendar's filter asks for open tasks.
+        self::assertSame('open', $fields['v_status']);
+        self::assertSame(['start' => '2026-12-10', 'end' => null], $fields['v_due']);
+        self::assertIsString($fields['position']);
+        self::assertGreaterThan('c', $fields['position']);
+        self::assertSame(200, $this->dav('GET', $this->calendar() . self::UID . '.ics')->getStatusCode());
+        self::assertSame(412, $this->dav('PUT', $this->calendar() . self::UID . '.ics', self::ics(self::UID, 'Again', 'DTSTART;VALUE=DATE:20261210'), ['If-None-Match' => '*'])->getStatusCode());
+    }
+
+    public function testTheCalendarsOwnValuesWin(): void
+    {
+        $this->push([['cal', 'calendar', ['values' => ['status' => 'closed', 'done' => true, 'gone' => 'x']]]]);
+
+        $response = $this->dav('PUT', $this->calendar() . self::UID . '.ics', self::ics(self::UID, 'Tidy up', 'DTSTART;VALUE=DATE:20261210'));
+
+        self::assertSame(201, $response->getStatusCode());
+        $fields = $this->fields(self::UID);
+        self::assertSame('closed', $fields['v_status']);
+        // A title without "x" doesn't untick what the calendar ticks.
+        self::assertTrue($fields['v_done']);
+        self::assertArrayNotHasKey('v_gone', $fields);
+    }
+
+    public function testMovesARowToAnotherCalendarOfItsDatabase(): void
+    {
+        $this->push([['closed', 'calendar', [
+            'database' => 'db',
+            'name' => 'Closed tasks',
+            'filters' => [['column' => 'status', 'op' => 'is', 'value' => 'closed']],
+            'position' => 'W',
+        ]]]);
+        $closed = "/caldav/calendars/{$this->space}.closed/";
+
+        // A calendar app puts the event into the new calendar, then deletes it from the old one.
+        $put = $this->dav('PUT', "{$closed}r1.ics", self::ics('r1', 'Buy milk', 'DTSTART;VALUE=DATE:20261201'), ['If-None-Match' => '*']);
+        $delete = $this->dav('DELETE', $this->calendar() . 'r1.ics');
+
+        self::assertSame(204, $put->getStatusCode(), (string) $put->getBody());
+        self::assertSame(204, $delete->getStatusCode());
+        $fields = $this->fields('r1');
+        self::assertSame('closed', $fields['v_status']);
+        self::assertArrayNotHasKey('deleted', $fields);
+        self::assertSame('a', $fields['position']);
+        self::assertSame(200, $this->dav('GET', "{$closed}r1.ics")->getStatusCode());
+        self::assertSame(404, $this->dav('GET', $this->calendar() . 'r1.ics')->getStatusCode());
+    }
+
+    public function testMovesARowToAnotherDatabasesCalendar(): void
+    {
+        $this->push([
+            ['db2', 'page', ['title' => 'Errands', 'kind' => 'database', 'parent' => null, 'position' => 'W']],
+            ['when', 'property', ['database' => 'db2', 'name' => 'When', 'type' => 'date', 'position' => 'a']],
+            ['e1', 'page', ['title' => 'Post office', 'parent' => 'db2', 'position' => 'V', 'v_when' => ['start' => '2026-12-05', 'end' => null]]],
+            ['errands', 'calendar', ['database' => 'db2', 'name' => 'Errands', 'position' => 'V']],
+        ]);
+
+        $response = $this->dav('PUT', "/caldav/calendars/{$this->space}.errands/r1.ics", self::ics('r1', 'Buy milk', 'DTSTART;VALUE=DATE:20261202'), ['If-None-Match' => '*']);
+
+        self::assertSame(204, $response->getStatusCode(), (string) $response->getBody());
+        $fields = $this->fields('r1');
+        self::assertSame('db2', $fields['parent']);
+        self::assertSame('W', $fields['position']);
+        self::assertSame('Buy milk', $fields['title']);
+        self::assertSame(['start' => '2026-12-02', 'end' => null], $fields['v_when']);
+    }
+
+    public function testBringsARowBackFromTheTrash(): void
+    {
+        $this->push([['r1', 'page', ['deleted' => true]]]);
+
+        $response = $this->dav('PUT', $this->calendar() . 'r1.ics', self::ics('r1', 'Buy milk', 'DTSTART;VALUE=DATE:20261201'));
+
+        self::assertSame(204, $response->getStatusCode());
+        self::assertFalse($this->fields('r1')['deleted']);
+    }
+
+    public function testRefusesAnEventWhoseUidIsntItsAddress(): void
+    {
+        self::assertSame(400, $this->dav('PUT', $this->calendar() . self::UID . '.ics', self::ics('another', 'Tidy up', 'DTSTART;VALUE=DATE:20261210'))->getStatusCode());
+        self::assertSame(403, $this->dav('PUT', $this->calendar() . 'db.ics', self::ics('db', 'Not a row', 'DTSTART;VALUE=DATE:20261210'))->getStatusCode());
+    }
+
+    public function testIgnoresAlerts(): void
+    {
+        $ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:r1\r\nSUMMARY:Buy milk\r\nDTSTART;VALUE=DATE:20261201\r\n"
+            . "BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+
+        self::assertSame(204, $this->dav('PUT', $this->calendar() . 'r1.ics', $ics)->getStatusCode());
+        self::assertStringNotContainsString('VALARM', (string) $this->dav('GET', $this->calendar() . 'r1.ics')->getBody());
+    }
+
+    private static function ics(string $uid, string $summary, string $start): string
+    {
+        return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//CalDAV client 1.0//EN\r\nBEGIN:VEVENT\r\nUID:{$uid}\r\n"
+            . "DTSTAMP:20261201T080000Z\r\nSUMMARY:{$summary}\r\n{$start}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    }
+}
