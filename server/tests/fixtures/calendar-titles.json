@@ -1,0 +1,56 @@
+{
+  "about": "Events' titles both ways, for app/src/database/calendarTitle.test.ts and server/tests/CalDav/TitleTest.php alike. A template's parts are text, or a property's key ({column}); \"title\" is the row's name. renders: a row's title and cells as the event's title. parses: an event's title back into the row's name (title, absent when it stays) and cells (only those the template names).",
+  "properties": [
+    { "id": "done", "type": "checkbox", "options": [] },
+    {
+      "id": "status",
+      "type": "select",
+      "options": [
+        { "id": "o-open", "name": "Open" },
+        { "id": "o-in", "name": "In" },
+        { "id": "o-progress", "name": "In progress" },
+        { "id": "o-done", "name": "Done!" }
+      ]
+    },
+    { "id": "notes", "type": "text", "options": [] },
+    { "id": "count", "type": "number", "options": [] }
+  ],
+  "renders": [
+    { "template": [], "title": "Buy milk", "cells": {}, "summary": "Buy milk" },
+    { "template": [{ "column": "title" }], "title": "  Buy   milk ", "cells": {}, "summary": "Buy milk" },
+    { "template": [{ "column": "done" }, " ", { "column": "title" }], "title": "Buy milk", "cells": { "done": true }, "summary": "x Buy milk" },
+    { "template": [{ "column": "done" }, " ", { "column": "title" }], "title": "Buy milk", "cells": { "done": false }, "summary": "Buy milk" },
+    { "template": [{ "column": "done" }, " ", { "column": "title" }], "title": "Buy milk", "cells": {}, "summary": "Buy milk" },
+    { "template": ["[", { "column": "status" }, "] ", { "column": "title" }], "title": "Fix it", "cells": { "status": "o-progress" }, "summary": "[In progress] Fix it" },
+    { "template": ["[", { "column": "status" }, "] ", { "column": "title" }], "title": "Fix it", "cells": {}, "summary": "[] Fix it" },
+    { "template": ["[", { "column": "status" }, "] ", { "column": "title" }], "title": "Fix it", "cells": { "status": "gone" }, "summary": "[] Fix it" },
+    { "template": [{ "column": "title" }, " (", { "column": "status" }, ")"], "title": "Fix it", "cells": { "status": "o-open" }, "summary": "Fix it (Open)" },
+    { "template": [{ "column": "done" }, " ", { "column": "notes" }], "title": "Ignored", "cells": { "done": true, "notes": "Call Anna" }, "summary": "x Call Anna" },
+    { "template": [{ "column": "count" }, " ", { "column": "title" }, { "column": "missing" }], "title": "Fix it", "cells": { "count": 3 }, "summary": "Fix it" }
+  ],
+  "parses": [
+    { "template": [], "summary": " Buy milk ", "title": "Buy milk", "cells": {} },
+    { "template": [{ "column": "title" }], "summary": "Buy milk", "title": "Buy milk", "cells": {} },
+    { "template": [{ "column": "done" }, " ", { "column": "title" }], "summary": "x Buy milk", "title": "Buy milk", "cells": { "done": true } },
+    { "template": [{ "column": "done" }, " ", { "column": "title" }], "summary": "X Buy milk", "title": "Buy milk", "cells": { "done": true } },
+    { "template": [{ "column": "done" }, " ", { "column": "title" }], "summary": "✓ Buy milk", "title": "Buy milk", "cells": { "done": true } },
+    { "template": [{ "column": "done" }, " ", { "column": "title" }], "summary": "Buy milk", "title": "Buy milk", "cells": { "done": false } },
+    { "template": [{ "column": "done" }, " ", { "column": "title" }], "summary": "xylophone", "title": "xylophone", "cells": { "done": false } },
+    { "template": [{ "column": "title" }, " ", { "column": "done" }], "summary": "Buy milk x", "title": "Buy milk", "cells": { "done": true } },
+    { "template": ["[", { "column": "status" }, "] ", { "column": "title" }], "summary": "[In progress] Fix it", "title": "Fix it", "cells": { "status": "o-progress" } },
+    { "template": ["[", { "column": "status" }, "] ", { "column": "title" }], "summary": "[in] Fix it", "title": "Fix it", "cells": { "status": "o-in" } },
+    { "template": ["[", { "column": "status" }, "] ", { "column": "title" }], "summary": "[]Fix it", "title": "Fix it", "cells": { "status": null } },
+    { "template": ["[", { "column": "status" }, "] ", { "column": "title" }], "summary": "[Blocked] Fix it", "title": "[Blocked] Fix it", "cells": {} },
+    { "template": ["[", { "column": "status" }, "] ", { "column": "title" }], "summary": "Fix it", "title": "Fix it", "cells": {} },
+    { "template": [{ "column": "status" }, " ", { "column": "title" }], "summary": "In progress Fix it", "title": "Fix it", "cells": { "status": "o-progress" } },
+    { "template": [{ "column": "status" }, " ", { "column": "title" }], "summary": "Infinite loop", "title": "Infinite loop", "cells": { "status": null } },
+    { "template": [{ "column": "status" }, " ", { "column": "title" }], "summary": "open  the door", "title": "the door", "cells": { "status": "o-open" } },
+    { "template": [{ "column": "status" }, " ", { "column": "title" }], "summary": "Done! Tidy up", "title": "Tidy up", "cells": { "status": "o-done" } },
+    { "template": [{ "column": "title" }, " (", { "column": "status" }, ")"], "summary": "Fix it (Open)", "title": "Fix it", "cells": { "status": "o-open" } },
+    { "template": [{ "column": "title" }, " (", { "column": "status" }, ")"], "summary": "Fix it", "title": "Fix it", "cells": {} },
+    { "template": [{ "column": "done" }, " ", { "column": "notes" }], "summary": "✓ Call Anna", "cells": { "done": true, "notes": "Call Anna" } },
+    { "template": [{ "column": "status" }], "summary": "Open", "cells": { "status": "o-open" } },
+    { "template": [{ "column": "status" }], "summary": "Something else", "title": "Something else", "cells": {} },
+    { "template": [{ "column": "count" }, " ", { "column": "title" }], "summary": "3 Fix it", "title": "3 Fix it", "cells": {} }
+  ]
+}
