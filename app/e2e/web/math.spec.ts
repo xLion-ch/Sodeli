@@ -77,7 +77,8 @@ test("writes a formula block, shown in display style, in Markdown and as a pictu
   expect(readFileSync((await markdown.path())!, "utf8")).toContain("$$\n\\int_0^1 x^2 \\, dx = \\frac{1}{3}\n$$");
 
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const [pdf] = await Promise.all([page.waitForEvent("download"), page.locator("[data-export-pdf]").click()]);
+  await page.locator("[data-export-pdf]").click();
+  const [pdf] = await Promise.all([page.waitForEvent("download"), page.locator("[data-pdf-export-run]").click()]);
   const data = readFileSync((await pdf.path())!).toString("latin1");
   // Its picture, not its LaTeX.
   expect(data).toContain("/Subtype /Image");

@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { schema } from "../editor/schema";
 import type { EditorBlock } from "../store/blocks";
-import { clean, pdfDocument, type PdfNode, type PdfOptions } from "./pdf";
+import {
+  clean,
+  contentSize,
+  DEFAULT_LAYOUT,
+  pdfDocument,
+  type PdfNode,
+  type PdfOptions,
+  readLayout,
+  scaled,
+} from "./pdf";
 import { renderPdf } from "./pdfRender";
 import { dataUrl, opaquePng } from "./png";
 
@@ -120,6 +129,88 @@ describe("pdfDocument", () => {
     });
     const data = await renderPdf(
       pdfDocument(options([...blocks, ...every, block("n1", "numberedListItem", [text("One")])])),
+    );
+    expect(new TextDecoder().decode(data.slice(0, 5))).toBe("%PDF-");
+  });
+});
+
+describe("a PDF's layout", () => {
+  const blocks = [
+    block("par", "paragraph", [text("Text")]),
+    block("img", "image", [], { url: "sodeli-file:img", previewWidth: 4000 }),
+    block("div", "divider"),
+  ];
+
+  it("takes its paper, orientation and margins", () => {
+    const definition = pdfDocument(
+      options(blocks, { layout: { ...DEFAULT_LAYOUT, paper: "LETTER", orientation: "landscape", margins: "narrow" } }),
+    );
+    expect(definition).toMatchObject({
+      pageSize: "LETTER",
+      pageOrientation: "landscape",
+      pageMargins: [36, 36, 36, 36],
+    });
+    expect(contentSize({ ...DEFAULT_LAYOUT, paper: "LETTER", orientation: "landscape", margins: "narrow" })).toEqual({
+      width: 720,
+      height: 540,
+    });
+  });
+
+  it("zooms its content, which still fits within the margins", () => {
+    const layout = { ...DEFAULT_LAYOUT, scale: 2 };
+    const all = nodes(pdfDocument(options(blocks, { layout })).content);
+    const { width } = contentSize(layout);
+    const title = all.find((node) => node.id === "page-p1")!;
+    expect(title.fontSize).toBe(48);
+    expect(title.margin).toEqual([0, 0, 0, 24]);
+    const line = all.find((node) => node.type === "line")!;
+    expect(line.x2).toBeCloseTo(width);
+    const image = all.find((node) => node.image === PIXEL && node.width !== 64)!;
+    expect(image.width as number).toBeLessThanOrEqual(width);
+    expect((pdfDocument(options(blocks, { layout })).defaultStyle as { fontSize: number }).fontSize).toBe(21);
+  });
+
+  it("scales a table's paddings and lines, and leaves its colours", () => {
+    const node = scaled({ layout: { paddingLeft: () => 8, fillColor: () => "#fff" }, margin: [1, 2, 3, 4] }, 1.5);
+    expect(node.layout.paddingLeft()).toBe(12);
+    expect(node.layout.fillColor()).toBe("#fff");
+    expect(node.margin).toEqual([1.5, 3, 4.5, 6]);
+  });
+
+  it("leaves out page numbers and icons, and lets pages follow on, as chosen", () => {
+    const definition = pdfDocument(
+      options(blocks, { layout: { ...DEFAULT_LAYOUT, pageNumbers: false, icons: false, newSheet: false } }),
+    );
+    expect(definition.footer).toBeUndefined();
+    expect(nodes(definition.content).some((node) => node.image === PIXEL && node.width === 32)).toBe(false);
+    const content = definition.content as Record<string, unknown>[];
+    expect(content[1]!.pageBreak).toBeUndefined();
+    expect(content[1]!.margin).toEqual([0, 28, 0, 0]);
+  });
+
+  it("reads a stored layout, the default's for what isn't one", () => {
+    expect(readLayout(null)).toEqual(DEFAULT_LAYOUT);
+    expect(readLayout({ paper: "A3", orientation: "landscape", margins: "huge", scale: 9, icons: false })).toEqual({
+      ...DEFAULT_LAYOUT,
+      paper: "A3",
+      orientation: "landscape",
+      scale: 2,
+      icons: false,
+    });
+  });
+
+  it.each([
+    ["A5 landscape at twice the size", { paper: "A5", orientation: "landscape", margins: "wide", scale: 2 }],
+    ["A3 at half the size", { paper: "A3", scale: 0.5 }],
+  ] as const)("renders %s", async (_, layout) => {
+    const tall = { data: PIXEL, width: 400, height: 4000 };
+    const data = await renderPdf(
+      pdfDocument(
+        options(blocks, {
+          layout: { ...DEFAULT_LAYOUT, ...layout },
+          assets: { ...options([]).assets, image: () => tall },
+        }),
+      ),
     );
     expect(new TextDecoder().decode(data.slice(0, 5))).toBe("%PDF-");
   });

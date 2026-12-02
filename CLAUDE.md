@@ -57,4 +57,5 @@ Run the checks of every side you changed before calling work done.
 - The web app opens from its service worker's copy; a newer build waits for a reload.
 - Encryption: optional per account, a key made on the device that the server never sees; only spaces no one else is a member of, outside links and calendars. A lost key: turned off from a device that has it, or reset from a device's plaintext. Blocks' `kind` encrypted, a plaintext `task` alone. QR codes read by jsQR. Turning it on keeps pages shared by link plain, with their subpages, as calendars' databases: the server lists a space's linked pages; one below API level 2 lists none.
 - Views' filters and their rows' colours (tables and lists: the first rule a row meets) may count dates from today, as `relative` beside a null `value`, which older apps and the server let every row through; calendars' filters don't.
+- The PDF export asks first: subpages, paper, orientation, margins, size (50–200 %, the content zoomed within the margins), page numbers, icons, a sheet per page; the choices stay on the device.
 - Licence: Apache-2.0. BlockNote (MPL-2.0) and PHPMailer (LGPL-2.1) are the only copyleft dependencies.

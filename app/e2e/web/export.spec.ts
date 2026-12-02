@@ -208,3 +208,61 @@ test("imports a folder: its folders become pages, its other files are left out",
   await expect(tree.filter({ hasText: "beach" })).toHaveCount(0);
   await expect(tree.filter({ hasText: "notes.txt" })).toHaveCount(0);
 });
+
+test("exports a PDF laid out as its dialog says, which keeps the choices for the next time", async ({ page }) => {
+  await setUpAdmin(page);
+  await newPage(page, "Recipes", "Soups and stews");
+  await page.locator("[data-page]").filter({ hasText: "Recipes" }).hover();
+  await page.getByRole("button", { name: "Actions for Recipes" }).click();
+  await page.getByRole("menuitem", { name: "Add a subpage" }).click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("");
+  await page.getByRole("textbox", { name: "Title" }).fill("Soup");
+  await page.locator("[data-page]").filter({ hasText: "Recipes" }).first().getByRole("link").click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Recipes");
+
+  const dialog = page.getByRole("dialog", { name: "Export as PDF" });
+  const exportPdf = async () => {
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      dialog.getByRole("button", { name: "Export", exact: true }).click(),
+    ]);
+    await expect(dialog).toBeHidden();
+    expect(download.suggestedFilename()).toBe("Recipes.pdf");
+    return readFileSync((await download.path())!).toString("latin1");
+  };
+  const openDialog = async () => {
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await page.locator("[data-export-pdf]").click();
+    await expect(dialog).toBeVisible();
+  };
+  const sheets = (pdf: string) => pdf.match(/\/Type \/Page\b/g)?.length ?? 0;
+
+  // A4 portrait, each page on a sheet of its own, by default.
+  await openDialog();
+  await expect(dialog.getByRole("switch", { name: "Include subpages" })).toBeChecked();
+  const a4 = await exportPdf();
+  expect(sheets(a4)).toBe(2);
+  expect(a4).toContain("/MediaBox [0 0 595.28 841.89]");
+
+  // Letter, landscape, larger, the subpage following on.
+  await openDialog();
+  await dialog.getByRole("combobox", { name: "Paper size" }).click();
+  await page.getByRole("option", { name: "Letter" }).click();
+  await dialog.getByText("Landscape").click();
+  await dialog.getByRole("slider", { name: "Size" }).focus();
+  for (let step = 0; step < 4; step++) await page.keyboard.press("ArrowRight");
+  await expect(dialog.locator("[data-pdf-scale]")).toHaveText("120 %");
+  await dialog.getByRole("switch", { name: "Each page on a new sheet" }).click();
+  const letter = await exportPdf();
+  expect(sheets(letter)).toBe(1);
+  expect(letter).toContain("/MediaBox [0 0 792 612]");
+
+  // Kept for the next time; without the subpages, the switch for sheets goes.
+  await openDialog();
+  await expect(dialog.getByRole("combobox", { name: "Paper size" })).toHaveValue("Letter");
+  await expect(dialog.locator("[data-pdf-scale]")).toHaveText("120 %");
+  await dialog.getByRole("switch", { name: "Include subpages" }).click();
+  await expect(dialog.getByRole("switch", { name: "Each page on a new sheet" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+});

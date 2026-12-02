@@ -8,8 +8,8 @@ import type { MarkdownTable } from "./markdown";
 
 /**
  * Pages as a PDF: pdfmake's document definition, which pdfExport.ts hands to pdfmake on the device. Each page starts on
- * a sheet of its own, with its icon and its title, then its row properties or its database's rows,
- * then its blocks. Headings and titles are the PDF's bookmarks, and a table of contents and links to pages that are in
+ * a sheet of its own (or after the one before, as its layout says), with its icon and its title, then its row
+ * properties or its database's rows, then its blocks. Its paper, margins and scale are its layout's (PdfLayout). Headings and titles are the PDF's bookmarks, and a table of contents and links to pages that are in
  * the PDF lead to them. Text is in Roboto (pdfmake's, Latin, Greek and Cyrillic), code in Courier; emoji have no font
  * here, so a page's icon is a picture (`assets.icon`), and other emoji are left out. Colours are BlockNote's light ones.
  */
@@ -47,11 +47,82 @@ export interface PdfOptions {
   untitled: string;
   /** The document's title, in the PDF's properties. */
   title: string;
+  /** Its paper, margins, scale and what it shows; DEFAULT_LAYOUT's where not given. */
+  layout?: PdfLayout;
 }
 
-/** A4, with margins of 2 cm. */
-const MARGIN = 56;
-export const CONTENT_WIDTH = 595.28 - 2 * MARGIN;
+export const PAPERS = ["A4", "A3", "A5", "LETTER", "LEGAL"] as const;
+export type Paper = (typeof PAPERS)[number];
+
+/** The papers' sizes, portrait, in points, as pdfmake's standardPageSizes. */
+const PAPER_SIZE: Record<Paper, [number, number]> = {
+  A4: [595.28, 841.89],
+  A3: [841.89, 1190.55],
+  A5: [419.53, 595.28],
+  LETTER: [612, 792],
+  LEGAL: [612, 1008],
+};
+
+export const MARGINS = ["narrow", "normal", "wide"] as const;
+export type Margins = (typeof MARGINS)[number];
+
+/** Margins of 1.27, 2 and 3 cm, in points. */
+const MARGIN: Record<Margins, number> = { narrow: 36, normal: 56, wide: 85 };
+
+/** The scales a PDF's content may have, from half to twice its size. */
+export const SCALE_MIN = 0.5;
+export const SCALE_MAX = 2;
+
+/** How a PDF is laid out, as the export's dialog chooses it. */
+export interface PdfLayout {
+  paper: Paper;
+  orientation: "portrait" | "landscape";
+  margins: Margins;
+  /** The content's size, 1 for as it is: its text, pictures and gaps, within the margins. */
+  scale: number;
+  pageNumbers: boolean;
+  /** Pages' icons above their titles. */
+  icons: boolean;
+  /** Each page starting a sheet of its own, else after the one before. */
+  newSheet: boolean;
+}
+
+export const DEFAULT_LAYOUT: PdfLayout = {
+  paper: "A4",
+  orientation: "portrait",
+  margins: "normal",
+  scale: 1,
+  pageNumbers: true,
+  icons: true,
+  newSheet: true,
+};
+
+/** A layout as stored, its values that are one, the default's for the rest. */
+export function readLayout(value: unknown): PdfLayout {
+  const stored = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+  const flag = (key: "pageNumbers" | "icons" | "newSheet") =>
+    typeof stored[key] === "boolean" ? stored[key] : DEFAULT_LAYOUT[key];
+  return {
+    paper: PAPERS.includes(stored.paper as Paper) ? (stored.paper as Paper) : DEFAULT_LAYOUT.paper,
+    orientation: stored.orientation === "landscape" ? "landscape" : "portrait",
+    margins: MARGINS.includes(stored.margins as Margins) ? (stored.margins as Margins) : DEFAULT_LAYOUT.margins,
+    scale:
+      typeof stored.scale === "number" && Number.isFinite(stored.scale)
+        ? Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.round(stored.scale * 100) / 100))
+        : DEFAULT_LAYOUT.scale,
+    pageNumbers: flag("pageNumbers"),
+    icons: flag("icons"),
+    newSheet: flag("newSheet"),
+  };
+}
+
+/** The space within a sheet's margins, in points: its width and its height. */
+export function contentSize(layout: PdfLayout): { width: number; height: number } {
+  const [short, long] = PAPER_SIZE[layout.paper];
+  const [width, height] = layout.orientation === "portrait" ? [short, long] : [long, short];
+  const margin = MARGIN[layout.margins];
+  return { width: width - 2 * margin, height: height - 2 * margin };
+}
 
 const DIMMED = "#868e96";
 const BORDER = "#dee2e6";
@@ -59,40 +130,94 @@ const LINK = "#1c7ed6";
 const CALLOUT: Record<string, string> = { info: "#e7f5ff", tip: "#fff9db", success: "#ebfbee", warning: "#fff5f5" };
 const HEADING_SIZE = [20, 16, 14, 12, 11, 11];
 
+/**
+ * The document's definition. Its content is made as for a sheet `scale` times smaller, then every size in it (text,
+ * pictures, gaps, lines) made `scale` times larger: as if zoomed, so that it fits within the margins whatever the
+ * scale. The margins and the page numbers keep their size.
+ */
 export function pdfDocument(options: PdfOptions): Record<string, unknown> {
+  const layout = options.layout ?? DEFAULT_LAYOUT;
   const included = new Set(options.pages.map((page) => page.id));
-  const context: Context = { ...options, included, depth: 0 };
+  const size = contentSize(layout);
+  const context: Context = {
+    ...options,
+    layout,
+    included,
+    depth: 0,
+    width: size.width / layout.scale,
+    height: size.height / layout.scale,
+  };
+  const margin = MARGIN[layout.margins];
+  const content = options.pages.map((page, index) => ({
+    stack: pageContent(page, context),
+    ...(index === 0 ? {} : layout.newSheet ? { pageBreak: "before" } : { margin: [0, 28, 0, 0] }),
+  }));
   return {
-    pageSize: "A4",
-    pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN],
+    pageSize: layout.paper,
+    pageOrientation: layout.orientation,
+    pageMargins: [margin, margin, margin, margin],
     info: { title: clean(options.title), creator: "Sodeli" },
-    defaultStyle: { font: "Roboto", fontSize: 10.5, lineHeight: 1.25 },
-    footer: (current: number, count: number) => ({
-      text: `${current} / ${count}`,
-      alignment: "center",
-      fontSize: 8,
-      color: DIMMED,
-      margin: [0, 20, 0, 0],
-    }),
+    defaultStyle: { font: "Roboto", fontSize: 10.5 * layout.scale, lineHeight: 1.25 },
+    ...(layout.pageNumbers
+      ? {
+          footer: (current: number, count: number) => ({
+            text: `${current} / ${count}`,
+            alignment: "center",
+            fontSize: 8,
+            color: DIMMED,
+            margin: [0, Math.min(20, margin / 2.8), 0, 0],
+          }),
+        }
+      : {}),
     // A heading, or a database's title, last on its sheet goes onto the next, with what follows it.
     pageBreakBefore: (node: { headlineLevel?: unknown }, nodes: { getFollowingNodesOnPage: () => unknown[] }) =>
       node.headlineLevel === 1 && nodes.getFollowingNodesOnPage().length === 0,
-    content: options.pages.map((page, index) => ({
-      stack: pageContent(page, context),
-      ...(index > 0 ? { pageBreak: "before" } : {}),
-    })),
+    content: scaled(content, layout.scale),
   };
 }
 
+/** The sizes in a definition's nodes, in points, which scaled() makes larger or smaller. */
+const SIZES = new Set(["fontSize", "width", "height", "columnGap", "x1", "x2", "y1", "y2", "lineWidth"]);
+/** A table's layout's functions that answer sizes. */
+const LAYOUT_SIZES = /^(padding(Left|Right|Top|Bottom)|hLineWidth|vLineWidth)$/;
+
+/** Content with each of its sizes (SIZES, margins, tables' widths, their layouts' paddings and lines) times `by`. */
+export function scaled<T>(node: T, by: number): T {
+  if (by === 1) return node;
+  if (Array.isArray(node)) return node.map((item: unknown) => scaled(item, by)) as T;
+  if (typeof node !== "object" || node === null) return node;
+  const times = (value: unknown) => (typeof value === "number" ? value * by : value);
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (SIZES.has(key) && typeof value === "number") result[key] = value * by;
+    else if ((key === "margin" || key === "widths") && Array.isArray(value)) result[key] = value.map(times);
+    else if (key === "layout" && typeof value === "object" && value !== null) {
+      result[key] = Object.fromEntries(
+        Object.entries(value).map(([name, answer]) => [
+          name,
+          typeof answer === "function" && LAYOUT_SIZES.test(name)
+            ? (...args: unknown[]) => times((answer as (...args: unknown[]) => unknown)(...args))
+            : answer,
+        ]),
+      );
+    } else result[key] = typeof value === "string" ? value : scaled(value, by);
+  }
+  return result as T;
+}
+
 interface Context extends PdfOptions {
+  layout: PdfLayout;
   included: Set<string>;
   depth: number;
+  /** The width and the height content has, in points before it's scaled. */
+  width: number;
+  height: number;
 }
 
 function pageContent(page: PdfPage, context: Context): PdfNode[] {
   const { snapshot } = page;
   const nodes: PdfNode[] = [];
-  const icon = snapshot.icon ? context.assets.icon(snapshot.icon) : undefined;
+  const icon = snapshot.icon && context.layout.icons ? context.assets.icon(snapshot.icon) : undefined;
   if (icon) nodes.push({ image: icon.data, width: 32, height: 32, margin: [0, 0, 0, 4] });
   const title = clean(snapshot.title).trim() || context.untitled;
   nodes.push({
@@ -214,7 +339,7 @@ function blockNode(block: EditorBlock, context: BlockContext, number: number): P
     case "divider":
       return withChildren(
         {
-          canvas: [{ type: "line", x1: 0, y1: 0, x2: CONTENT_WIDTH, y2: 0, lineWidth: 0.75, lineColor: BORDER }],
+          canvas: [{ type: "line", x1: 0, y1: 0, x2: context.width, y2: 0, lineWidth: 0.75, lineColor: BORDER }],
           margin: [0, 8, 0, 8],
         },
         block,
@@ -273,8 +398,8 @@ function blockNode(block: EditorBlock, context: BlockContext, number: number): P
         ? {
             image: image.data,
             // Drawn at 3× a 20px font: a fifth of it is a 12pt one, as wide as a line at most.
-            width: image.width * Math.min(1 / 5, CONTENT_WIDTH / image.width),
-            height: image.height * Math.min(1 / 5, CONTENT_WIDTH / image.width),
+            width: image.width * Math.min(1 / 5, context.width / image.width),
+            height: image.height * Math.min(1 / 5, context.width / image.width),
             alignment: "center",
             margin: [0, 2, 0, 8],
           }
@@ -351,11 +476,12 @@ function fileNode(block: EditorBlock, context: BlockContext): PdfNode | null {
   const image = block.type === "image" ? context.assets.image(url) : undefined;
   const below = caption === "" ? [] : [{ text: caption, fontSize: 9, color: DIMMED, margin: [0, 3, 0, 0] }];
   if (image) {
-    const shown = typeof block.props.previewWidth === "number" ? block.props.previewWidth * 0.75 : CONTENT_WIDTH;
+    const shown = typeof block.props.previewWidth === "number" ? block.props.previewWidth * 0.75 : context.width;
     const alignment = String(block.props.textAlignment ?? "left");
     return {
       stack: [
-        picture(image, Math.min(shown, CONTENT_WIDTH), 600, { alignment }),
+        // At most three quarters of a sheet high, so that it always fits on one, with its caption.
+        picture(image, Math.min(shown, context.width), Math.min(600, context.height * 0.75), { alignment }),
         ...below.map((line) => ({ ...line, alignment })),
       ],
       margin: [0, 4, 0, 8],

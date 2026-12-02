@@ -21,7 +21,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { parseIcon } from "../components/pageIcons";
 import { mathMarkup } from "../editor/math";
-import { pdfDocument, type PdfImage, type PdfPage } from "./pdf";
+import { DEFAULT_LAYOUT, pdfDocument, type PdfImage, type PdfLayout, type PdfPage } from "./pdf";
 import { renderPdf } from "./pdfRender";
 import { dataUrl, opaquePng } from "./png";
 
@@ -29,7 +29,7 @@ import { dataUrl, opaquePng } from "./png";
  * The PDF export, from the local store, so that it works offline: one page, or a page with its subpages (a database's
  * rows among them), one after the other in the sidebar's order. Their images come from the device, or are fetched
  * from the server first and kept, as for the Markdown export; one that can't be had shows as its name. Inline
- * databases show their rows.
+ * databases show their rows. The layout is the export dialog's.
  */
 export async function exportPdf(
   store: LocalStore,
@@ -38,6 +38,7 @@ export async function exportPdf(
   subpages: boolean,
   texts: ExportTexts,
   server?: Pick<SyncServer, "downloadFile">,
+  layout: PdfLayout = DEFAULT_LAYOUT,
 ): Promise<Export | null> {
   const pages = await listPages(store, space);
   const node = find(pageTree(pages), page);
@@ -55,7 +56,7 @@ export async function exportPdf(
     if (image) images.set(`sodeli-file:${id}`, image);
   }
   const icons = new Map<string, PdfImage>();
-  for (const snapshot of pageSnapshots.values()) {
+  for (const snapshot of layout.icons ? pageSnapshots.values() : []) {
     if (snapshot.icon && !icons.has(snapshot.icon)) {
       const image = await iconPicture(snapshot.icon);
       if (image) icons.set(snapshot.icon, image);
@@ -101,6 +102,7 @@ export async function exportPdf(
     },
     untitled: texts.untitled,
     title: titleOf(node.id),
+    layout,
   });
   const data = await renderPdf(definition);
   return { name: `${safeName(node.title, texts.untitled)}.pdf`, type: "application/pdf", data };

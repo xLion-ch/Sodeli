@@ -253,7 +253,8 @@ test("exports a page with a table of contents and an image as a PDF, offline too
 
   await page.route("**/api/**", (route) => route.abort());
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("[data-export-pdf]").click()]);
+  await page.locator("[data-export-pdf]").click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("[data-pdf-export-run]").click()]);
 
   expect(download.suggestedFilename()).toBe("Album.pdf");
   const pdf = readFileSync((await download.path())!).toString("latin1");

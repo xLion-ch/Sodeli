@@ -15,7 +15,6 @@ import {
   Title,
 } from "@mantine/core";
 import {
-  IconAlertTriangle,
   IconChevronLeft,
   IconChevronRight,
   IconDownload,
@@ -29,10 +28,11 @@ import {
 } from "@tabler/icons-react";
 import { useDisclosure } from "@mantine/hooks";
 import { Link, useParams, useRouterState } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { History } from "../components/History";
 import { FileProblemAlert } from "../components/FileProblemAlert";
 import { PageLock } from "../components/encryption/PageLock";
+import { PdfExportDialog } from "../components/PdfExportDialog";
 import { FavoriteButton } from "../components/FavoriteButton";
 import { TitleIcon } from "../components/TitleIcon";
 import { PageIcon } from "../components/PageIcon";
@@ -64,23 +64,10 @@ export function PageScreen() {
   const [historyOpened, { open: openHistory, close: closeHistory }] = useDisclosure();
   const [linksOpened, { open: openLinks, close: closeLinks }] = useDisclosure();
   const exporter = useExport();
-  const [pdf, setPdf] = useState<"busy" | "failed" | null>(null);
-  const exportPdf = useCallback(
-    (subpages: boolean) => {
-      setPdf("busy");
-      exporter.pdf(space, id, subpages).then(
-        () => setPdf(null),
-        (error: unknown) => {
-          console.error(error);
-          setPdf("failed");
-        },
-      );
-    },
-    [exporter, space, id],
-  );
-  // The desktop menu's File › Export as PDF…, or Mod+Shift+P: this page, with its subpages.
-  useEffect(() => desktop?.onExport((format) => format === "pdf" && exportPdf(true)), [exportPdf]);
-  useShortcut("exportPdf", () => exportPdf(true));
+  const [pdfOpened, { open: openPdf, close: closePdf }] = useDisclosure();
+  // The desktop menu's File › Export as PDF…, or Mod+Shift+P: the PDF's dialog, for this page.
+  useEffect(() => desktop?.onExport((format) => format === "pdf" && openPdf()), [openPdf]);
+  useShortcut("exportPdf", openPdf);
   useShortcut("history", openHistory);
   const store = useStore();
   const role = useSpaceRole(space);
@@ -140,7 +127,7 @@ export function PageScreen() {
           <Menu position="bottom-end" withArrow>
             <Menu.Target>
               <Tooltip label={t("export.title")} withArrow>
-                <ActionIcon variant="default" aria-label={t("export.title")} loading={pdf === "busy"}>
+                <ActionIcon variant="default" aria-label={t("export.title")}>
                   <IconDownload size={18} />
                 </ActionIcon>
               </Tooltip>
@@ -161,14 +148,9 @@ export function PageScreen() {
               </Menu.Item>
               <Menu.Divider />
               <Menu.Label>{t("export.pdf")}</Menu.Label>
-              <Menu.Item leftSection={<IconFileTypePdf size={16} />} onClick={() => exportPdf(false)} data-export-pdf>
-                {t("export.page")}
+              <Menu.Item leftSection={<IconFileTypePdf size={16} />} onClick={openPdf} data-export-pdf>
+                {t("pdf.menu")}
               </Menu.Item>
-              {state.subpages && (
-                <Menu.Item leftSection={<IconFolder size={16} />} onClick={() => exportPdf(true)}>
-                  {t("export.withSubpages")}
-                </Menu.Item>
-              )}
             </Menu.Dropdown>
           </Menu>
           {!state.trashed && <FavoriteButton space={space} page={id} />}
@@ -186,6 +168,7 @@ export function PageScreen() {
           </Tooltip>
         </Group>
       </Group>
+      <PdfExportDialog opened={pdfOpened} onClose={closePdf} space={space} page={id} hasSubpages={state.subpages} />
       <ShareLinks space={space} page={id} editable={canEdit} opened={linksOpened} onClose={closeLinks} />
       <History
         space={space}
@@ -212,17 +195,6 @@ export function PageScreen() {
           {state.trashed && <TrashedNotice page={state.page} editable={canEdit} />}
           {/* Keyed apart from TitleInput, its sibling: two children with one key make React lose track of them. */}
           <FileProblemAlert key={`file-problem:${state.page.id}`} />
-          {pdf === "failed" && (
-            <Alert
-              color="red"
-              icon={<IconAlertTriangle />}
-              withCloseButton
-              closeButtonLabel={t("files.dismiss")}
-              onClose={() => setPdf(null)}
-            >
-              {t("export.pdfFailed")}
-            </Alert>
-          )}
           <Group gap="sm" wrap="nowrap" align="center">
             <TitleIcon page={state.page} editable={editable} />
             <TitleInput

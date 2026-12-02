@@ -96,6 +96,8 @@ test("the menu's Export as Markdown… and Export as PDF… save the page where 
       const items = Menu.getApplicationMenu()!.items.flatMap((menu) => menu.submenu?.items ?? []);
       items.find((item) => item.label === "Export as &PDF…")!.click(undefined, BrowserWindow.getAllWindows()[0]);
     });
+    // Its dialog first, then the save dialog.
+    await page.locator("[data-pdf-export-run]").click();
     await expect.poll(() => fs.existsSync(pdf) && fs.readFileSync(pdf).subarray(0, 5).toString()).toBe("%PDF-");
   } finally {
     await app.close();

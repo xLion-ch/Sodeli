@@ -5,6 +5,7 @@ import { apiServer } from "../store/apiServer";
 import { listSpaces } from "../store/spaces";
 import { useStore } from "../store/useStore";
 import { exportEverything, exportPage } from "./exportPages";
+import type { PdfLayout } from "./pdf";
 import { exportPdf } from "./pdfExport";
 import { saveExport } from "./save";
 
@@ -12,8 +13,8 @@ import { saveExport } from "./save";
 export function useExport(): {
   page: (space: string, page: string, subpages: boolean) => Promise<void>;
   everything: () => Promise<void>;
-  /** A page as a PDF, with its subpages or without. It throws when the PDF couldn't be made. */
-  pdf: (space: string, page: string, subpages: boolean) => Promise<void>;
+  /** A page as a PDF, with its subpages or without, laid out so. It throws when the PDF couldn't be made. */
+  pdf: (space: string, page: string, subpages: boolean, layout: PdfLayout) => Promise<void>;
 } {
   const store = useStore();
   const texts = {
@@ -43,8 +44,8 @@ export function useExport(): {
   );
 
   const pdf = useCallback(
-    async (space: string, page: string, subpages: boolean) => {
-      const file = await exportPdf(store, space, page, subpages, texts, apiServer);
+    async (space: string, page: string, subpages: boolean, layout: PdfLayout) => {
+      const file = await exportPdf(store, space, page, subpages, texts, apiServer, layout);
       if (file) await saveExport(file);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
