@@ -33,6 +33,6 @@ test("opens the same actions as the dots by a right-click: pages, tabs and datab
   await page.locator("[data-database-table] tbody tr").last().getByRole("textbox", { name: "Name" }).fill("Carrots");
   await page.keyboard.press("Enter");
   await page.locator('[data-database-table] tr[data-row="Carrots"] td').first().click({ button: "right" });
-  await menu.getByRole("menuitem", { name: "Open as page" }).click();
+  await menu.getByRole("menuitem", { name: "Open as a page" }).click();
   await expect(title).toHaveValue("Carrots");
 });

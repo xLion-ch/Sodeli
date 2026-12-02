@@ -58,7 +58,7 @@ test("installs a server step by step, then makes its admin", async ({ page }) =>
   await page.getByLabel("Password", { exact: true }).fill("wrong");
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await page.getByRole("button", { name: "Check the connection" }).click();
-  await expect(page.locator("[data-database-result]")).toContainText("Can’t connect");
+  await expect(page.locator("[data-database-result]")).toContainText("Can't connect");
   await page.getByLabel("Password", { exact: true }).fill(database.password);
   await page.getByRole("button", { name: "Check the connection" }).click();
   // reset-database.php migrated it: Sodeli's tables, which the installation keeps.
@@ -84,5 +84,5 @@ test("installs a server step by step, then makes its admin", async ({ page }) =>
 
   // In a repository's server/, the settings say it doesn't update itself.
   await page.goto(`${URL}/settings`);
-  await expect(page.getByText("This server runs from a repository: it doesn’t update itself.")).toBeVisible();
+  await expect(page.getByText("This server runs from a repository: it doesn't update itself.")).toBeVisible();
 });

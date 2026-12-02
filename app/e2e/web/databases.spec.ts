@@ -60,7 +60,7 @@ test("makes a database with typed properties and rows, which another device gets
 
   // A row opens as a page, with its properties above its blocks.
   await tulips.getByRole("button", { name: "Actions for Plant tulips" }).click();
-  await page.getByRole("menuitem", { name: "Open as page" }).click();
+  await page.getByRole("menuitem", { name: "Open as a page" }).click();
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Plant tulips");
   const properties = page.locator("[data-row-properties]");
   await expect(properties.getByText("Doing")).toBeVisible();
@@ -86,7 +86,7 @@ test("adds a property on a row's page, and changes its settings there", async ({
   await addRow(page, "Plant tulips");
   const row = page.locator('[data-database-table] tbody tr[data-row="Plant tulips"]');
   await row.getByRole("button", { name: "Actions for Plant tulips" }).click();
-  await page.getByRole("menuitem", { name: "Open as page" }).click();
+  await page.getByRole("menuitem", { name: "Open as a page" }).click();
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Plant tulips");
 
   // A database without properties still offers to add one on a row's page.
@@ -174,7 +174,7 @@ test("keeps images and files in cells, shown as pictures and names, on another d
 
   // On the row's page, larger.
   await row.getByRole("button", { name: "Actions for Tulips" }).click();
-  await page.getByRole("menuitem", { name: "Open as page" }).click();
+  await page.getByRole("menuitem", { name: "Open as a page" }).click();
   await expect(page.locator("[data-row-properties] [data-cell-images] img")).toHaveAttribute("alt", "tulips.png");
   await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
 
@@ -407,7 +407,7 @@ test("keeps a row's versions with its properties, and restores them", async ({ p
   const row = page.locator('[data-database-table] tbody tr[data-row="Plant tulips"]');
   await row.getByRole("textbox", { name: "Status" }).fill("Doing");
   await row.getByRole("button", { name: "Actions for Plant tulips" }).click();
-  await page.getByRole("menuitem", { name: "Open as page" }).click();
+  await page.getByRole("menuitem", { name: "Open as a page" }).click();
   const status = page.locator("[data-row-properties]").getByRole("textbox", { name: "Status" });
   await expect(status).toHaveValue("Doing");
   await page.waitForTimeout(500);
@@ -471,7 +471,7 @@ test("moves properties and the rows' names by dragging them: headers, the view's
   // On a row's page, by their names.
   const row = page.locator('[data-database-table] tbody tr[data-row="Plant tulips"]');
   await row.getByRole("button", { name: "Actions for Plant tulips" }).click();
-  await page.getByRole("menuitem", { name: "Open as page" }).click();
+  await page.getByRole("menuitem", { name: "Open as a page" }).click();
   const properties = page.locator("[data-row-properties] [data-property-name]");
   await expect(properties).toHaveText(["Estimate", "State", "Due"]);
   await properties
@@ -626,7 +626,7 @@ test("shows a row's empty properties on its page as dashes", async ({ page }) =>
   await addRow(page, "Plant tulips");
   const row = page.locator('[data-database-table] tbody tr[data-row="Plant tulips"]');
   await row.getByRole("button", { name: "Actions for Plant tulips" }).click();
-  await page.getByRole("menuitem", { name: "Open as page" }).click();
+  await page.getByRole("menuitem", { name: "Open as a page" }).click();
 
   const properties = page.locator("[data-row-properties]");
   await expect(properties.getByRole("button", { name: "Status", exact: true })).toHaveText("—");

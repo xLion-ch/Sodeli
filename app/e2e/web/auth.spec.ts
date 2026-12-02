@@ -8,7 +8,7 @@ test("a fresh server sets up its admin with the install code", async ({ page }) 
   await expect(page).toHaveURL(/\/setup$/);
   await page.getByLabel("Install code").fill("not the code");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText("This isn’t the code in var/install-code.")).toBeVisible();
+  await expect(page.getByText("This isn't the code in var/install-code.")).toBeVisible();
 
   await enterInstallCode(page);
   await page.getByLabel("Name").fill(ADMIN.name);
