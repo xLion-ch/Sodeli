@@ -75,6 +75,7 @@ Run the checks of every side you changed before calling work done.
 - Databases: pages of kind `database`, rows as pages, a field per cell; properties and views as records.
 - Read-only and editable links, backups made and restored by the app, Markdown both ways, the PDF by pdfmake on the device.
 - Reminders by hand-written Web Push and by email through PHPMailer; an outside cron calls `/api/reminders/run`.
+- Rows as tasks: a date property may make its rows with a date tasks, done by a checkbox property it names (none: never done), and reminding at their start (a day at 9:00). The device keeps the row's `remindAt`, also after pulling others' changes.
 - Keyboard shortcuts: "Mod" is Cmd on Apple systems, Ctrl elsewhere; the desktop menu owns the keys it lists.
 - Calendars: virtual calendars by CalDAV, written by hand at `/caldav/`, for any CalDAV client. A database's rows are events, edited and created there as rows, through calendar passwords that are valid for CalDAV alone.
 - Licence: Apache-2.0, as PDFLion's. BlockNote (MPL-2.0) and PHPMailer (LGPL-2.1) are the only copyleft dependencies, and theirs binds only their own code.

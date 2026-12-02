@@ -3,6 +3,7 @@ import { fileIdOf } from "./files";
 import { newId } from "./ids";
 import { isTrashed, listPages, type Page } from "./pages";
 import { compare, POSITION, positionBetween } from "./position";
+import { refreshRowReminders } from "./rowTasks";
 import type { LocalStore } from "./store";
 
 /**
@@ -53,6 +54,12 @@ export interface Property {
   target: string | null;
   /** A relation's name in its target database, which shows it in reverse; null if it doesn't. */
   reverse: string | null;
+  /** Whether a date's rows are tasks, on their date: in the list of tasks (store/tasks.ts). */
+  tasks: boolean;
+  /** For a date's rows as tasks: the checkbox property that marks one done, or null for none. */
+  done: string | null;
+  /** For a date's rows as tasks: whether those not done remind of themselves at their start (store/rowTasks.ts). */
+  remind: boolean;
 }
 
 /**
@@ -154,7 +161,7 @@ export function isEmpty(value: CellValue): boolean {
 }
 
 function toProperty(record: StoredRecord): Property {
-  const { database, name, type, position, deleted, options, target, reverse } = record.fields;
+  const { database, name, type, position, deleted, options, target, reverse, tasks, done, remind } = record.fields;
   return {
     id: record.id,
     space: record.space,
@@ -166,6 +173,9 @@ function toProperty(record: StoredRecord): Property {
     options: Array.isArray(options) ? options.filter(isOption) : [],
     target: typeof target === "string" ? target : null,
     reverse: typeof reverse === "string" ? reverse : null,
+    tasks: tasks === true,
+    done: typeof done === "string" ? done : null,
+    remind: remind === true,
   };
 }
 
@@ -322,6 +332,8 @@ export async function setCell(
   await store.write(space, row, "page", {
     [cellField(property)]: typeof value === "string" ? value.slice(0, TEXT_MAX) : value,
   });
+  // A date or a checkbox may change when the row reminds of itself.
+  await refreshRowReminders(store, { space, row });
 }
 
 /**
@@ -366,7 +378,9 @@ export async function updateProperty(
   store: LocalStore,
   space: string,
   id: string,
-  set: Partial<Pick<Property, "name" | "type" | "options" | "target" | "reverse" | "deleted">>,
+  set: Partial<
+    Pick<Property, "name" | "type" | "options" | "target" | "reverse" | "deleted" | "tasks" | "done" | "remind">
+  >,
 ): Promise<void> {
   const fields: Record<string, unknown> = { ...set };
   if (typeof set.name === "string") fields.name = set.name.slice(0, PROPERTY_NAME_MAX);
@@ -374,6 +388,10 @@ export async function updateProperty(
   if (set.options)
     fields.options = set.options.map((option) => ({ ...option, name: option.name.slice(0, OPTION_NAME_MAX) }));
   await store.write(space, id, "property", fields);
+  if (["type", "deleted", "tasks", "done", "remind"].some((key) => key in set)) {
+    const database = (await store.get(space, id))?.fields.database;
+    if (typeof database === "string") await refreshRowReminders(store, { space, database });
+  }
 }
 
 /** The key of the rows' titles among a database's columns (database/columns.ts), which moves as properties do. */

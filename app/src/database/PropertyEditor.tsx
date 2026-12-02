@@ -69,6 +69,7 @@ function OwnPropertyEditor({ data, property }: { data: DatabaseData; property: P
       />
       {(property.type === "select" || property.type === "multiSelect") && <OptionsEditor property={property} />}
       {property.type === "relation" && <RelationEditor data={data} property={property} />}
+      {property.type === "date" && <TasksEditor data={data} property={property} />}
       <Divider />
       <Group gap={4} justify="space-between">
         <Group gap={4}>
@@ -218,6 +219,50 @@ function OptionName({ name, onSave }: { name: string; onSave: (name: string) => 
       }}
       style={{ flex: 1 }}
     />
+  );
+}
+
+/**
+ * Whether a date's rows are tasks (store/rowTasks.ts): in the list of tasks, done by a checkbox property, and reminding
+ * at their start.
+ */
+function TasksEditor({ data, property }: { data: DatabaseData; property: Property }) {
+  const store = useStore();
+  const update = (set: Parameters<typeof updateProperty>[3]) =>
+    void updateProperty(store, property.space, property.id, set);
+  const checkboxes = data.properties.filter((other) => other.type === "checkbox");
+  return (
+    <Stack gap="xs">
+      <Switch
+        size="xs"
+        label={t("database.asTasks")}
+        description={t("database.asTasksHint")}
+        checked={property.tasks}
+        onChange={(event) => update({ tasks: event.currentTarget.checked })}
+      />
+      {property.tasks && (
+        <>
+          <Select
+            size="xs"
+            label={t("database.doneBy")}
+            data={[
+              { value: "", label: t("database.doneByNone") },
+              ...checkboxes.map((other) => ({ value: other.id, label: other.name || t("database.unnamed") })),
+            ]}
+            value={checkboxes.some((other) => other.id === property.done) ? property.done : ""}
+            allowDeselect={false}
+            comboboxProps={{ withinPortal: false }}
+            onChange={(done) => update({ done: done || null })}
+          />
+          <Switch
+            size="xs"
+            label={t("database.remindAtStart")}
+            checked={property.remind}
+            onChange={(event) => update({ remind: event.currentTarget.checked })}
+          />
+        </>
+      )}
+    </Stack>
   );
 }
 

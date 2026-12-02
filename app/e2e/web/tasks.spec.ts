@@ -177,3 +177,58 @@ test("tells about the server, the spaces, the shortcuts and the licences from th
   await expect(licenses).toContainText("BlockNote by TypeCell (MPL-2.0)");
   await expect(licenses).toContainText("pdfmake includes");
 });
+
+test("lists a database's rows with a date as tasks where the date says so, done by a checkbox", async ({ page }) => {
+  await setUpAdmin(page);
+  const before = page.url();
+  await page.getByRole("button", { name: "New database" }).click();
+  await expect(page).not.toHaveURL(before);
+  await page.getByRole("textbox", { name: "Title" }).fill("Meetings");
+  for (const [name, type] of [
+    ["When", "Date"],
+    ["Held", "Checkbox"],
+  ]) {
+    await page.getByRole("button", { name: "Add a property" }).click();
+    const dropdown = page.locator(".mantine-Popover-dropdown");
+    await dropdown.getByRole("textbox", { name: "Name" }).fill(name!);
+    await dropdown.getByRole("combobox", { name: "Type" }).click();
+    await page.getByRole("option", { name: type, exact: true }).click();
+    await expect(page.getByRole("listbox")).toBeHidden();
+    await dropdown.getByRole("textbox", { name: "Name" }).press("Escape");
+    await expect(dropdown).toHaveCount(0);
+  }
+  const rows = page.locator("[data-database-table] tbody tr");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await rows.first().getByRole("textbox", { name: "Name" }).fill("Planning");
+  const planning = page.locator('[data-database-table] tbody tr[data-row="Planning"]');
+  await planning.getByRole("button", { name: "When" }).click();
+  await page.locator(".mantine-DatePicker-day[data-today]").click();
+  await page.keyboard.press("Escape");
+
+  // The date's settings: its rows are tasks, done once "Held" is ticked, reminding at their start.
+  await page.getByRole("button", { name: "Settings of When" }).click();
+  const tasks = page.getByRole("switch", { name: "Rows are tasks" });
+  await tasks.click({ force: true });
+  await expect(tasks).toBeChecked();
+  await page.getByRole("combobox", { name: "Done when ticked" }).click();
+  await page.getByRole("option", { name: "Held" }).click();
+  const remind = page.getByRole("switch", { name: "Remind at the start" });
+  await remind.click({ force: true });
+  await expect(remind).toBeChecked();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("link", { name: "Tasks" }).click();
+  const listed = page.locator("[data-tasks] [data-task]");
+  await expect(listed).toHaveCount(1);
+  await expect(listed.first()).toContainText("Planning");
+  await expect(listed.first()).toContainText("Meetings");
+  await expect(listed.first().locator("[data-due-state]")).toHaveAttribute("data-due-state", "today");
+  await page.getByRole("checkbox", { name: "Planning" }).click();
+  await expect(listed).toHaveCount(0);
+
+  // Ticked in the database too; the row opens from its task.
+  await page.getByText("Done", { exact: true }).click();
+  await listed.first().getByRole("link", { name: "Planning" }).click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Planning");
+  await expect(page.locator("[data-row-properties]").getByRole("checkbox", { name: "Held" })).toBeChecked();
+});

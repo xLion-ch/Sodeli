@@ -25,7 +25,7 @@ export function startDesktopReminders(store: LocalStore): () => void {
     const now = Date.now();
     const seen = readSeen(key, now);
     for (const task of await listTasks(store)) {
-      if (task.checked || task.due === null) continue;
+      if (task.checked || task.due === null || !task.remind) continue;
       const at = remindAt(task.due);
       const id = `${task.space}/${task.id}/${at}`;
       if (at > now || at < now - LATE || seen[id] !== undefined) continue;
@@ -34,7 +34,7 @@ export function startDesktopReminders(store: LocalStore): () => void {
       void notify({
         title: task.text || title,
         body: task.text ? title : "",
-        path: `/spaces/${task.space}/pages/${task.page.id}`,
+        path: `/spaces/${task.space}/pages/${task.row?.page.id ?? task.page.id}`,
       }).catch(() => {});
     }
     write(key, JSON.stringify(seen));

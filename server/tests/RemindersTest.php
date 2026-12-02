@@ -117,6 +117,26 @@ final class RemindersTest extends DatabaseTestCase
         self::assertSame(['task2'], $this->column('SELECT record_id FROM reminders'));
     }
 
+    public function testSendsADueRowWithItsTitle(): void
+    {
+        $this->subscribe();
+        $now = (int) floor(microtime(true) * 1000);
+        $this->push([
+            self::change('c1', 'db1', 1, ['title' => 'Meetings', 'parent' => null, 'kind' => 'database'], 'page'),
+            self::change('c2', 'row1', 2, ['title' => 'Planning', 'parent' => 'db1', 'remindAt' => $now - 1000], 'page'),
+            self::change('c3', 'row2', 3, ['title' => 'Review', 'parent' => 'db1', 'remindAt' => $now + 3_600_000], 'page'),
+        ]);
+        self::assertSame(['reminders' => 1, 'sent' => 1, 'failed' => 0, 'emailed' => 0], $this->runReminders());
+        self::assertSame(
+            ['title' => 'Planning', 'body' => '', 'url' => "/spaces/{$this->space}/pages/row1", 'tag' => "{$this->space}:row1"],
+            json_decode($this->decrypt($this->transport->sent[0]['body']), true),
+        );
+
+        // Done, the device takes its time away, and it's gone.
+        $this->push([self::change('c4', 'row2', 4, ['remindAt' => null], 'page')]);
+        self::assertSame(['row1'], $this->column('SELECT record_id FROM reminders'));
+    }
+
     public function testLeavesOutLateRemindersPagesInTheTrashAndGoneSubscriptions(): void
     {
         $this->subscribe();

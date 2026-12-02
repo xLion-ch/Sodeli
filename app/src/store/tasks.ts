@@ -1,15 +1,25 @@
 import { addDays, dayOf, hasTime, instant } from "../database/dates";
+import { cellsOf, listProperties, setCell } from "./databases";
 import { dueIn, remindAtOf } from "./due";
 import { isTrashed, listPages, type Page } from "./pages";
+import { isTaskDate, rowDate, rowDone } from "./rowTasks";
 import { blockText } from "./search";
 import type { LocalStore } from "./store";
 
-/** A task: a check list item, on a page of one of the account's spaces, outside the trash. */
+/**
+ * A task: a check list item, on a page of one of the account's spaces, outside the trash; or a database's row with a
+ * date in a property whose rows are tasks (store/rowTasks.ts).
+ */
 export interface Task {
   space: string;
-  /** Its block's id. */
+  /** Its block's id, or its row's and its date property's: "row:property". */
   id: string;
+  /** The page it's on: a check list item's, a row's database. */
   page: Page;
+  /** A row's: the row, its date's property and the checkbox property that marks it done, if any. */
+  row?: { page: Page; property: string; done: string | null };
+  /** Whether it reminds of itself when it's due: a check list item does, a row as its property says. */
+  remind: boolean;
   text: string;
   checked: boolean;
   /** Its due date (store/due.ts), or null. */
@@ -25,7 +35,9 @@ export async function listTasks(store: LocalStore): Promise<Task[]> {
     const blocks = (await store.list(space.id, "block")).filter(
       (block) => block.fields.kind === "checkListItem" && block.fields.deleted !== true,
     );
-    if (blocks.length === 0) continue;
+    const properties = (await listProperties(store, space.id)).filter((property) => !property.deleted);
+    const dates = properties.filter(isTaskDate);
+    if (blocks.length === 0 && dates.length === 0) continue;
     const pages = await listPages(store, space.id);
     const byId = new Map(pages.map((page) => [page.id, page]));
     const trashed = new Map<string, boolean>();
@@ -42,11 +54,45 @@ export async function listTasks(store: LocalStore): Promise<Task[]> {
         text: blockText(block.fields.content).trim(),
         checked: props.checked === true,
         due: dueIn(block.fields.content),
+        remind: true,
         editable: space.role !== "reader",
       });
     }
+    const records =
+      dates.length === 0 ? new Map() : new Map((await store.list(space.id, "page")).map((r) => [r.id, r]));
+    for (const property of dates) {
+      const database = byId.get(property.database);
+      if (!database || database.kind !== "database" || isTrashed(pages, database.id)) continue;
+      const ofDatabase = properties.filter((other) => other.database === property.database);
+      const done = ofDatabase.find((other) => other.id === property.done && other.type === "checkbox") ?? null;
+      for (const page of pages) {
+        if (page.parent !== database.id || page.deleted) continue;
+        const record = records.get(page.id);
+        if (!record) continue;
+        const cells = cellsOf(record);
+        const date = rowDate(property, cells);
+        if (date === null) continue;
+        tasks.push({
+          space: space.id,
+          id: `${page.id}:${property.id}`,
+          page: database,
+          row: { page, property: property.id, done: done?.id ?? null },
+          text: page.title.trim(),
+          checked: rowDone(property, ofDatabase, cells),
+          due: date.start,
+          remind: property.remind,
+          editable: space.role !== "reader" && done !== null,
+        });
+      }
+    }
   }
   return tasks;
+}
+
+/** Checks a task or unchecks it: a check list item as the editor does, a row by its checkbox property. */
+export async function checkTask(store: LocalStore, task: Task, checked: boolean): Promise<void> {
+  if (!task.row) return setTaskChecked(store, task.space, task.id, checked);
+  if (task.row.done !== null) await setCell(store, task.space, task.row.page.id, task.row.done, checked);
 }
 
 /** Checks a task or unchecks it, as the editor does: its props, and its reminder with them. */

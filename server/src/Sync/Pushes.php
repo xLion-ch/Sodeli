@@ -8,7 +8,7 @@ use Sodeli\Push\Reminders;
 
 /**
  * A push of changes into a space, and what follows from it: the file trash looks at the files those records used and
- * use now, pages deleted for good lose their versions, and tasks' reminders follow their blocks. For a device's push
+ * use now, pages deleted for good lose their versions, and tasks' reminders follow their blocks and rows. For a device's push
  * (ChangesAction) and an editable link's (SharedChangesAction) alike.
  */
 final readonly class Pushes
@@ -42,7 +42,7 @@ final readonly class Pushes
         $this->trash->purge();
         $this->reminders->recordsChanged($spaceId, array_values(array_map(
             static fn(Change $change): string => $change->record,
-            array_filter($changes, static fn(Change $change): bool => $change->type === 'block'),
+            array_filter($changes, static fn(Change $change): bool => $change->type === 'block' || $change->type === 'page'),
         )));
 
         return $stored;

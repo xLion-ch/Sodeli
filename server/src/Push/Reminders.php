@@ -6,7 +6,8 @@ namespace Sodeli\Push;
 
 /**
  * Tasks' reminders: an unchecked check list item whose `remindAt` (set by the device from its due date, in
- * milliseconds) is due. Kept as its block's record changes, from the record as it is then, and claimed once each,
+ * milliseconds) is due, and a database's row whose `remindAt` the device set from a date its database reminds of (a
+ * date property's rows as tasks), which it takes away once the row is done. Kept as its block's record changes, from the record as it is then, and claimed once each,
  * so that two runs at once never send one twice. A new time makes it due again.
  */
 final readonly class Reminders
@@ -28,7 +29,7 @@ final readonly class Reminders
             return;
         }
         $statement = $this->pdo->prepare(
-            "SELECT id, fields FROM records WHERE space_id = ? AND type = 'block' AND id IN (" . implode(', ', array_fill(0, count($recordIds), '?')) . ')',
+            "SELECT id, type, fields FROM records WHERE space_id = ? AND type IN ('block', 'page') AND id IN (" . implode(', ', array_fill(0, count($recordIds), '?')) . ')',
         );
         $statement->execute([$spaceId, ...$recordIds]);
         $upsert = $this->pdo->prepare(
@@ -40,9 +41,9 @@ final readonly class Reminders
         $delete = $this->pdo->prepare('DELETE FROM reminders WHERE space_id = ? AND record_id = ?');
         $found = [];
         foreach ($statement->fetchAll() as $row) {
-            assert(is_array($row) && is_string($row['id']) && is_string($row['fields']));
+            assert(is_array($row) && is_string($row['id']) && is_string($row['type']) && is_string($row['fields']));
             $found[$row['id']] = true;
-            $reminder = self::reminderOf($row['fields']);
+            $reminder = $row['type'] === 'page' ? self::rowReminderOf($row['id'], $row['fields']) : self::reminderOf($row['fields']);
             if ($reminder === null) {
                 $delete->execute([$spaceId, $row['id']]);
             } else {
@@ -102,6 +103,21 @@ final readonly class Reminders
         }
 
         return $title;
+    }
+
+    /**
+     * What a row reminds of, if anything: itself, its title as the reminder's.
+     *
+     * @return array{page: string, remindAt: int, text: string}|null
+     */
+    private static function rowReminderOf(string $id, string $json): ?array
+    {
+        $fields = json_decode($json, true);
+        if (!is_array($fields) || !is_int($fields['remindAt'] ?? null) || ($fields['deleted'] ?? false) === true) {
+            return null;
+        }
+
+        return ['page' => $id, 'remindAt' => $fields['remindAt'], 'text' => ''];
     }
 
     /** @return array{page: string, remindAt: int, text: string}|null what a block's fields remind of, if anything */

@@ -5,7 +5,8 @@ import { saveDocument, type EditorBlock, loadBlocks } from "./blocks";
 import { deleteDatabase } from "./db";
 import { createPage, renamePage, type Page, trashPage } from "./pages";
 import { LocalStore } from "./store";
-import { countDue, DEFAULT_FILTER, filterTasks, listTasks, setTaskChecked, type Task } from "./tasks";
+import { addProperty, addRow, createDatabase, setCell, updateProperty } from "./databases";
+import { checkTask, countDue, DEFAULT_FILTER, filterTasks, listTasks, setTaskChecked, type Task } from "./tasks";
 
 const NAME = "sodeli-tasks-test";
 const SPACE = "space-id-0000000000000";
@@ -54,6 +55,47 @@ describe("tasks", () => {
     expect((await store.get(SPACE, "t1"))!.fields.remindAt).toBe(new Date(2026, 11, 5, 9).getTime());
   });
 
+  it("lists a database's rows with a date as tasks where its property says so, and reminds of them", async () => {
+    store = await LocalStore.openNamed(NAME);
+    await store.updateSpaces([{ id: SPACE, role: "owner", personal: true }]);
+    const database = await createDatabase(store, SPACE, null);
+    await renamePage(store, SPACE, database, "Meetings");
+    const when = await addProperty(store, SPACE, database, "When", "date");
+    const done = await addProperty(store, SPACE, database, "Done", "checkbox");
+    const planning = await addRow(store, SPACE, database);
+    await renamePage(store, SPACE, planning, "Planning");
+    const undated = await addRow(store, SPACE, database);
+    const start = compose("2099-03-01", "09:00");
+    await setCell(store, SPACE, planning, when, { start, end: compose("2099-03-01", "12:00") });
+    await setCell(store, SPACE, undated, done, true);
+    expect(await listTasks(store)).toEqual([]);
+
+    await updateProperty(store, SPACE, when, { tasks: true });
+    const tasks = await listTasks(store);
+    expect(tasks).toHaveLength(1);
+    let row = tasks[0];
+    expect(row).toMatchObject({ id: `${planning}:${when}`, text: "Planning", due: start, checked: false });
+    expect(row).toMatchObject({ remind: false, editable: false, row: { property: when, done: null } });
+    expect(row!.page.title).toBe("Meetings");
+    expect((await store.get(SPACE, planning))!.fields.remindAt).toBeUndefined();
+
+    // Done by a checkbox, and reminding at the start.
+    await updateProperty(store, SPACE, when, { done, remind: true });
+    row = (await listTasks(store))[0];
+    expect(row).toMatchObject({ remind: true, editable: true, checked: false });
+    expect((await store.get(SPACE, planning))!.fields.remindAt).toBe(new Date(2099, 2, 1, 9).getTime());
+    await checkTask(store, row!, true);
+    expect((await store.get(SPACE, planning))!.fields).toMatchObject({ [`v_${done}`]: true, remindAt: null });
+    expect((await listTasks(store))[0]!.checked).toBe(true);
+
+    // A day without a time reminds at 9:00 that day, and not any more once the property doesn't.
+    await checkTask(store, row!, false);
+    await setCell(store, SPACE, planning, when, { start: "2099-03-02", end: null });
+    expect((await store.get(SPACE, planning))!.fields.remindAt).toBe(new Date(2099, 2, 2, 9).getTime());
+    await updateProperty(store, SPACE, when, { remind: false });
+    expect((await store.get(SPACE, planning))!.fields.remindAt).toBeNull();
+  });
+
   it("filters by status, due date, space and words, and sorts", () => {
     const page = (title: string) => ({ id: title, title }) as Page;
     const make = (id: string, due: string | null, checked = false, space = "a", title = "P"): Task => ({
@@ -63,6 +105,7 @@ describe("tasks", () => {
       text: id,
       checked,
       due,
+      remind: true,
       editable: true,
     });
     const tasks = [

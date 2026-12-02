@@ -1,4 +1,5 @@
 import { OfflineError } from "../api/client";
+import { refreshRowReminders } from "./rowTasks";
 import type { LocalStore } from "./store";
 import { fetchImages, pull, push, pushFiles, pushVersions, type SyncServer } from "./sync";
 
@@ -146,6 +147,8 @@ export class Syncer {
       if (this.pullToo) {
         this.pullToo = false;
         const pulled = await pull(this.store, this.server);
+        // Rows changed elsewhere may remind of themselves at another time, or not any more.
+        if (pulled > 0) await refreshRowReminders(this.store);
         // Other devices' pages may hold images this one doesn't have.
         if (pulled > 0 || this.imagesDue) this.imagesDue = (await fetchImages(this.store, this.server)).missing > 0;
       }

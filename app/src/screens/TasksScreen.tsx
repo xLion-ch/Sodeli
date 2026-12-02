@@ -25,8 +25,8 @@ import { listSpaces } from "../store/spaces";
 import {
   DEFAULT_FILTER,
   filterTasks,
+  checkTask,
   listTasks,
-  setTaskChecked,
   type Task,
   type TaskDue,
   type TaskFilter,
@@ -38,7 +38,7 @@ import { useLocalQuery, useStore } from "../store/useStore";
 const DUE_COLORS = { overdue: "red", today: "orange", later: "gray" } as const;
 
 /**
- * "/tasks": every space's tasks (check list items) in one list, filtered by status, due date, space and words, and
+ * "/tasks": every space's tasks (check list items, and the rows of dates whose rows are tasks) in one list, filtered by status, due date, space and words, and
  * sorted by due date, page or text. A task is checked here as in its page, and its page opens from it.
  */
 export function TasksScreen() {
@@ -125,7 +125,7 @@ export function TasksScreen() {
                 key={`${task.space}/${task.id}`}
                 task={task}
                 now={now}
-                onCheck={(checked) => void setTaskChecked(store, task.space, task.id, checked)}
+                onCheck={(checked) => void checkTask(store, task, checked)}
               />
             ))}
           </Stack>
@@ -152,7 +152,23 @@ function TaskRow({ task, now, onCheck }: { task: Task; now: Date; onCheck: (chec
           td={task.checked ? "line-through" : undefined}
           c={task.checked ? "dimmed" : task.text === "" ? "dimmed" : undefined}
         >
-          {task.text || t("tasks.untitled")}
+          {task.row ? (
+            <Anchor
+              inherit
+              c="inherit"
+              renderRoot={(props) => (
+                <Link
+                  to="/spaces/$space/pages/$page"
+                  params={{ space: task.space, page: task.row!.page.id }}
+                  {...props}
+                />
+              )}
+            >
+              {task.text || t("tasks.untitled")}
+            </Anchor>
+          ) : (
+            task.text || t("tasks.untitled")
+          )}
         </Text>
         <Group gap="xs" wrap="nowrap">
           <Anchor
