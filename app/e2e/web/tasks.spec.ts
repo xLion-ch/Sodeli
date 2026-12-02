@@ -232,3 +232,20 @@ test("lists a database's rows with a date as tasks where the date says so, done 
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Planning");
   await expect(page.locator("[data-row-properties]").getByRole("checkbox", { name: "Held" })).toBeChecked();
 });
+
+test("keeps the tasks page's choices for the next visit, but not its words", async ({ page }) => {
+  await setUpAdmin(page);
+  await page.getByRole("link", { name: "Tasks" }).click();
+  await page.getByText("Done", { exact: true }).click();
+  await page.getByRole("combobox", { name: "Due" }).click();
+  await page.getByRole("option", { name: "No date" }).click();
+  await page.getByRole("combobox", { name: "Sort" }).click();
+  await page.getByRole("option", { name: "Text" }).click();
+  await page.getByLabel("Filter").fill("milk");
+
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Done" })).toBeChecked();
+  await expect(page.getByRole("combobox", { name: "Due" })).toHaveValue("No date");
+  await expect(page.getByRole("combobox", { name: "Sort" })).toHaveValue("Text");
+  await expect(page.getByLabel("Filter")).toHaveValue("");
+});

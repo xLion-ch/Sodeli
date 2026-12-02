@@ -13,6 +13,7 @@ import {
   Title,
 } from "@mantine/core";
 import { IconCalendarDue, IconSearch } from "@tabler/icons-react";
+import { useLocalStorage } from "@mantine/hooks";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageIcon } from "../components/PageIcon";
@@ -27,6 +28,8 @@ import {
   filterTasks,
   checkTask,
   listTasks,
+  readSavedFilter,
+  type SavedTaskFilter,
   type Task,
   type TaskDue,
   type TaskFilter,
@@ -45,8 +48,28 @@ export function TasksScreen() {
   const store = useStore();
   const tasks = useLocalQuery(listTasks, []);
   const spaces = useLocalQuery(listSpaces, []);
-  const [filter, setFilter] = useState<TaskFilter>(DEFAULT_FILTER);
-  const set = (change: Partial<TaskFilter>) => setFilter((current) => ({ ...current, ...change }));
+  // The choices stay on the device for the next visit, the words don't.
+  const [saved, setSaved] = useLocalStorage<SavedTaskFilter>({
+    key: `sodeli.taskFilter.${store.name}`,
+    defaultValue: readSavedFilter(null),
+    deserialize: (value) => {
+      try {
+        return readSavedFilter(value === undefined ? null : JSON.parse(value));
+      } catch {
+        return readSavedFilter(null);
+      }
+    },
+  });
+  const [query, setQuery] = useState(DEFAULT_FILTER.query);
+  // A space the account left counts as all of them.
+  const space =
+    saved.space !== null && spaces && !spaces.some((known) => known.id === saved.space) ? null : saved.space;
+  const filter: TaskFilter = { ...readSavedFilter(saved), space, query };
+  const set = (change: Partial<TaskFilter>) => {
+    const { query: words, ...choices } = change;
+    if (words !== undefined) setQuery(words);
+    if (Object.keys(choices).length > 0) setSaved((current) => ({ ...readSavedFilter(current), ...choices }));
+  };
   const now = new Date();
   const shown = tasks ? filterTasks(tasks, filter, dayString(now), now.getTime()) : [];
 

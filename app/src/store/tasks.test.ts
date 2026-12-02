@@ -6,7 +6,16 @@ import { deleteDatabase } from "./db";
 import { createPage, renamePage, type Page, trashPage } from "./pages";
 import { LocalStore } from "./store";
 import { addProperty, addRow, createDatabase, setCell, updateProperty } from "./databases";
-import { checkTask, countDue, DEFAULT_FILTER, filterTasks, listTasks, setTaskChecked, type Task } from "./tasks";
+import {
+  checkTask,
+  countDue,
+  DEFAULT_FILTER,
+  filterTasks,
+  listTasks,
+  readSavedFilter,
+  setTaskChecked,
+  type Task,
+} from "./tasks";
 
 const NAME = "sodeli-tasks-test";
 const SPACE = "space-id-0000000000000";
@@ -94,6 +103,19 @@ describe("tasks", () => {
     expect((await store.get(SPACE, planning))!.fields.remindAt).toBe(new Date(2099, 2, 2, 9).getTime());
     await updateProperty(store, SPACE, when, { remind: false });
     expect((await store.get(SPACE, planning))!.fields.remindAt).toBeNull();
+  });
+
+  it("reads a saved filter's choices, the defaults for anything else", () => {
+    const defaults = { status: "open", due: "any", space: null, sort: "due" };
+    expect(readSavedFilter(null)).toEqual(defaults);
+    expect(readSavedFilter("open")).toEqual(defaults);
+    expect(readSavedFilter({ status: "done", due: "week", space: "s1", sort: "text", query: "milk" })).toEqual({
+      status: "done",
+      due: "week",
+      space: "s1",
+      sort: "text",
+    });
+    expect(readSavedFilter({ status: "later", due: 3, space: 4, sort: null })).toEqual(defaults);
   });
 
   it("filters by status, due date, space and words, and sorts", () => {

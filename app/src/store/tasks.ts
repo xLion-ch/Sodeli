@@ -120,6 +120,29 @@ export interface TaskFilter {
 
 export const DEFAULT_FILTER: TaskFilter = { status: "open", due: "any", space: null, query: "", sort: "due" };
 
+/** The choices of a filter that the tasks page keeps on the device: all but its words. */
+export type SavedTaskFilter = Omit<TaskFilter, "query">;
+
+/** A filter's choices as saved, those that aren't (any more) left as they are by default. */
+export function readSavedFilter(saved: unknown): SavedTaskFilter {
+  const defaults: SavedTaskFilter = {
+    status: DEFAULT_FILTER.status,
+    due: DEFAULT_FILTER.due,
+    space: DEFAULT_FILTER.space,
+    sort: DEFAULT_FILTER.sort,
+  };
+  if (typeof saved !== "object" || saved === null) return defaults;
+  const { status, due, space, sort } = saved as Record<string, unknown>;
+  const pick = <T extends string>(value: unknown, values: readonly T[], fallback: T): T =>
+    values.includes(value as T) ? (value as T) : fallback;
+  return {
+    status: pick(status, ["open", "done", "all"], defaults.status),
+    due: pick(due, ["any", "overdue", "today", "week", "dated", "none"], defaults.due),
+    space: typeof space === "string" ? space : null,
+    sort: pick(sort, ["due", "page", "text"], defaults.sort),
+  };
+}
+
 /**
  * The tasks a filter keeps, sorted: by due date (the soonest first, those without one last), by page, or by text.
  * `today` is the local day ("YYYY-MM-DD"), `now` the moment, for what's overdue.
