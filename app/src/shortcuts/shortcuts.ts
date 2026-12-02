@@ -34,6 +34,8 @@ export type Action =
   | "focusSidebar"
   | "toggleTask"
   | "moveBlock"
+  | "copyLine"
+  | "pasteLine"
   | "cellMove"
   | "cellEdit"
   | "cellDone"
@@ -149,6 +151,9 @@ export const SHORTCUTS: Shortcut[] = [
     desktop: ["Mod+Shift+ArrowUp", "Mod+Shift+ArrowDown"],
     local: true,
   },
+  // With nothing selected (editor/lineClipboard.ts).
+  { action: "copyLine", group: "page", label: "shortcuts.copyLine", desktop: ["Mod+C"], local: true },
+  { action: "pasteLine", group: "page", label: "shortcuts.pasteLine", desktop: ["Mod+V"], local: true },
 
   {
     action: "cellMove",

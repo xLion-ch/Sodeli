@@ -37,6 +37,7 @@ import { DuePicker } from "./DuePicker";
 import { EditorFiles, setEditorFiles } from "./files";
 import { FileFormattingToolbar, UploadOnlyFilePanel } from "./fileUi";
 import { InlineDatabases, setInlineDatabases } from "./inlineDatabases";
+import { copyLine, pasteLine } from "./lineClipboard";
 import { linkBlockMenuItems, linkMenuItems } from "./linkMenu";
 import { inlineMathTyping, leaveInlineMath, mathArrowKeys, type MathChip, setChipLatex, setMathContext } from "./math";
 import { MathEditor } from "./MathEditor";
@@ -220,6 +221,16 @@ function Editor({
       sideMenu={false}
       filePanel={false}
       onChange={() => sync.current!.changed()}
+      // Mod+C and Mod+V with nothing selected copy the cursor's line, and paste it above (lineClipboard.ts): in the
+      // text, not an inline database's. Before BlockNote's own, which would copy nothing.
+      onCopyCapture={(event) => {
+        if (!inText(event.target)) return;
+        if (copyLine(editor, event.nativeEvent)) event.stopPropagation();
+      }}
+      onPasteCapture={(event) => {
+        if (!editable || !inText(event.target)) return;
+        if (pasteLine(editor, event.nativeEvent)) event.stopPropagation();
+      }}
       onKeyDownCapture={(event) => {
         // Tab and Shift+Tab with text selected, over one block or several: they all go in or out, as one would.
         // Mod+Enter ticks or unticks the task at the cursor (src/shortcuts): in the text, not an inline database's.
@@ -286,6 +297,11 @@ function Editor({
       )}
     </BlockNoteView>
   );
+}
+
+/** Whether an event is in the page's text, rather than in an inline database's fields. */
+function inText(target: EventTarget): boolean {
+  return target instanceof HTMLElement && target.isContentEditable;
 }
 
 /**

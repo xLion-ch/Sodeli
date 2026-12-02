@@ -212,6 +212,48 @@ test("indents and outdents every selected line with Tab and Shift+Tab, as one", 
   await expect(nested).toHaveText(["Four"]);
 });
 
+test("copies the cursor's line with nothing selected, and pastes it above the cursor's", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await setUpAdmin(page);
+  await newPage(page, "Chores");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Prune");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Rake");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("[] Water the **tulips** ");
+  await expect
+    .poll(() => blocks(page))
+    .toEqual(["paragraph: Prune", "paragraph: Rake", "checkListItem: Water the tulips"]);
+
+  // In the task's text, then down in "Rake": the task goes above it, as a task, the cursor stays in "Rake".
+  await page.locator(".bn-editor [data-content-type=checkListItem]").getByText("Water").click();
+  await page.keyboard.press("ControlOrMeta+c");
+  expect(await page.evaluate("navigator.clipboard.readText()")).toBe("* [ ] Water the **tulips**");
+  await page.locator(".bn-editor [data-content-type=paragraph]", { hasText: "Rake" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect
+    .poll(() => blocks(page))
+    .toEqual([
+      "paragraph: Prune",
+      "checkListItem: Water the tulips",
+      "paragraph: Rake",
+      "checkListItem: Water the tulips",
+    ]);
+  await expect(page.locator(".bn-editor [data-content-type=checkListItem] strong")).toHaveText(["tulips", "tulips"]);
+  await page.keyboard.type("d");
+  await expect.poll(() => blocks(page)).toContain("paragraph: Raked");
+
+  // With text selected, copying and pasting are as ever.
+  await page.locator(".bn-editor [data-content-type=paragraph]", { hasText: "Prune" }).dblclick();
+  await page.keyboard.press("ControlOrMeta+c");
+  await page.locator(".bn-editor [data-content-type=paragraph]", { hasText: "Raked" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect.poll(() => blocks(page)).toContain("paragraph: RakedPrune");
+});
+
 test("shows inline code as a slight badge", async ({ page }) => {
   await setUpAdmin(page);
   await newPage(page, "Snippets");
