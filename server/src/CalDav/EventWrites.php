@@ -49,7 +49,7 @@ final readonly class EventWrites
         }
         $row = $database->row($rowId);
         if ($current !== null && $row !== null) {
-            $this->write($calendar, $userId, $deviceId, $rowId, $this->changes($calendar, $database, $row, $event, false));
+            $this->write($calendar, $userId, $deviceId, $rowId, ...$this->changes($calendar, $database, $row, $event, false));
 
             return 204;
         }
@@ -59,7 +59,7 @@ final readonly class EventWrites
             throw new DavError(403, 'not-a-row');
         }
         $existing = $record === null ? null : Row::fromFields($rowId, $record['fields']);
-        $set = $this->changes($calendar, $database, $existing ?? new Row($rowId, '', 'V', []), $event, true);
+        [$set, $blocks] = $this->changes($calendar, $database, $existing ?? new Row($rowId, '', 'V', []), $event, true);
         if ($record === null || $record['fields']['parent'] !== $calendar->database) {
             $set['parent'] = $calendar->database;
             $last = $database->rows === [] ? null : $database->rows[count($database->rows) - 1]->position;
@@ -69,7 +69,7 @@ final readonly class EventWrites
         if (($record['fields']['deleted'] ?? null) === true) {
             $set['deleted'] = false;
         }
-        $this->write($calendar, $userId, $deviceId, $rowId, $set);
+        $this->write($calendar, $userId, $deviceId, $rowId, $set, $blocks);
 
         return $record === null ? 201 : 204;
     }
@@ -94,12 +94,13 @@ final readonly class EventWrites
     }
 
     /**
-     * The fields of the row that the event changes: its name and the cells its title shows, and its date; for a row
-     * new to the calendar, the calendar's values for new events first.
+     * The fields of the row that the event changes: its name and the cells its title shows, its date, and the cells
+     * its notes show (Notes); for a row new to the calendar, the calendar's values for new events first. And the
+     * writes to its page's blocks that its notes make.
      *
      * @param Component $event
      *
-     * @return array<string, mixed>
+     * @return array{array<string, mixed>, list<array{record: string, type: string, set: array<string, mixed>}>}
      */
     private function changes(Calendar $calendar, Database $database, Row $row, array $event, bool $new): array
     {
@@ -114,11 +115,17 @@ final readonly class EventWrites
             // What the title leaves empty doesn't undo the calendar's values.
             $parsed['cells'] = array_filter($parsed['cells'], static fn(mixed $value): bool => !Property::isEmpty($value));
         }
+        $notes = ['cells' => [], 'blocks' => []];
+        $description = ICalendar::first($event, 'DESCRIPTION');
+        if ($description !== null) {
+            $blocks = $new && $database->row($row->id) === null ? [] : ($this->store->blocks($calendar, $database)[$row->id] ?? []);
+            $notes = Notes::read($calendar, $database, $row, $blocks, ICalendar::unescape($description['value']));
+        }
         $set = [];
         if ($title !== null && $title !== $row->title) {
             $set['title'] = mb_substr($title, 0, 500);
         }
-        foreach ([...$values, ...$parsed['cells']] as $property => $value) {
+        foreach ([...$values, ...$notes['cells'], ...$parsed['cells']] as $property => $value) {
             if (($row->cells[$property] ?? null) !== $value) {
                 $set[Row::CELL . $property] = is_string($value) ? mb_substr($value, 0, 10_000) : $value;
             }
@@ -133,7 +140,7 @@ final readonly class EventWrites
             }
         }
 
-        return $set;
+        return [$set, $notes['blocks']];
     }
 
     /**
@@ -184,13 +191,17 @@ final readonly class EventWrites
         return ['title' => $title, 'cells' => $cells];
     }
 
-    /** @param array<string, mixed> $set */
-    private function write(Calendar $calendar, int $userId, int $deviceId, string $rowId, array $set): void
+    /**
+     * @param array<string, mixed>                                                   $set    the row's fields
+     * @param list<array{record: string, type: string, set: array<string, mixed>}> $blocks its page's blocks'
+     */
+    private function write(Calendar $calendar, int $userId, int $deviceId, string $rowId, array $set, array $blocks = []): void
     {
-        if ($set === []) {
+        $writes = $set === [] ? $blocks : [['record' => $rowId, 'type' => 'page', 'set' => $set], ...$blocks];
+        if ($writes === []) {
             return;
         }
-        $this->writes->write($calendar->space, $userId, $deviceId, [['record' => $rowId, 'type' => 'page', 'set' => $set]]);
+        $this->writes->write($calendar->space, $userId, $deviceId, $writes);
         $this->store->forget($calendar->space);
     }
 

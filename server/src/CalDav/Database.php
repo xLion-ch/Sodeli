@@ -19,6 +19,7 @@ final readonly class Database
      * @param list<Property>                          $reverses     relations of databases shown here in reverse
      * @param list<Row>                               $rows         outside the trash, in order
      * @param array<string, array<string, list<string>>> $reverseCells per reverse relation, per row here, the rows there
+     * @param array<string, string>                   $titles       the space's pages' titles, by id, for relations' and links'
      */
     public function __construct(
         public string $id,
@@ -27,6 +28,7 @@ final readonly class Database
         public array $reverses,
         public array $rows,
         public array $reverseCells,
+        public array $titles = [],
     ) {}
 
     /**
@@ -83,7 +85,12 @@ final readonly class Database
             $reverseCells[$relation->id] = $cells;
         }
 
-        return new self($id, is_string($page['title'] ?? null) ? $page['title'] : '', $own, $reverses, $rowsIn($id), $reverseCells);
+        $titles = [];
+        foreach ($pages as $pageId => $fields) {
+            $titles[(string) $pageId] = is_string($fields['title'] ?? null) ? $fields['title'] : '';
+        }
+
+        return new self($id, $titles[$id], $own, $reverses, $rowsIn($id), $reverseCells, $titles);
     }
 
     public function property(string $id): ?Property

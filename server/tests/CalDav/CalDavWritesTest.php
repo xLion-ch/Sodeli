@@ -108,6 +108,29 @@ final class CalDavWritesTest extends CalDavTestCase
         self::assertStringNotContainsString('VALARM', (string) $this->dav('GET', $this->calendar() . 'r1.ics')->getBody());
     }
 
+    public function testShowsAndChangesTheNotes(): void
+    {
+        $this->push([
+            ['b1', 'block', ['page' => 'r1', 'parent' => null, 'position' => 'V', 'kind' => 'paragraph', 'props' => new \stdClass(), 'content' => [['type' => 'text', 'text' => 'Oat milk', 'styles' => new \stdClass()]], 'links' => []]],
+            ['b2', 'block', ['page' => 'r1', 'parent' => null, 'position' => 'W', 'kind' => 'bulletListItem', 'props' => new \stdClass(), 'content' => [['type' => 'text', 'text' => 'Two litres', 'styles' => new \stdClass()]], 'links' => []]],
+        ]);
+        $ics = (string) $this->dav('GET', $this->calendar() . 'r1.ics')->getBody();
+        self::assertStringContainsString("DESCRIPTION:Status: Open\\n\\nOat milk\\n- Two litres\r\n", $ics);
+
+        $changed = str_replace('DESCRIPTION:Status: Open\\n\\nOat milk\\n- Two litres', 'DESCRIPTION:Status: Open\\n\\nOat milk\\n- Three litres\\n[ ] Ask Anna', $ics);
+        $response = $this->dav('PUT', $this->calendar() . 'r1.ics', $changed);
+
+        self::assertSame(204, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame([['type' => 'text', 'text' => 'Three litres', 'styles' => []]], $this->fields('b2')['content']);
+        self::assertSame([['type' => 'text', 'text' => 'Oat milk', 'styles' => []]], $this->fields('b1')['content']);
+        $new = $this->column("SELECT fields FROM records WHERE type = 'block' AND id NOT IN ('b1', 'b2')");
+        self::assertCount(1, $new);
+        self::assertIsString($new[0]);
+        self::assertStringContainsString('"kind":"checkListItem"', $new[0]);
+        self::assertStringContainsString('"page":"r1"', $new[0]);
+        self::assertStringContainsString("- Three litres\\n[ ] Ask Anna\r\n", (string) $this->dav('GET', $this->calendar() . 'r1.ics')->getBody());
+    }
+
     private static function ics(string $uid, string $summary, string $start): string
     {
         return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//CalDAV client 1.0//EN\r\nBEGIN:VEVENT\r\nUID:{$uid}\r\n"

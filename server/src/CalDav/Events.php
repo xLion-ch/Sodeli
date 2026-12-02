@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Sodeli\CalDav;
 
-/** A calendar's events: its database's rows with a date that pass its filter, in the rows' order. */
+/** A calendar's events: its database's rows with a date that pass its filter, in the rows' order, with their notes. */
 final readonly class Events
 {
     public function __construct(private Store $store) {}
@@ -16,9 +16,10 @@ final readonly class Events
         if ($database === null) {
             return [];
         }
+        $blocks = $this->store->blocks($calendar, $database);
         $events = [];
         foreach ($database->rows as $row) {
-            $event = Event::of($calendar, $database, $row);
+            $event = Event::of($calendar, $database, $row, Notes::render($calendar, $database, $row, $blocks[$row->id] ?? []));
             if ($event !== null) {
                 $events[] = $event;
             }
@@ -33,6 +34,10 @@ final readonly class Events
         $database = $this->store->database($calendar);
         $row = $database?->row($rowId);
 
-        return $database === null || $row === null ? null : Event::of($calendar, $database, $row);
+        if ($database === null || $row === null) {
+            return null;
+        }
+
+        return Event::of($calendar, $database, $row, Notes::render($calendar, $database, $row, $this->store->blocks($calendar, $database)[$rowId] ?? []));
     }
 }

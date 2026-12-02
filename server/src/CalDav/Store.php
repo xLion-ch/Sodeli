@@ -20,6 +20,9 @@ final class Store
     /** @var array<string, list<StoredRecord>> by space */
     private array $records = [];
 
+    /** @var array<string, array<string, array<string, list<array{id: string, fields: array<string, mixed>}>>>> by space, database and page */
+    private array $blocks = [];
+
     public function __construct(
         private readonly \PDO $pdo,
         private readonly Spaces $spaces,
@@ -112,10 +115,46 @@ final class Store
         return (string) $this->changes->cursor($calendar->space);
     }
 
+    /**
+     * The blocks of a database's rows' pages, deleted ones included, by page.
+     *
+     * @return array<string, list<array{id: string, fields: array<string, mixed>}>>
+     */
+    public function blocks(Calendar $calendar, Database $database): array
+    {
+        $key = $calendar->space;
+        if (!isset($this->blocks[$key][$database->id])) {
+            /** @var array<string, list<array{id: string, fields: array<string, mixed>}>> $pages */
+            $pages = [];
+            $rows = array_map(static fn(Row $row): string => $row->id, $database->rows);
+            foreach (array_chunk($rows, 500) as $chunk) {
+                $statement = $this->pdo->prepare(
+                    "SELECT id, fields FROM records WHERE space_id = ? AND type = 'block'"
+                    . " AND JSON_UNQUOTE(JSON_EXTRACT(fields, '$.page')) IN (" . implode(', ', array_fill(0, count($chunk), '?')) . ') ORDER BY id',
+                );
+                $statement->execute([$calendar->space, ...$chunk]);
+                foreach ($statement->fetchAll() as $row) {
+                    assert(is_array($row) && is_string($row['id']) && is_string($row['fields']));
+                    $fields = json_decode($row['fields'], true);
+                    $page = is_array($fields) ? ($fields['page'] ?? null) : null;
+                    if (is_array($fields) && is_string($page)) {
+                        /** @var array<string, mixed> $fields */
+                        $list = $pages[$page] ?? [];
+                        $list[] = ['id' => $row['id'], 'fields' => $fields];
+                        $pages[$page] = $list;
+                    }
+                }
+            }
+            $this->blocks[$key][$database->id] = $pages;
+        }
+
+        return $this->blocks[$key][$database->id];
+    }
+
     /** Forgets what was read, after writing. */
     public function forget(string $spaceId): void
     {
-        unset($this->records[$spaceId]);
+        unset($this->records[$spaceId], $this->blocks[$spaceId]);
     }
 
     /**
