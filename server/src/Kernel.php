@@ -6,6 +6,7 @@ namespace Sodeli;
 
 use DI\Container;
 use DI\ContainerBuilder;
+use Psr\Http\Message\ResponseFactoryInterface;
 use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Routing\RouteCollectorProxy;
@@ -13,6 +14,10 @@ use Sodeli\Database\ConnectionFactory;
 use Sodeli\Database\Migrator;
 use Sodeli\Http\Action\AppFileAction;
 use Sodeli\Http\Action\BackupAction;
+use Sodeli\Http\Action\CalDavCalendarAction;
+use Sodeli\Http\Action\CalDavCollectionAction;
+use Sodeli\Http\Action\CalDavEventAction;
+use Sodeli\Http\Action\CalDavWellKnownAction;
 use Sodeli\Http\Action\CalendarPasswordsAction;
 use Sodeli\Http\Action\ChangesAction;
 use Sodeli\Http\Action\ConfigAction;
@@ -55,6 +60,7 @@ use Sodeli\Http\ErrorHandler;
 use Sodeli\Http\JsonErrorRenderer;
 use Sodeli\Http\Middleware\AdminMiddleware;
 use Sodeli\Http\Middleware\AuthenticateMiddleware;
+use Sodeli\Http\Middleware\CalDavMiddleware;
 use Sodeli\Http\Middleware\SecurityHeadersMiddleware;
 use Sodeli\Mail\MailTransport;
 use Sodeli\Mail\PhpMailerTransport;
@@ -87,6 +93,7 @@ final class Kernel
                 VapidKeys::class => static fn(): VapidKeys => VapidKeys::load($paths),
                 PushTransport::class => \DI\get(HttpPushTransport::class),
                 MailTransport::class => \DI\get(PhpMailerTransport::class),
+                ResponseFactoryInterface::class => \DI\get(\Slim\Psr7\Factory\ResponseFactory::class),
             ])
             ->addDefinitions($definitions)
             ->build();
@@ -160,6 +167,15 @@ final class Kernel
                 })->add(AdminMiddleware::class);
             })->add(AuthenticateMiddleware::class);
         });
+
+        // CalDAV, for calendar apps: the account's calendars, by Basic Auth with a calendar password.
+        $app->map(['GET', 'PROPFIND', 'OPTIONS'], '/.well-known/caldav', CalDavWellKnownAction::class);
+        $app->map(['PROPFIND'], '/', CalDavWellKnownAction::class);
+        $app->group('/caldav', function (RouteCollectorProxy $dav): void {
+            $dav->map(['OPTIONS', 'PROPFIND'], '[/[{collection:principal|calendars}[/]]]', CalDavCollectionAction::class);
+            $dav->map(['OPTIONS', 'PROPFIND', 'PROPPATCH', 'REPORT'], '/calendars/{calendar}[/]', CalDavCalendarAction::class);
+            $dav->map(['OPTIONS', 'GET', 'HEAD', 'PROPFIND', 'PUT', 'DELETE'], '/calendars/{calendar}/{event}', CalDavEventAction::class);
+        })->add(CalDavMiddleware::class);
 
         $app->get('/sw.js', ServiceWorkerAction::class);
         $app->get('/manifest.webmanifest', AppFileAction::class);
