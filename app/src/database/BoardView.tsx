@@ -12,10 +12,12 @@ import { Cell } from "./Cell";
 import { ContextMenu } from "../components/ContextMenu";
 import { RowMenuItems } from "./TableView";
 import { type Column, columnName, valueOf } from "./columns";
+import { useValueDrag } from "./useValueDrag";
 
 /**
  * Rows as cards in columns, one per option of a select (and one for none): dragging a card to another column sets
- * its option, and onto another card puts it before that one, where the view isn't sorted.
+ * its option, and onto another card puts it before that one, where the view isn't sorted. A card's value dragged
+ * onto another moves its column.
  */
 export function BoardView({
   data,
@@ -39,6 +41,7 @@ export function BoardView({
   const store = useStore();
   const dragged = useRef<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const valueDrag = useValueDrag(data, editable, "y");
   if (!group || group.kind !== "property") {
     return (
       <Text size="sm" c="dimmed" py="md">
@@ -117,6 +120,7 @@ export function BoardView({
                   row={row}
                   columns={columns.filter((column) => column.key !== group.key)}
                   editable={editable}
+                  valueDrag={valueDrag}
                   onDragStart={() => {
                     dragged.current = row.id;
                   }}
@@ -148,6 +152,7 @@ function Card({
   row,
   columns,
   editable,
+  valueDrag,
   onDragStart,
   onDrop,
 }: {
@@ -155,6 +160,7 @@ function Card({
   row: Row;
   columns: Column[];
   editable: boolean;
+  valueDrag: ReturnType<typeof useValueDrag>;
   onDragStart: () => void;
   onDrop: () => void;
 }) {
@@ -188,7 +194,7 @@ function Card({
           </Group>
         </UnstyledButton>
         {shown.map((column) => (
-          <Box key={column.key} title={columnName(column, "")}>
+          <Box key={column.key} title={columnName(column, "")} {...valueDrag(column)}>
             <Cell data={data} row={row} column={column} editable={false} imageSize={72} />
           </Box>
         ))}

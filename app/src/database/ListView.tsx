@@ -10,8 +10,10 @@ import { Cell } from "./Cell";
 import { ContextMenu } from "../components/ContextMenu";
 import { RowMenuItems } from "./TableView";
 import { type Column, columnName, valueOf } from "./columns";
+import { useValueDrag } from "./useValueDrag";
 
-/** Rows as a list of pages, each with the values it has, opening the row on a click. */
+/** Rows as a list of pages, each with the values it has, opening the row on a click. Dragging a value
+ * moves its column. */
 export function ListView({
   data,
   columns,
@@ -27,6 +29,7 @@ export function ListView({
 }) {
   const navigate = useNavigate();
   const pageRoute = usePageRoute();
+  const valueDrag = useValueDrag(data, editable, "x");
   const open = (row: string) => void navigate(pageRoute(data.database.space, row));
   return (
     <Stack gap={0} data-list>
@@ -52,7 +55,7 @@ export function ListView({
               {columns
                 .filter((column) => column.kind !== "title" && !isEmpty(valueOf(data, row, column)))
                 .map((column) => (
-                  <Box key={column.key} title={columnName(column, "")} maw={200}>
+                  <Box key={column.key} title={columnName(column, "")} maw={200} {...valueDrag(column)}>
                     <Cell data={data} row={row} column={column} editable={false} />
                   </Box>
                 ))}

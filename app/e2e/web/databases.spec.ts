@@ -424,6 +424,36 @@ test("moves properties and the rows' names by dragging them: headers, the view's
   await expect(headers).toHaveText(["", "Name", "Status", "Estimate", ""]);
 });
 
+test("moves properties by dragging their values on a board's cards", async ({ page }) => {
+  await setUpAdmin(page);
+  await newDatabase(page, "Tasks");
+  await addProperty(page, "Status", "Select");
+  await addProperty(page, "Estimate", "Number");
+  await addProperty(page, "Note", "Text");
+  await addRow(page, "Plant tulips");
+  const tulips = page.locator('[data-database-table] tbody tr[data-row="Plant tulips"]');
+  await tulips.getByRole("textbox", { name: "Estimate" }).fill("2");
+  await tulips.getByRole("textbox", { name: "Note" }).fill("Bulbs");
+  await page.getByRole("button", { name: "Add a view" }).click();
+  await page.getByRole("menuitem", { name: "Board" }).click();
+
+  const values = page.locator('[data-card="Plant tulips"] [data-value-of]');
+  const order = () =>
+    values.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-value-of")));
+  await expect.poll(order).toEqual(["Estimate", "Note"]);
+  await values.nth(1).dragTo(values.nth(0), { targetPosition: { x: 10, y: 2 } });
+  await expect.poll(order).toEqual(["Note", "Estimate"]);
+  await page.locator("[data-views] [data-view]").filter({ hasText: "Table" }).click();
+  await expect(page.locator("[data-database-table] thead th")).toHaveText([
+    "",
+    "Name",
+    "Status",
+    "Note",
+    "Estimate",
+    "",
+  ]);
+});
+
 test("moves a database's columns by dragging them inside a page", async ({ page }) => {
   await setUpAdmin(page);
   const before = page.url();

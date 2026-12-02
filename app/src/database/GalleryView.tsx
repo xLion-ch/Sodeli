@@ -11,11 +11,13 @@ import { ContextMenu } from "../components/ContextMenu";
 import { RowMenuItems } from "./TableView";
 import { type Column, columnName, valueOf } from "./columns";
 import { Thumbnail } from "./FilesCell";
+import { useValueDrag } from "./useValueDrag";
 
 const PICTURE = 160;
 
 /**
- * Rows as cards in a grid, each with a large picture: the first of the view's image column, else an empty area. The title opens the row; the shown columns' values follow, read-only, as on a board.
+ * Rows as cards in a grid, each with a large picture: the first of the view's image column, else an empty area. The title opens the row; the shown columns' values follow, read-only, as on a board,
+ * and dragging one moves its column.
  */
 export function GalleryView({
   data,
@@ -35,6 +37,7 @@ export function GalleryView({
 }) {
   const navigate = useNavigate();
   const pageRoute = usePageRoute();
+  const valueDrag = useValueDrag(data, editable, "y");
   const open = (row: string) => void navigate(pageRoute(data.database.space, row));
   const others = columns.filter((column) => column.kind !== "title" && column.key !== image?.key);
   return (
@@ -67,7 +70,7 @@ export function GalleryView({
                   {others
                     .filter((column) => !isEmpty(valueOf(data, row, column)))
                     .map((column) => (
-                      <Box key={column.key} title={columnName(column, "")}>
+                      <Box key={column.key} title={columnName(column, "")} {...valueDrag(column)}>
                         <Cell data={data} row={row} column={column} editable={false} imageSize={48} />
                       </Box>
                     ))}
