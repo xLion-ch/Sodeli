@@ -43,6 +43,7 @@ export function rewriteContext(store: LocalStore, syncer: Syncer): RewriteContex
       uploadFile: api.uploadFile,
       markSpace: api.markSpace,
       compactSpace: api.compactSpace,
+      linkedPages: api.linkedPages,
       finishEncryption: api.finishEncryption,
     },
     sync: async () => {

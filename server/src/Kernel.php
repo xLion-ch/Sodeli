@@ -42,6 +42,7 @@ use Sodeli\Http\Action\Install\InstallStatusAction;
 use Sodeli\Http\Action\InvitationsAction;
 use Sodeli\Http\Action\JoinAction;
 use Sodeli\Http\Action\JoinStatusAction;
+use Sodeli\Http\Action\LinkedPagesAction;
 use Sodeli\Http\Action\LoginAction;
 use Sodeli\Http\Action\LoginCodeAction;
 use Sodeli\Http\Action\LogoutAction;
@@ -170,6 +171,7 @@ final class Kernel
                 $authenticated->post('/spaces/{space}/{what:compact}', SpaceEncryptionAction::class);
                 $authenticated->map(['GET', 'POST'], '/spaces/{space}/links', ShareLinksAction::class);
                 $authenticated->delete('/spaces/{space}/links/{id:[0-9]+}', ShareLinksAction::class);
+                $authenticated->get('/spaces/{space}/linked-pages', LinkedPagesAction::class);
                 $authenticated->get('/files/trash', FileTrashAction::class);
                 $authenticated->map(['PUT', 'DELETE'], '/push/subscription', PushSubscriptionAction::class);
 

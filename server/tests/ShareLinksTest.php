@@ -104,6 +104,20 @@ final class ShareLinksTest extends DatabaseTestCase
         self::assertSame('page', self::json($this->as($this->admin, 'POST', "/api/spaces/{$this->space}/links", ['page' => 'b1']))['field']);
     }
 
+    public function testListsTheSpacesLinkedPagesForItsMembers(): void
+    {
+        self::assertSame(['pages' => []], self::json($this->as($this->admin, 'GET', "/api/spaces/{$this->space}/linked-pages")));
+        $this->link('trip');
+        $this->link('trip', true);
+        $this->link('diary');
+
+        self::assertSame(['pages' => ['diary', 'trip']], self::json($this->as($this->admin, 'GET', "/api/spaces/{$this->space}/linked-pages")));
+
+        $grace = $this->setUpUser($this->admin, 'grace@example.com', 'Grace');
+        self::assertSame(404, $this->as($grace['token'], 'GET', "/api/spaces/{$this->space}/linked-pages")->getStatusCode());
+        self::assertSame(404, $this->as($this->admin, 'GET', '/api/spaces/nonsense/linked-pages')->getStatusCode());
+    }
+
     public function testOnlyOwnersAndEditorsMakeLinks(): void
     {
         $shared = str_repeat('r', 22);

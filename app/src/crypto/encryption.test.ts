@@ -171,6 +171,25 @@ describe("encryption", () => {
     expect(isSealed(fields("diary")?.title)).toBe(true);
   });
 
+  it("keeps a page shared by link plain, with its subpages, as it turns on", async () => {
+    await a.write("personal", "trip", "page", { title: "Trip", parent: null, position: "V" });
+    await a.write("personal", "route", "page", { title: "Route", parent: "trip", position: "V" });
+    await a.write("personal", "b1", "block", { page: "route", parent: null, position: "V", kind: "paragraph" });
+    await a.write("personal", "diary", "page", { title: "Diary", parent: null, position: "W" });
+    await sync(a);
+    server.links.set("personal", ["trip", "gone"]);
+
+    await turnOn();
+
+    expect(await loadRewrites(a)).toEqual([]);
+    const records = (await server.records("personal", null)).records;
+    const fields = (id: string) => records.find((record) => record.id === id)?.fields;
+    expect(fields("trip")).toMatchObject({ title: "Trip", plain: true });
+    expect(fields("route")).toMatchObject({ title: "Route", plain: true });
+    expect(fields("b1")).toMatchObject({ kind: "paragraph" });
+    expect(isSealed(fields("diary")?.title)).toBe(true);
+  });
+
   it.each([
     ["from the start", null],
     ["past the pages", { step: "records", after: "1:" }],

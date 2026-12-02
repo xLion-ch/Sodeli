@@ -55,5 +55,5 @@ Run the checks of every side you changed before calling work done.
 - Calendars by CalDAV, hand-written, for any client, through calendar passwords.
 - Servers are installed once and update themselves from GitHub releases signed by the approved release job. Every push to `main` waits for approval to become a release.
 - The web app opens from its service worker's copy; a newer build waits for a reload.
-- Encryption: optional per account, a key made on the device that the server never sees; only spaces no one else is a member of, outside links and calendars. A lost key: turned off from a device that has it, or reset from a device's plaintext. Blocks' `kind` encrypted, a plaintext `task` alone. QR codes read by jsQR.
+- Encryption: optional per account, a key made on the device that the server never sees; only spaces no one else is a member of, outside links and calendars. A lost key: turned off from a device that has it, or reset from a device's plaintext. Blocks' `kind` encrypted, a plaintext `task` alone. QR codes read by jsQR. Turning it on keeps pages shared by link plain, with their subpages, as calendars' databases: the server lists a space's linked pages; one below API level 2 lists none.
 - Licence: Apache-2.0. BlockNote (MPL-2.0) and PHPMailer (LGPL-2.1) are the only copyleft dependencies.

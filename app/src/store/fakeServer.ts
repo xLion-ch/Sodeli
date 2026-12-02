@@ -31,6 +31,8 @@ export class FakeServer implements SyncServer, RewriteServer {
   pageSize = 500;
   /** The account's encryption, as Account\Encryption keeps it. */
   encryption: EncryptionState = { state: "off", salt: null, check: null };
+  /** Per space, the pages that have a link (ShareLinks::linkedPages()). */
+  readonly links = new Map<string, string[]>();
   /** Per space, the last change compacted away (Changes::compact()). */
   readonly compacted = new Map<string, number>();
 
@@ -68,6 +70,10 @@ export class FakeServer implements SyncServer, RewriteServer {
     if (!member || member.role !== "owner") return Promise.reject(new ApiError(409, "state"));
     member.encrypted = encrypted;
     return Promise.resolve({ encrypted });
+  }
+
+  linkedPages(space: string): Promise<string[]> {
+    return Promise.resolve([...(this.links.get(space) ?? [])]);
   }
 
   compactSpace(space: string): Promise<{ cursor: number }> {

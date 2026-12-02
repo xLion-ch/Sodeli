@@ -18,7 +18,8 @@ import { Sealer } from "./sealer";
  * the versions and files the server has, where they're sealed unlike they should be; then, where plaintext went, the
  * server compacts the space, so that its old changes go too. The jobs:
  *
- * - enable: every encrypted space of the account's, sealed; then the account's encryption is on.
+ * - enable: every encrypted space of the account's, sealed, but for what calendars and links show; then the account's
+ *   encryption is on.
  * - disable: every encrypted space unmarked and rewritten in plaintext; then it's off.
  * - share-page / seal-page: a page and its subpages made plain (for a link, or a calendar), or sealed again.
  * - share-space / seal-space: a space unmarked and in plaintext (for an invitation), or marked and sealed again.
@@ -62,6 +63,8 @@ export interface RewriteServer {
   uploadFile(space: string, id: string, file: FileBody, replace: boolean): Promise<{ stored: boolean }>;
   markSpace(space: string, encrypted: boolean): Promise<{ encrypted: boolean }>;
   compactSpace(space: string): Promise<{ cursor: number }>;
+  /** The pages of a space that have a link: none from a server that doesn't know. */
+  linkedPages(space: string): Promise<string[]>;
   finishEncryption(): Promise<EncryptionState>;
 }
 
@@ -185,9 +188,9 @@ async function runStep(
       return context.sync();
     case "records": {
       const records = await recordsOf(store, job, spaceId);
-      // What calendars show first, whole, wherever this step goes on from, and not again with the rest: written again,
+      // What calendars and links show first, whole, wherever this step goes on from, and not again with the rest: written again,
       // its pages' flags would go behind the properties, views and calendars the server takes only after them.
-      const pages = calendaredOf(job, records);
+      const pages = await keptPlainOf(context, job, spaceId, records);
       await writeWhole(store, job, spaceId, shown(records, pages), pages);
       const rest = records.filter((record) => !isIn(record, pages));
       let after = progress.after;
@@ -201,12 +204,13 @@ async function runStep(
       }
     }
     case "push": {
-      // Gone on from here after an older app's records step, which sealed what calendars show: written as above.
+      // Gone on from here after an older app's records step, which sealed what calendars or links show: written as
+      // above.
       const records = await recordsOf(store, job, spaceId);
-      const pages = calendaredOf(job, records);
-      const calendared = shown(records, pages);
-      if (calendared.some((record) => record.type === "page" && !isPlainValue(record.fields.plain))) {
-        await writeWhole(store, job, spaceId, calendared, pages);
+      const pages = await keptPlainOf(context, job, spaceId, records);
+      const kept = shown(records, pages);
+      if (kept.some((record) => record.type === "page" && !isPlainValue(record.fields.plain))) {
+        await writeWhole(store, job, spaceId, kept, pages);
       }
       for (let tries = 0; (await waiting(store, spaceId)) > 0; tries++) {
         if (tries > 0 && tries % 5 === 0) throw new Error("push-stalled");
@@ -230,9 +234,23 @@ async function runStep(
   }
 }
 
-/** The pages calendars show, which a job sealing a whole space keeps plain. */
-function calendaredOf(job: RewriteJob, records: StoredRecord[]): Set<string> {
-  return job.kind === "enable" || job.kind === "seal-space" ? calendared(records) : new Set<string>();
+/**
+ * The pages calendars and links show, which a job sealing a whole space keeps plain: those links show are the
+ * server's to tell, as only it knows the links.
+ */
+async function keptPlainOf(
+  context: RewriteContext,
+  job: RewriteJob,
+  space: string,
+  records: StoredRecord[],
+): Promise<Set<string>> {
+  if (job.kind !== "enable" && job.kind !== "seal-space") return new Set<string>();
+  const pages = calendared(records);
+  for (const linked of await context.server.linkedPages(space)) {
+    const page = records.find((record) => record.id === linked && record.type === "page");
+    if (page) for (const id of subtree(records, page.id)) pages.add(id);
+  }
+  return pages;
 }
 
 /** Writes records again, whole, in place of their changes still waiting. */
@@ -241,21 +259,22 @@ async function writeWhole(
   job: RewriteJob,
   space: string,
   records: StoredRecord[],
-  calendarPages: Set<string>,
+  keptPlain: Set<string>,
 ): Promise<void> {
   for (let index = 0; index < records.length; index += CHUNK) {
     const chunk = records.slice(index, index + CHUNK);
     await store.writeMany(
       space,
-      chunk.map((record) => ({ record: record.id, type: record.type, set: rewritten(job, record, calendarPages) })),
+      chunk.map((record) => ({ record: record.id, type: record.type, set: rewritten(job, record, keptPlain) })),
       { quiet: true, whole: true },
     );
   }
 }
 
 /**
- * What calendars show: the records of these pages, pages first. The server takes a calendar, and the plaintext of its
- * database's pages, only once those pages are plain on the server, so these go before anything else of theirs.
+ * What calendars and links show: the records of these pages, pages first. The server takes a calendar, and the
+ * plaintext of its database's pages, only once those pages are plain on the server, so these go before anything else
+ * of theirs.
  */
 function shown(records: StoredRecord[], pages: Set<string>): StoredRecord[] {
   return records.filter((record) => isIn(record, pages));
@@ -342,11 +361,11 @@ function calendared(records: StoredRecord[]): Set<string> {
 
 /**
  * A record's fields as it's written again: whole, and plain or not as the job makes its pages. Sealing a whole space
- * keeps the pages calendars show plain, as sharing a database as a calendar makes them: calendar apps read them.
+ * keeps the pages calendars and links show plain, as sharing them makes them: calendar apps and links read them.
  */
-function rewritten(job: RewriteJob, record: StoredRecord, calendarPages: Set<string>): Record<string, unknown> {
+function rewritten(job: RewriteJob, record: StoredRecord, keptPlain: Set<string>): Record<string, unknown> {
   const fields = { ...record.fields };
-  if (record.type === "page" && (job.kind === "share-page" || calendarPages.has(record.id))) fields.plain = true;
+  if (record.type === "page" && (job.kind === "share-page" || keptPlain.has(record.id))) fields.plain = true;
   if (record.type === "page" && job.kind === "seal-page" && isPlainValue(fields.plain)) fields.plain = null;
   return fields;
 }

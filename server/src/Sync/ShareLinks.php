@@ -48,6 +48,15 @@ final readonly class ShareLinks
         return $links;
     }
 
+    /** @return list<string> the pages of the space that have a link, each once, by id */
+    public function linkedPages(string $spaceId): array
+    {
+        $statement = $this->pdo->prepare('SELECT DISTINCT page_id FROM share_links WHERE space_id = ? ORDER BY page_id');
+        $statement->execute([$spaceId]);
+
+        return array_values(array_filter($statement->fetchAll(\PDO::FETCH_COLUMN), is_string(...)));
+    }
+
     /** @return bool whether the space had that link */
     public function delete(string $spaceId, int $id): bool
     {

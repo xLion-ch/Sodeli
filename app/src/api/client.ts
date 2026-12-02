@@ -360,6 +360,18 @@ export const api = {
   markSpace: (space: string, encrypted: boolean) =>
     request<{ encrypted: boolean }>("PUT", `spaces/${encodeURIComponent(space)}/encryption`, { encrypted }),
   compactSpace: (space: string) => request<{ cursor: number }>("POST", `spaces/${encodeURIComponent(space)}/compact`),
+  /**
+   * The pages of a space that have a link. A server below API level 2 doesn't know (404): none, as the app took them
+   * before.
+   */
+  linkedPages: async (space: string): Promise<string[]> => {
+    try {
+      return (await request<{ pages: string[] }>("GET", `spaces/${encodeURIComponent(space)}/linked-pages`)).pages;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return [];
+      throw error;
+    }
+  },
   confirmPassword: (password: string) => request<void>("POST", "auth/confirm", { password }),
   confirmOptions: () =>
     request<{ challenge: string; options: PublicKeyCredentialRequestOptionsJSON }>("POST", "auth/confirm/options"),

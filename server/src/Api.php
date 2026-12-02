@@ -12,5 +12,5 @@ namespace Sodeli;
  */
 final class Api
 {
-    public const int LEVEL = 1;
+    public const int LEVEL = 2;
 }
