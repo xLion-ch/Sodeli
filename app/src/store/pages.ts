@@ -199,10 +199,10 @@ export async function restorePage(store: LocalStore, space: string, id: string):
 }
 
 /**
- * Deletes a page in the trash for good, with everything under it: its subpages, a database's rows, properties and
- * views. The operation log keeps records, so each is marked `purged`, which hides it everywhere, and emptied: pages lose
- * their title, icon, cover and cells, blocks their content and props and are deleted, so that files nothing else uses
- * go into the file trash. The server deletes their versions as it takes this in, and this device forgets its own.
+ * Deletes a page in the trash for good, with everything under it: its subpages, a database's rows, properties, views
+ * and calendars. The operation log keeps records, so each is marked `purged`, which hides it everywhere, and emptied:
+ * pages lose their title, icon, cover and cells, blocks their content and props and are deleted, so that files nothing
+ * else uses go into the file trash. The server deletes their versions as it takes this in, and this device forgets its own.
  */
 export async function purgePage(store: LocalStore, space: string, id: string): Promise<void> {
   const records = await store.list(space, "page");
@@ -231,7 +231,7 @@ export async function purgePage(store: LocalStore, space: string, id: string): P
       writes.push({ record: block.id, type: "block", set: { deleted: true, content: null, props: {}, links: [] } });
     }
   }
-  for (const type of ["property", "view"]) {
+  for (const type of ["property", "view", "calendar"]) {
     for (const record of await store.list(space, type)) {
       if (typeof record.fields.database === "string" && gone.has(record.fields.database) && !record.fields.deleted) {
         writes.push({ record: record.id, type, set: { deleted: true } });

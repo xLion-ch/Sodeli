@@ -81,7 +81,7 @@ function toView(record: StoredRecord): View {
   };
 }
 
-function isFilter(value: unknown): value is Filter {
+export function isFilter(value: unknown): value is Filter {
   if (typeof value !== "object" || value === null) return false;
   const { column, op, value: operand } = value as Record<string, unknown>;
   return (

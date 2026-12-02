@@ -195,7 +195,8 @@ export function ViewToolbar({
   );
 }
 
-function FilterEditor({
+/** A view's filters, and a calendar's (CalendarsDialog). */
+export function FilterEditor({
   data,
   filters,
   columns,

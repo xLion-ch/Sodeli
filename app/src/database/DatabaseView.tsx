@@ -1,9 +1,10 @@
-import { ActionIcon, Button, Group, Menu, Stack, TextInput } from "@mantine/core";
+import { ActionIcon, Button, Group, Menu, Stack, TextInput, Tooltip } from "@mantine/core";
 import { useFocusWithin, useLocalStorage, useMergedRef } from "@mantine/hooks";
 import {
   IconArrowLeft,
   IconArrowRight,
   IconCalendarMonth,
+  IconCalendarShare,
   IconDots,
   IconLayoutGrid,
   IconLayoutKanban,
@@ -22,6 +23,7 @@ import { language, t } from "../i18n";
 import type { TextId } from "../i18n/texts";
 import { addRow, type CellValue, loadDatabase } from "../store/databases";
 import { renamePage } from "../store/pages";
+import { useSpaceRole } from "../store/useSpaceRole";
 import { useLocalQuery, useStore } from "../store/useStore";
 import { usePageRoute } from "../store/viewing";
 import {
@@ -35,6 +37,7 @@ import {
   VIEW_NAME_MAX,
 } from "../store/views";
 import { BoardView } from "./BoardView";
+import { CalendarsDialog } from "./CalendarsDialog";
 import { CalendarView } from "./CalendarView";
 import { columnsOf, columnType } from "./columns";
 import { dayString } from "./dates";
@@ -112,6 +115,9 @@ export function DatabaseView({
     !inline || focused || clicked,
   );
   const [renaming, setRenaming] = useState<string | null>(null);
+  // Calendars are the account's, by CalDAV: not offered through a link, whose space isn't one of the account's.
+  const role = useSpaceRole(space);
+  const [calendarsOpen, setCalendarsOpen] = useState(false);
   const navigate = useNavigate();
   const pageRoute = usePageRoute();
   // A row the top's New added to a table, whose title takes the focus.
@@ -269,6 +275,18 @@ export function DatabaseView({
           )}
         </Group>
         <Group gap={4} wrap="nowrap">
+          {role && (
+            <Tooltip label={t("calendars.title")} withArrow>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                aria-label={t("calendars.title")}
+                onClick={() => setCalendarsOpen(true)}
+              >
+                <IconCalendarShare size={16} />
+              </ActionIcon>
+            </Tooltip>
+          )}
           <ViewToolbar
             data={data}
             view={view}
@@ -288,6 +306,15 @@ export function DatabaseView({
           )}
         </Group>
       </Group>
+      {role && (
+        <CalendarsDialog
+          opened={calendarsOpen}
+          onClose={() => setCalendarsOpen(false)}
+          data={data}
+          columns={columns}
+          editable={editable}
+        />
+      )}
       <QuickFilters
         columns={columns}
         value={quick}
