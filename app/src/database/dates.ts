@@ -90,6 +90,12 @@ export function shiftDate(value: DateValue, days: number): DateValue {
   return { start: shift(value.start), end: value.end ? shift(value.end) : null };
 }
 
+/** The week a day is in, Monday first, seven days ("YYYY-MM-DD"). */
+export function weekOf(day: string): string[] {
+  const start = addDays(day, -((parseDay(day).getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, index) => addDays(start, index));
+}
+
 /** The weeks of a month's calendar, Monday first, each seven days ("YYYY-MM-DD"), from the month's first day. */
 export function monthWeeks(month: string): string[][] {
   const first = parseDay(month);

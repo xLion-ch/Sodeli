@@ -10,11 +10,27 @@ import { type CellValue, type DatabaseData, type DateValue, type Row, setCell } 
 import { useStore } from "../store/useStore";
 import { type Column, valueOf } from "./columns";
 import { RowMenuItems } from "./TableView";
-import { dayString, daysBetween, daysOf, instant, monthWeeks, parseDay, shiftDate } from "./dates";
+import {
+  addDays,
+  dayOf,
+  dayString,
+  daysBetween,
+  daysOf,
+  instant,
+  monthWeeks,
+  parseDay,
+  shiftDate,
+  timeOf,
+  weekOf,
+} from "./dates";
+
+/** What a calendar shows at once: a month, or a week. */
+export type CalendarSpan = "month" | "week";
 
 /**
- * Rows on a month's calendar, by a date column, on every day from its start to its end: dragging one to another day
- * moves its date, keeping its times and its length, and a day's "+" makes a row on it.
+ * Rows on a month's or a week's calendar, by a date column, on every day from its start to its end: dragging one to
+ * another day moves its date, keeping its times and its length, and a day's "+" makes a row on it. A week shows the
+ * rows' times too.
  */
 export function CalendarView({
   data,
@@ -22,10 +38,12 @@ export function CalendarView({
   rows,
   editable,
   newRow,
+  span = "month",
 }: {
   data: DatabaseData;
   /** The date column to place rows by. */
   date: Column | undefined;
+  span?: CalendarSpan;
   rows: Row[];
   editable: boolean;
   newRow: (cells: Record<string, CellValue>) => Promise<string>;
@@ -34,7 +52,8 @@ export function CalendarView({
   const navigate = useNavigate();
   const pageRoute = usePageRoute();
   const today = dayString(new Date());
-  const [month, setMonth] = useState(today.slice(0, 8) + "01");
+  // The day shown: its month, or its week.
+  const [anchor, setAnchor] = useState(today);
   const dragged = useRef<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
@@ -51,9 +70,20 @@ export function CalendarView({
     return value ? [{ row, value, ...daysOf(value) }] : [];
   });
   placed.sort((a, b) => instant(a.value.start).getTime() - instant(b.value.start).getTime());
-  const weeks = monthWeeks(month);
+  const month = anchor.slice(0, 8) + "01";
+  const weeks = span === "week" ? [weekOf(anchor)] : monthWeeks(month);
   const first = parseDay(month);
-  const shift = (months: number) => setMonth(dayString(new Date(first.getFullYear(), first.getMonth() + months, 1)));
+  const shift = (by: -1 | 1) =>
+    setAnchor(
+      span === "week" ? addDays(anchor, 7 * by) : dayString(new Date(first.getFullYear(), first.getMonth() + by, 1)),
+    );
+  const title =
+    span === "week"
+      ? new Intl.DateTimeFormat(language, { day: "numeric", month: "long", year: "numeric" }).formatRange(
+          parseDay(weeks[0]![0]!),
+          parseDay(weeks[0]![6]!),
+        )
+      : new Intl.DateTimeFormat(language, { month: "long", year: "numeric" }).format(first);
   const weekdays = weeks[0]!.map((day) =>
     new Intl.DateTimeFormat(language, { weekday: "short" }).format(parseDay(day)),
   );
@@ -71,16 +101,24 @@ export function CalendarView({
     <Stack gap="xs" data-calendar>
       <Group justify="space-between">
         <Text fw={600} data-month>
-          {new Intl.DateTimeFormat(language, { month: "long", year: "numeric" }).format(first)}
+          {title}
         </Text>
         <Group gap={4}>
-          <ActionIcon variant="default" aria-label={t("database.previousMonth")} onClick={() => shift(-1)}>
+          <ActionIcon
+            variant="default"
+            aria-label={t(span === "week" ? "database.previousWeek" : "database.previousMonth")}
+            onClick={() => shift(-1)}
+          >
             <IconChevronLeft size={16} />
           </ActionIcon>
-          <Button variant="default" size="xs" onClick={() => setMonth(today.slice(0, 8) + "01")}>
+          <Button variant="default" size="xs" onClick={() => setAnchor(today)}>
             {t("database.today")}
           </Button>
-          <ActionIcon variant="default" aria-label={t("database.nextMonth")} onClick={() => shift(1)}>
+          <ActionIcon
+            variant="default"
+            aria-label={t(span === "week" ? "database.nextWeek" : "database.nextMonth")}
+            onClick={() => shift(1)}
+          >
             <IconChevronRight size={16} />
           </ActionIcon>
         </Group>
@@ -97,12 +135,12 @@ export function CalendarView({
           </Text>
         ))}
         {weeks.flat().map((day) => {
-          const inMonth = day.slice(0, 7) === month.slice(0, 7);
+          const inMonth = span === "week" || day.slice(0, 7) === month.slice(0, 7);
           const items = placed.filter((item) => item.first <= day && day <= item.last);
           return (
             <Box
               key={day}
-              mih={96}
+              mih={span === "week" ? 320 : 96}
               p={4}
               data-day={day}
               style={{
@@ -150,7 +188,7 @@ export function CalendarView({
                 )}
               </Group>
               <Stack gap={2} mt={2}>
-                {items.map(({ row }) => (
+                {items.map(({ row, value }) => (
                   <ContextMenu key={row.id} items={<RowMenuItems row={row} editable={editable} />}>
                     <UnstyledButton
                       draggable={editable}
@@ -168,7 +206,12 @@ export function CalendarView({
                         color: "var(--mantine-primary-color-light-color)",
                       }}
                     >
-                      <Text size="xs" truncate>
+                      <Text size="xs" truncate={span === "month"}>
+                        {span === "week" && day === dayOf(value.start) && timeOf(value.start) && (
+                          <Text span inherit fw={600} mr={4}>
+                            {timeOf(value.start)}
+                          </Text>
+                        )}
                         {pageTitle(row)}
                       </Text>
                     </UnstyledButton>

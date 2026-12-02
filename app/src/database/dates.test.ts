@@ -9,6 +9,7 @@ import {
   hasTime,
   monthWeeks,
   shiftDate,
+  weekOf,
   timeOf,
 } from "./dates";
 
@@ -51,5 +52,19 @@ describe("calendar days", () => {
     expect(weeks[0]![0]).toBe("2026-10-26");
     expect(weeks.at(-1)!.at(-1)).toBe("2026-12-06");
     expect(weeks.every((week) => week.length === 7)).toBe(true);
+  });
+
+  it("makes a day's week, from its Monday to its Sunday", () => {
+    expect(weekOf("2026-12-02")).toEqual([
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06",
+    ]);
+    expect(weekOf("2026-11-30")[0]).toBe("2026-11-30");
+    expect(weekOf("2026-12-06")[0]).toBe("2026-11-30");
   });
 });

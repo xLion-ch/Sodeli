@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Menu, Stack, TextInput, Tooltip } from "@mantine/core";
+import { ActionIcon, Button, Group, Menu, SegmentedControl, Stack, TextInput, Tooltip } from "@mantine/core";
 import { useFocusWithin, useLocalStorage, useMergedRef } from "@mantine/hooks";
 import {
   IconArrowLeft,
@@ -38,7 +38,7 @@ import {
 } from "../store/views";
 import { BoardView } from "./BoardView";
 import { CalendarsDialog } from "./CalendarsDialog";
-import { CalendarView } from "./CalendarView";
+import { type CalendarSpan, CalendarView } from "./CalendarView";
 import { columnsOf, columnType } from "./columns";
 import { dayString } from "./dates";
 import { GalleryView } from "./GalleryView";
@@ -86,6 +86,11 @@ export function DatabaseView({
   const [chosen, setChosen] = useLocalStorage<string | null>({
     key: `sodeli.view.${store.name}.${database}`,
     defaultValue: null,
+  });
+  // Each calendar view's month or week, on this device.
+  const [spans, setSpans] = useLocalStorage<Record<string, CalendarSpan>>({
+    key: `sodeli.calendarSpan.${store.name}.${database}`,
+    defaultValue: {},
   });
   const [search, setSearch] = useState("");
   // The ad-hoc filters below the toolbar: for this visit only, never saved.
@@ -145,6 +150,7 @@ export function DatabaseView({
       date: null,
       image: null,
     };
+  const span: CalendarSpan = spans[view.id] === "week" ? "week" : "month";
   const columns = columnsOf(data);
   const shown = columns.filter((column) => column.kind === "title" || !view.hidden.includes(column.key));
   const rows = searchRows(
@@ -319,6 +325,21 @@ export function DatabaseView({
         columns={columns}
         value={quick}
         onChange={setQuick}
+        start={
+          view.layout === "calendar" && (
+            <SegmentedControl
+              size="xs"
+              aria-label={t("database.calendarSpan")}
+              value={span}
+              onChange={(value) => setSpans((all) => ({ ...all, [view.id]: value as CalendarSpan }))}
+              data={[
+                { value: "month", label: t("database.month") },
+                { value: "week", label: t("database.week") },
+              ]}
+              data-calendar-span
+            />
+          )
+        }
         end={
           <SearchField
             value={search}
@@ -364,7 +385,7 @@ export function DatabaseView({
         />
       )}
       {view.layout === "calendar" && (
-        <CalendarView data={data} date={date} rows={rows} editable={editable} newRow={newRow} />
+        <CalendarView data={data} date={date} rows={rows} editable={editable} newRow={newRow} span={span} />
       )}
     </Stack>
   );

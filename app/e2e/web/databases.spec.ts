@@ -333,6 +333,24 @@ test("shows rows in views: filtered and sorted, on a board, in a list and on a c
   await expect(day.locator("[data-event]")).toHaveCount(0);
   expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
+  // A week, left of the ad-hoc filters, remembered on the device.
+  const span = page.locator("[data-calendar-span]");
+  await span.getByText("Week").click();
+  const days = page.locator("[data-day]");
+  await expect(days).toHaveCount(7);
+  const today = await page.evaluate(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  });
+  await expect(page.locator(`[data-day="${today}"]`)).toBeVisible();
+  await page.getByRole("button", { name: "Next week" }).click();
+  await expect(days).toHaveCount(7);
+  await expect(page.locator(`[data-day="${today}"]`)).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("[data-day]")).toHaveCount(7);
+  await page.locator("[data-calendar-span]").getByText("Month").click();
+  await expect(page.locator("[data-day]")).not.toHaveCount(7);
+
   // The views stay, and the first still sorts.
   await page.reload();
   await expect(page.locator("[data-views] button[aria-pressed]")).toHaveCount(4);

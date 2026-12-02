@@ -22,17 +22,20 @@ import { SearchInput } from "../components/SearchInput";
 
 /**
  * Ad-hoc filters, for the visit only, never saved: a button per column, which opens what to filter it by and shows
- * it once set, with a cross that takes it away; Reset takes them all away. `end` goes at the row's end (the search).
+ * it once set, with a cross that takes it away; Reset takes them all away. `start` goes before them (a calendar's
+ * month or week), `end` at the row's end (the search).
  */
 export function QuickFilters({
   columns,
   value,
   onChange,
+  start,
   end,
 }: {
   columns: Column[];
   value: Filters;
   onChange: (value: Filters) => void;
+  start?: ReactNode;
   end: ReactNode;
 }) {
   const set = (key: string, filter: QuickFilter | null) => {
@@ -44,20 +47,23 @@ export function QuickFilters({
   const any = columns.some((column) => quickActive(value[column.key]));
   return (
     <Group justify="space-between" align="flex-start" gap="xs" wrap="nowrap" data-quick-filters>
-      <Group gap={4} wrap="wrap" role="group" aria-label={t("quick.label")}>
-        {columns.map((column) => (
-          <QuickFilterButton
-            key={column.key}
-            column={column}
-            filter={value[column.key]}
-            onChange={(filter) => set(column.key, filter)}
-          />
-        ))}
-        {any && (
-          <Button variant="subtle" color="gray" size="compact-xs" onClick={() => onChange({})}>
-            {t("quick.reset")}
-          </Button>
-        )}
+      <Group gap="xs" wrap="nowrap" align="flex-start" style={{ minWidth: 0 }}>
+        {start}
+        <Group gap={4} wrap="wrap" role="group" aria-label={t("quick.label")} style={{ minWidth: 0 }}>
+          {columns.map((column) => (
+            <QuickFilterButton
+              key={column.key}
+              column={column}
+              filter={value[column.key]}
+              onChange={(filter) => set(column.key, filter)}
+            />
+          ))}
+          {any && (
+            <Button variant="subtle" color="gray" size="compact-xs" onClick={() => onChange({})}>
+              {t("quick.reset")}
+            </Button>
+          )}
+        </Group>
       </Group>
       {end}
     </Group>
