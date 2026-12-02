@@ -10,7 +10,7 @@ use Sodeli\CalDav\Title;
 
 /**
  * @phpstan-import-type Part from Title
- * @phpstan-import-type Property from Title
+ * @phpstan-import-type TitleProperty from Title
  */
 final class TitleTest extends TestCase
 {
@@ -60,7 +60,7 @@ final class TitleTest extends TestCase
      * The cases app/src/database/calendarTitle.test.ts is tested on too.
      *
      * @return array{
-     *     properties: list<Property>,
+     *     properties: list<TitleProperty>,
      *     renders: list<array{template: list<Part>, title: string, cells: array<string, mixed>, summary: string}>,
      *     parses: list<array{template: list<Part>, summary: string, title?: string, cells: array<string, mixed>}>,
      * }

@@ -19,8 +19,8 @@ namespace Sodeli\CalDav;
  * ['id' => …, 'type' => …, 'options' => [['id' => …, 'name' => …]]].
  *
  * @phpstan-type Part string|array{column: string}
- * @phpstan-type Property array{id: string, type: string, options: list<array{id: string, name: string}>}
- * @phpstan-type Token array{kind: 'title'}|array{kind: 'text'|'select'|'checkbox', property: Property}
+ * @phpstan-type TitleProperty array{id: string, type: string, options: list<array{id: string, name: string}>}
+ * @phpstan-type Token array{kind: 'title'}|array{kind: 'text'|'select'|'checkbox', property: TitleProperty}
  */
 final class Title
 {
@@ -37,7 +37,7 @@ final class Title
      *
      * @param list<Part>           $template
      * @param array<string, mixed> $cells      by property id
-     * @param list<Property>       $properties
+     * @param list<TitleProperty>       $properties
      */
     public static function render(array $template, string $title, array $cells, array $properties): string
     {
@@ -71,7 +71,7 @@ final class Title
      * unless the title doesn't fit) and the cells of the template's tokens.
      *
      * @param list<Part>     $template
-     * @param list<Property> $properties
+     * @param list<TitleProperty> $properties
      *
      * @return array{title?: string, cells: array<string, mixed>}
      */
@@ -133,7 +133,7 @@ final class Title
 
     /**
      * @param array{column: string} $part
-     * @param list<Property>        $properties
+     * @param list<TitleProperty>        $properties
      *
      * @return Token|null
      */
@@ -160,7 +160,7 @@ final class Title
         return null;
     }
 
-    /** @param Property $property */
+    /** @param TitleProperty $property */
     private static function optionName(array $property, mixed $value): string
     {
         foreach ($property['options'] as $option) {
@@ -172,7 +172,7 @@ final class Title
         return '';
     }
 
-    /** @param Property $property */
+    /** @param TitleProperty $property */
     private static function optionId(array $property, string $found): ?string
     {
         $wanted = mb_strtolower(self::collapse($found));
@@ -186,7 +186,7 @@ final class Title
     }
 
     /**
-     * @param Property $property
+     * @param TitleProperty $property
      *
      * @return list<string> the options' names, longest first, so that the longest that matches wins
      */

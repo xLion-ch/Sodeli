@@ -1,0 +1,158 @@
+{
+  "about": "Filters as app/src/database/query.ts means them, for query.test.ts and server/tests/CalDav/FiltersTest.php alike: a space's records, and for each case the filters of a view or a calendar of database \"db\" and the rows that pass, in their order. Times are at noon, so that their day is the same in every time zone the tests run in.",
+  "database": "db",
+  "records": [
+    { "id": "db", "type": "page", "fields": { "title": "Tasks", "kind": "database", "parent": null, "position": "V" } },
+    { "id": "db2", "type": "page", "fields": { "title": "Sprints", "kind": "database", "parent": null, "position": "W" } },
+    { "id": "p-text", "type": "property", "fields": { "database": "db", "name": "Note", "type": "text", "position": "a" } },
+    { "id": "p-num", "type": "property", "fields": { "database": "db", "name": "Count", "type": "number", "position": "b" } },
+    {
+      "id": "p-sel",
+      "type": "property",
+      "fields": {
+        "database": "db",
+        "name": "Status",
+        "type": "select",
+        "position": "c",
+        "options": [
+          { "id": "o1", "name": "Open", "color": "blue" },
+          { "id": "o2", "name": "Done", "color": "green" }
+        ]
+      }
+    },
+    {
+      "id": "p-multi",
+      "type": "property",
+      "fields": {
+        "database": "db",
+        "name": "Tags",
+        "type": "multiSelect",
+        "position": "d",
+        "options": [
+          { "id": "t1", "name": "Home", "color": "red" },
+          { "id": "t2", "name": "Work", "color": "teal" }
+        ]
+      }
+    },
+    { "id": "p-date", "type": "property", "fields": { "database": "db", "name": "Due", "type": "date", "position": "e" } },
+    { "id": "p-check", "type": "property", "fields": { "database": "db", "name": "Done", "type": "checkbox", "position": "f" } },
+    { "id": "p-url", "type": "property", "fields": { "database": "db", "name": "Link", "type": "url", "position": "g" } },
+    { "id": "p-rel", "type": "property", "fields": { "database": "db", "name": "Sprint", "type": "relation", "position": "h", "target": "db2" } },
+    { "id": "p-file", "type": "property", "fields": { "database": "db", "name": "Files", "type": "file", "position": "i" } },
+    { "id": "p-gone", "type": "property", "fields": { "database": "db", "name": "Gone", "type": "text", "position": "j", "deleted": true } },
+    {
+      "id": "q-rel",
+      "type": "property",
+      "fields": { "database": "db2", "name": "Tasks", "type": "relation", "position": "a", "target": "db", "reverse": "Sprints" }
+    },
+    {
+      "id": "r1",
+      "type": "page",
+      "fields": {
+        "title": "Buy milk",
+        "parent": "db",
+        "position": "a",
+        "v_p-text": "Fresh",
+        "v_p-num": 3,
+        "v_p-sel": "o1",
+        "v_p-multi": ["t1"],
+        "v_p-date": { "start": "2026-12-01", "end": null },
+        "v_p-check": true,
+        "v_p-url": "https://a.example",
+        "v_p-rel": ["s1"],
+        "v_p-file": [{ "url": "sodeli-file:AAAAAAAAAAAAAAAAAAAAAA", "name": "a.pdf" }],
+        "v_p-gone": "kept"
+      }
+    },
+    {
+      "id": "r2",
+      "type": "page",
+      "fields": {
+        "title": "Call Anna",
+        "parent": "db",
+        "position": "b",
+        "v_p-text": "",
+        "v_p-num": 10,
+        "v_p-sel": "o2",
+        "v_p-multi": ["t1", "t2"],
+        "v_p-date": { "start": "2026-12-03T12:00+01:00", "end": "2026-12-05T12:00+01:00" },
+        "v_p-check": false
+      }
+    },
+    { "id": "r3", "type": "page", "fields": { "title": "Fix bike", "parent": "db", "position": "c" } },
+    { "id": "r4", "type": "page", "fields": { "title": "Old", "parent": "db", "position": "d", "deleted": true, "v_p-num": 99 } },
+    {
+      "id": "r5",
+      "type": "page",
+      "fields": {
+        "title": "Plan trip",
+        "parent": "db",
+        "position": "e",
+        "v_p-sel": "gone-option",
+        "v_p-multi": ["t9"],
+        "v_p-num": "7",
+        "v_p-date": { "start": "soon", "end": null },
+        "v_p-check": "yes"
+      }
+    },
+    { "id": "r6", "type": "page", "fields": { "title": "", "parent": "db", "position": "f", "deleted": true, "purged": true } },
+    { "id": "s1", "type": "page", "fields": { "title": "Sprint 1", "parent": "db2", "position": "a", "v_q-rel": ["r2"] } },
+    { "id": "s2", "type": "page", "fields": { "title": "Sprint 0", "parent": "db2", "position": "b", "deleted": true, "v_q-rel": ["r3"] } }
+  ],
+  "cases": [
+    { "filters": [], "rows": ["r1", "r2", "r3", "r5"] },
+    { "filters": [{ "column": "title", "op": "contains", "value": "I" }], "rows": ["r1", "r3", "r5"] },
+    { "filters": [{ "column": "title", "op": "notContains", "value": "i" }], "rows": ["r2"] },
+    { "filters": [{ "column": "title", "op": "is", "value": "fix BIKE" }], "rows": ["r3"] },
+    { "filters": [{ "column": "title", "op": "isNot", "value": "fix bike" }], "rows": ["r1", "r2", "r5"] },
+    { "filters": [{ "column": "p-text", "op": "empty", "value": null }], "rows": ["r2", "r3", "r5"] },
+    { "filters": [{ "column": "p-text", "op": "notEmpty", "value": null }], "rows": ["r1"] },
+    { "filters": [{ "column": "p-text", "op": "contains", "value": null }], "rows": ["r1", "r2", "r3", "r5"] },
+    { "filters": [{ "column": "p-text", "op": "contains", "value": "" }], "rows": ["r1", "r2", "r3", "r5"] },
+    { "filters": [{ "column": "p-num", "op": "gt", "value": 5 }], "rows": ["r2"] },
+    { "filters": [{ "column": "p-num", "op": "lt", "value": 5 }], "rows": ["r1"] },
+    { "filters": [{ "column": "p-num", "op": "is", "value": 3 }], "rows": ["r1"] },
+    { "filters": [{ "column": "p-num", "op": "is", "value": "3" }], "rows": ["r1"] },
+    { "filters": [{ "column": "p-num", "op": "isNot", "value": 3 }], "rows": ["r2", "r3", "r5"] },
+    { "filters": [{ "column": "p-num", "op": "gt", "value": "many" }], "rows": [] },
+    { "filters": [{ "column": "p-num", "op": "isNot", "value": "many" }], "rows": ["r1", "r2", "r3", "r5"] },
+    { "filters": [{ "column": "p-sel", "op": "is", "value": "o1" }], "rows": ["r1"] },
+    { "filters": [{ "column": "p-sel", "op": "isNot", "value": "o1" }], "rows": ["r2", "r3", "r5"] },
+    { "filters": [{ "column": "p-sel", "op": "empty", "value": null }], "rows": ["r3", "r5"] },
+    { "filters": [{ "column": "p-multi", "op": "contains", "value": "t2" }], "rows": ["r2"] },
+    { "filters": [{ "column": "p-multi", "op": "notContains", "value": "t1" }], "rows": ["r3", "r5"] },
+    { "filters": [{ "column": "p-multi", "op": "empty", "value": null }], "rows": ["r3", "r5"] },
+    { "filters": [{ "column": "p-date", "op": "is", "value": "2026-12-04" }], "rows": ["r2"] },
+    { "filters": [{ "column": "p-date", "op": "is", "value": "2026-12-01" }], "rows": ["r1"] },
+    { "filters": [{ "column": "p-date", "op": "before", "value": "2026-12-02" }], "rows": ["r1"] },
+    { "filters": [{ "column": "p-date", "op": "after", "value": "2026-12-04" }], "rows": ["r2"] },
+    { "filters": [{ "column": "p-date", "op": "empty", "value": null }], "rows": ["r3", "r5"] },
+    { "filters": [{ "column": "p-date", "op": "notEmpty", "value": null }], "rows": ["r1", "r2"] },
+    { "filters": [{ "column": "p-check", "op": "checked", "value": null }], "rows": ["r1"] },
+    { "filters": [{ "column": "p-check", "op": "unchecked", "value": null }], "rows": ["r2", "r3", "r5"] },
+    { "filters": [{ "column": "p-url", "op": "contains", "value": "EXAMPLE" }], "rows": ["r1"] },
+    { "filters": [{ "column": "p-rel", "op": "contains", "value": "s1" }], "rows": ["r1"] },
+    { "filters": [{ "column": "p-rel", "op": "empty", "value": null }], "rows": ["r2", "r3", "r5"] },
+    { "filters": [{ "column": "r_q-rel", "op": "contains", "value": "s1" }], "rows": ["r2"] },
+    { "filters": [{ "column": "r_q-rel", "op": "notEmpty", "value": null }], "rows": ["r2"] },
+    { "filters": [{ "column": "p-file", "op": "notEmpty", "value": null }], "rows": ["r1"] },
+    { "filters": [{ "column": "p-file", "op": "empty", "value": null }], "rows": ["r2", "r3", "r5"] },
+    { "filters": [{ "column": "p-gone", "op": "notEmpty", "value": null }], "rows": ["r1", "r2", "r3", "r5"] },
+    { "filters": [{ "column": "p-check", "op": "contains", "value": "x" }], "rows": ["r1", "r2", "r3", "r5"] },
+    { "filters": [{ "column": "nowhere", "op": "empty", "value": null }], "rows": ["r1", "r2", "r3", "r5"] },
+    {
+      "filters": [
+        { "column": "p-sel", "op": "is", "value": "o2" },
+        { "column": "p-num", "op": "gt", "value": 5 }
+      ],
+      "rows": ["r2"]
+    },
+    {
+      "filters": [
+        { "column": "p-sel", "op": "is", "value": "o1" },
+        { "column": "p-num", "op": "gt", "value": 5 }
+      ],
+      "rows": []
+    }
+  ]
+}

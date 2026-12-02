@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import sharedFilters from "../../../server/tests/fixtures/calendar-filters.json?raw";
 import {
   addProperty,
   addRow,
@@ -11,7 +12,7 @@ import {
 } from "../store/databases";
 import { deleteDatabase } from "../store/db";
 import { LocalStore } from "../store/store";
-import { createView, listViews, moveView, updateView } from "../store/views";
+import { createView, type Filter, listViews, moveView, updateView } from "../store/views";
 import { columnsOf } from "./columns";
 import { applyQuick, applyView, cellsFor, quickActive, quickKind, type QuickFilters, searchRows } from "./query";
 
@@ -208,5 +209,23 @@ describe("ad-hoc filters", () => {
       "Plant tulips",
     ]);
     expect(quickActive({ kind: "options", ids: [] })).toBe(false);
+  });
+});
+
+/** The cases the server's filters are tested on too (server/src/CalDav/Filters.php), for calendars. */
+describe("filters as the server has them", () => {
+  const fixtures = JSON.parse(sharedFilters) as {
+    database: string;
+    records: { id: string; type: string; fields: Record<string, unknown> }[];
+    cases: { filters: Filter[]; rows: string[] }[];
+  };
+
+  it.each(fixtures.cases)("filters by $filters.0.column $filters.0.op $filters.0.value", async ({ filters, rows }) => {
+    for (const record of fixtures.records) await store.write("shared", record.id, record.type, record.fields);
+    const shared = (await loadDatabase(store, "shared", fixtures.database))!;
+
+    const shown = applyView(shared, { filters, sorts: [] }, columnsOf(shared), "en");
+
+    expect(shown.map((row) => row.id)).toEqual(rows);
   });
 });
