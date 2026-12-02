@@ -57,3 +57,26 @@ test("stars pages of any space into the account's favourites, on all its devices
   await page.getByRole("button", { name: "Remove from favourites" }).click();
   await expect(favorites.getByRole("link")).toHaveText(["Plans"]);
 });
+
+test("orders the favourites by dragging them, and from their menus", async ({ page }) => {
+  await setUpAdmin(page);
+  for (const title of ["Diary", "Plans", "Recipes"]) {
+    await newPage(page, title);
+    await page.getByRole("button", { name: "Add to favourites" }).click();
+    await expect(page.getByRole("button", { name: "Remove from favourites" })).toBeVisible();
+  }
+  const favorites = page.locator("[data-favorites]");
+  const rows = favorites.locator("[data-favorite]");
+  await expect(favorites.getByRole("link")).toHaveText(["Diary", "Plans", "Recipes"]);
+
+  await rows
+    .filter({ hasText: "Recipes" })
+    .dragTo(rows.filter({ hasText: "Diary" }), { targetPosition: { x: 40, y: 2 } });
+  await expect(favorites.getByRole("link")).toHaveText(["Recipes", "Diary", "Plans"]);
+
+  await rows.filter({ hasText: "Plans" }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move up" }).click();
+  await expect(favorites.getByRole("link")).toHaveText(["Recipes", "Plans", "Diary"]);
+  await page.reload();
+  await expect(favorites.getByRole("link")).toHaveText(["Recipes", "Plans", "Diary"]);
+});

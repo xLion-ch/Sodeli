@@ -11,6 +11,11 @@ import type { LocalStore } from "./store";
  */
 const TYPE = "favorite";
 
+/** A favourite's id, which names it to moveFavorite. */
+export function favoriteKey(space: string, page: string): string {
+  return recordId(space, page);
+}
+
 function recordId(space: string, page: string): string {
   return `f_${space}_${page}`;
 }
@@ -46,6 +51,27 @@ export async function setFavorite(store: LocalStore, space: string, page: string
   return true;
 }
 
+/**
+ * Moves a favourite (by favoriteKey) between two others, `before` and `after` (null for the start or the end), as
+ * the sidebar's dragging and its menu's moving give them.
+ */
+export async function moveFavorite(
+  store: LocalStore,
+  key: string,
+  before: string | null,
+  after: string | null,
+): Promise<void> {
+  const personal = await personalSpace(store);
+  if (personal === null) return;
+  const list = await favorites(store, personal);
+  const positionOf = (id: string | null) => list.find((favorite) => favorite.id === id)?.position ?? null;
+  const low = positionOf(before);
+  const high = positionOf(after);
+  const position =
+    low !== null && high !== null && low >= high ? positionBetween(high, null) : positionBetween(low, high);
+  await store.write(personal, key, TYPE, { position });
+}
+
 interface Favorite {
   id: string;
   space: string;
@@ -74,7 +100,7 @@ function toFavorite(record: StoredRecord): Favorite | null {
 }
 
 /**
- * The favourite pages, in the order they were starred: those on the device, outside the trash, each with its subpages
+ * The favourite pages, in their order (as starred, last, unless moved): those on the device, outside the trash, each with its subpages
  * as the sidebar's tree has them (a database without its rows).
  */
 export async function listFavorites(store: LocalStore): Promise<PageNode[]> {

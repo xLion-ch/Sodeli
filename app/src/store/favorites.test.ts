@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it } from "vitest";
 import { deleteDatabase } from "./db";
-import { isFavorite, listFavorites, setFavorite } from "./favorites";
+import { favoriteKey, isFavorite, listFavorites, moveFavorite, setFavorite } from "./favorites";
 import { createPage, renamePage, trashPage } from "./pages";
 import { LocalStore } from "./store";
 
@@ -43,6 +43,24 @@ describe("favourites", () => {
     await setFavorite(store, SHARED, recipes, false);
     expect(await isFavorite(store, SHARED, recipes)).toBe(false);
     expect((await listFavorites(store)).map((page) => page.title)).toEqual(["Diary"]);
+  });
+
+  it("moves a favourite between two others, or to either end", async () => {
+    store = await openWithSpaces();
+    const keys: Record<string, string> = {};
+    for (const title of ["A", "B", "C"]) {
+      const page = await createPage(store, PERSONAL, null);
+      await renamePage(store, PERSONAL, page, title);
+      await setFavorite(store, PERSONAL, page, true);
+      keys[title] = favoriteKey(PERSONAL, page);
+    }
+    const titles = async () => (await listFavorites(store)).map((page) => page.title);
+    await moveFavorite(store, keys.C!, null, keys.A!);
+    expect(await titles()).toEqual(["C", "A", "B"]);
+    await moveFavorite(store, keys.C!, keys.A!, keys.B!);
+    expect(await titles()).toEqual(["A", "C", "B"]);
+    await moveFavorite(store, keys.A!, keys.B!, null);
+    expect(await titles()).toEqual(["C", "B", "A"]);
   });
 
   it("lists a favourite's subpages as the sidebar's tree has them", async () => {

@@ -1,10 +1,18 @@
 import { ActionIcon, Box, Group, Menu, Stack, Text, UnstyledButton } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
-import { IconChevronDown, IconChevronRight, IconExternalLink, IconStarOff } from "@tabler/icons-react";
+import {
+  IconArrowDown,
+  IconArrowUp,
+  IconChevronDown,
+  IconChevronRight,
+  IconExternalLink,
+  IconStarOff,
+} from "@tabler/icons-react";
 import { useContext } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { t } from "../i18n";
-import { listFavorites, setFavorite } from "../store/favorites";
+import { useColumnDrag } from "../database/useColumnDrag";
+import { favoriteKey, listFavorites, moveFavorite, setFavorite } from "../store/favorites";
 import type { PageNode } from "../store/pages";
 import { useLocalQuery, useStore } from "../store/useStore";
 import { ContextMenu } from "./ContextMenu";
@@ -14,7 +22,8 @@ import { pageTitle } from "./pageTitle";
 
 /**
  * The sidebar's favourites, of every space, above the space's pages, each with its subpages as a tree, which
- * expands as the page tree does (remembered on the device, apart from it); nothing while there are none.
+ * expands as the page tree does (remembered on the device, apart from it); nothing while there are none. They're
+ * ordered by dragging them, or from their menus.
  */
 export function Favorites() {
   const store = useStore();
@@ -24,6 +33,10 @@ export function Favorites() {
     key: `sodeli.favoritesExpanded.${store.name}`,
     defaultValue: [],
   });
+  const order = (pages ?? []).map((page) => favoriteKey(page.space, page.id));
+  const move = (key: string, before: string | null, after: string | null) =>
+    void moveFavorite(store, key, before, after);
+  const drag = useColumnDrag(order, move, "y");
   if (!pages || pages.length === 0) return null;
   const toggle = (key: string) =>
     setExpanded((list) => (list.includes(key) ? list.filter((item) => item !== key) : [...list, key]));
@@ -42,6 +55,15 @@ export function Favorites() {
             pathname={pathname}
             expanded={expanded}
             toggle={toggle}
+            drag={drag}
+            moveBy={(by) => {
+              const key = favoriteKey(page.space, page.id);
+              const others = order.filter((other) => other !== key);
+              const at = order.indexOf(key) + by;
+              move(key, others[at - 1] ?? null, others[at] ?? null);
+            }}
+            first={page === pages[0]}
+            last={page === pages.at(-1)}
           />
         ))}
       </Stack>
@@ -55,12 +77,21 @@ function FavoriteRow({
   pathname,
   expanded,
   toggle,
+  drag,
+  moveBy,
+  first,
+  last,
 }: {
   node: PageNode;
   depth: number;
   pathname: string;
   expanded: string[];
   toggle: (key: string) => void;
+  /** A favourite's own, not a subpage's: moving it among the others. */
+  drag?: ReturnType<typeof useColumnDrag>;
+  moveBy?: (by: -1 | 1) => void;
+  first?: boolean;
+  last?: boolean;
 }) {
   const store = useStore();
   const openInTab = useContext(OpenInTab);
@@ -76,6 +107,16 @@ function FavoriteRow({
         >
           {t("tabs.openInTab")}
         </Menu.Item>
+      )}
+      {moveBy && (
+        <>
+          <Menu.Item leftSection={<IconArrowUp size={16} />} disabled={first} onClick={() => moveBy(-1)}>
+            {t("favorites.moveUp")}
+          </Menu.Item>
+          <Menu.Item leftSection={<IconArrowDown size={16} />} disabled={last} onClick={() => moveBy(1)}>
+            {t("favorites.moveDown")}
+          </Menu.Item>
+        </>
       )}
       {depth === 0 && (
         <Menu.Item
@@ -96,9 +137,11 @@ function FavoriteRow({
           pl={depth * 14}
           data-favorite={node.id}
           data-depth={depth}
+          {...drag?.dragProps(favoriteKey(node.space, node.id))}
           style={{
             borderRadius: "var(--mantine-radius-sm)",
             background: active ? "var(--mantine-primary-color-light)" : undefined,
+            boxShadow: drag?.dropLine(favoriteKey(node.space, node.id)),
           }}
         >
           <ActionIcon
@@ -115,6 +158,7 @@ function FavoriteRow({
             renderRoot={(props) => (
               <Link to="/spaces/$space/pages/$page" params={{ space: node.space, page: node.id }} {...props} />
             )}
+            draggable={false}
             py={6}
             style={{ flex: 1, minWidth: 0 }}
           >
