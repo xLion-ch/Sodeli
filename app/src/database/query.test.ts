@@ -14,7 +14,16 @@ import { deleteDatabase } from "../store/db";
 import { LocalStore } from "../store/store";
 import { createView, type Filter, listViews, moveView, updateView } from "../store/views";
 import { columnsOf } from "./columns";
-import { applyQuick, applyView, cellsFor, quickActive, quickKind, type QuickFilters, searchRows } from "./query";
+import {
+  applyQuick,
+  applyView,
+  cellsFor,
+  quickActive,
+  quickKind,
+  type QuickFilters,
+  rowColors,
+  searchRows,
+} from "./query";
 
 const NAME = "sodeli-query-test";
 const SPACE = "space";
@@ -89,6 +98,53 @@ describe("views", () => {
     ).toEqual(["Plant tulips", "Prune roses"]);
     // A filter on a column that's gone is ignored.
     expect(titles({ filters: [{ column: "gone", op: "is", value: "x" }], sorts: [] })).toHaveLength(3);
+  });
+
+  it("counts dates from today", () => {
+    const today = "2026-12-02";
+    const relative = (op: Filter["op"], token: string) =>
+      applyView(
+        data,
+        { filters: [{ column: ids.due, op, value: null, relative: token }], sorts: [] },
+        columnsOf(data),
+        "en",
+        today,
+      ).map((row) => row.title);
+    // Tulips span 30 Nov to 2 Dec, Water is on 20 Nov.
+    expect(relative("is", "day:0")).toEqual(["Plant tulips"]);
+    expect(relative("is", "day:1")).toEqual([]);
+    expect(relative("before", "day:0")).toEqual(["Plant tulips", "Water"]);
+    expect(relative("before", "week:0")).toEqual(["Water"]);
+    expect(relative("is", "past:12")).toEqual(["Plant tulips", "Water"]);
+    expect(relative("after", "past:7")).toEqual([]);
+    expect(relative("is", "month:-1")).toEqual(["Plant tulips", "Water"]);
+    // One that isn't a relative date lets every row through, as an older app takes it.
+    expect(relative("is", "soon")).toHaveLength(3);
+    expect(
+      cellsFor({ filters: [{ column: ids.due, op: "is", value: null, relative: "day:1" }] }, columnsOf(data), today),
+    ).toEqual({ cells: { [ids.due]: { start: "2026-12-03", end: null } } });
+    expect(
+      cellsFor({ filters: [{ column: ids.due, op: "is", value: null, relative: "week:0" }] }, columnsOf(data), today),
+    ).toEqual({ cells: { [ids.due]: { start: today, end: null } } });
+  });
+
+  it("colours each row by the first rule it meets", () => {
+    const colors = rowColors(
+      data,
+      data.rows,
+      [
+        { column: ids.due, op: "before", value: null, relative: "day:0", color: "red" },
+        { column: ids.status, op: "is", value: ids.todo, color: "blue" },
+        { column: ids.estimate, op: "gt", value: 0, color: "green" },
+        // Still without a value: it colours nothing.
+        { column: "title", op: "contains", value: null, color: "pink" },
+      ],
+      columnsOf(data),
+      "en",
+      "2026-12-02",
+    );
+    const byTitle = Object.fromEntries(data.rows.map((row) => [row.title, colors.get(row.id)]));
+    expect(byTitle).toEqual({ "Plant tulips": "red", "Prune roses": "blue", Water: "red" });
   });
 
   it("sorts by its sorts, empty values last either way", () => {

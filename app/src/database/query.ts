@@ -1,8 +1,10 @@
 import type { CellValue, DatabaseData, DateValue, PropertyType, Row } from "../store/databases";
 import { isEmpty } from "../store/databases";
-import type { Filter, FilterOp, Sort, View } from "../store/views";
+import type { CSSProperties } from "react";
+import type { OptionColor } from "../store/databases";
+import type { ColorRule, Filter, FilterOp, Sort, View } from "../store/views";
 import { cellText, type Column, columnType, valueOf } from "./columns";
-import { daysOf, instant } from "./dates";
+import { dayString, daysOf, instant, relativeDays } from "./dates";
 
 /** The filters each type of column offers, the first its default. */
 export const OPS: Record<PropertyType, FilterOp[]> = {
@@ -23,24 +25,34 @@ export function takesValue(op: FilterOp): boolean {
   return !["empty", "notEmpty", "checked", "unchecked"].includes(op);
 }
 
-/** The rows a view shows: those that meet all its filters, in its sorts' order, else the database's. */
+/** The filters that apply: on a column there is, with a condition its type offers. */
+function applicable<T extends Filter>(filters: T[], columns: Column[]): { filter: T; column: Column }[] {
+  const byKey = new Map(columns.map((column) => [column.key, column]));
+  return filters.flatMap((filter) => {
+    const column = byKey.get(filter.column);
+    return column && OPS[columnType(column)].includes(filter.op) ? [{ filter, column }] : [];
+  });
+}
+
+/**
+ * The rows a view shows: those that meet all its filters, in its sorts' order, else the database's. Relative dates
+ * count from `today` ("YYYY-MM-DD").
+ */
 export function applyView(
   data: DatabaseData,
   view: Pick<View, "filters" | "sorts">,
   columns: Column[],
   locale: string,
+  today: string = dayString(new Date()),
 ): Row[] {
   const byKey = new Map(columns.map((column) => [column.key, column]));
-  const filters = view.filters.flatMap((filter) => {
-    const column = byKey.get(filter.column);
-    return column && OPS[columnType(column)].includes(filter.op) ? [{ filter, column }] : [];
-  });
+  const filters = applicable(view.filters, columns);
   const sorts = view.sorts.flatMap((sort) => {
     const column = byKey.get(sort.column);
     return column ? [{ sort, column }] : [];
   });
   const rows = data.rows.filter((row) =>
-    filters.every(({ filter, column }) => meets(data, column, valueOf(data, row, column), filter, locale)),
+    filters.every(({ filter, column }) => meets(data, column, valueOf(data, row, column), filter, locale, today)),
   );
   if (sorts.length === 0) return rows;
   // Array.prototype.sort is stable: rows that compare equal keep the database's order.
@@ -56,15 +68,60 @@ export function applyView(
     .map(({ row }) => row);
 }
 
-function meets(data: DatabaseData, column: Column, value: CellValue, filter: Filter, locale: string): boolean {
+/**
+ * Each row's colour in a view, by its id: that of the first of its rules it meets (relative dates from `today`), for
+ * those that meet one.
+ */
+export function rowColors(
+  data: DatabaseData,
+  rows: Row[],
+  rules: ColorRule[],
+  columns: Column[],
+  locale: string,
+  today: string = dayString(new Date()),
+): Map<string, OptionColor> {
+  const colors = new Map<string, OptionColor>();
+  const usable = applicable(rules, columns).filter(({ filter }) => !lacksValue(filter));
+  if (usable.length === 0) return colors;
+  for (const row of rows) {
+    const rule = usable.find(({ filter, column }) =>
+      meets(data, column, valueOf(data, row, column), filter, locale, today),
+    );
+    if (rule) colors.set(row.id, rule.filter.color);
+  }
+  return colors;
+}
+
+/** A row's background in a colour of the theme's, light in either scheme, where the view colours it. */
+export function rowBackground(color: OptionColor | undefined): CSSProperties | undefined {
+  return color ? { backgroundColor: `var(--mantine-color-${color}-light)` } : undefined;
+}
+
+/** Whether a condition still waits for its value: a filter lets every row through then, a colour colours none. */
+function lacksValue(filter: Filter): boolean {
+  return takesValue(filter.op) && filter.relative === undefined && (filter.value === null || filter.value === "");
+}
+
+function meets(
+  data: DatabaseData,
+  column: Column,
+  value: CellValue,
+  filter: Filter,
+  locale: string,
+  today: string,
+): boolean {
   const { op, value: operand } = filter;
   if (op === "empty") return isEmpty(value);
   if (op === "notEmpty") return !isEmpty(value);
   if (op === "checked") return value === true;
   if (op === "unchecked") return value !== true;
+  const type = columnType(column);
+  if (type === "date" && filter.relative !== undefined) {
+    const days = relativeDays(filter.relative, today);
+    return days === null || meetsDays(value, op, days);
+  }
   // A filter still without a value lets every row through.
   if (operand === null || operand === "") return true;
-  const type = columnType(column);
   switch (type) {
     case "text":
     case "url": {
@@ -90,14 +147,8 @@ function meets(data: DatabaseData, column: Column, value: CellValue, filter: Fil
       const ids = Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
       return op === "contains" ? ids.includes(String(operand)) : !ids.includes(String(operand));
     }
-    case "date": {
-      if (value === null) return false;
-      const { first, last } = daysOf(value as DateValue);
-      const day = String(operand);
-      if (op === "is") return first <= day && day <= last;
-      if (op === "before") return first < day;
-      return last > day;
-    }
+    case "date":
+      return meetsDays(value, op, { first: String(operand), last: String(operand) });
     case "checkbox":
       return cellText(data, column, value, locale) === String(operand);
     case "image":
@@ -105,6 +156,15 @@ function meets(data: DatabaseData, column: Column, value: CellValue, filter: Fil
       // Only "empty" and "not empty", above.
       return true;
   }
+}
+
+/** Whether a date is on (overlaps), before or after the days, from `first` to `last`. */
+function meetsDays(value: CellValue, op: FilterOp, days: { first: string; last: string }): boolean {
+  if (value === null) return false;
+  const { first, last } = daysOf(value as DateValue);
+  if (op === "is") return first <= days.last && last >= days.first;
+  if (op === "before") return first < days.first;
+  return last > days.last;
 }
 
 type Key = { empty: true } | { empty: false; value: string | number };
@@ -146,15 +206,22 @@ function compareKeys(a: Key, b: Key, direction: Sort["direction"]): number {
 export function cellsFor(
   view: Pick<View, "filters">,
   columns: Column[],
+  today: string = dayString(new Date()),
 ): { title?: string; cells: Record<string, CellValue> } {
   const byKey = new Map(columns.map((column) => [column.key, column]));
   const cells: Record<string, CellValue> = {};
   let title: string | undefined;
-  for (const { column: key, op, value } of view.filters) {
+  for (const { column: key, op, value, relative } of view.filters) {
     const column = byKey.get(key);
     if (!column || column.kind === "reverse") continue;
     const type = columnType(column);
     if (op === "checked") cells[key] = true;
+    if (relative !== undefined && op === "is" && type === "date") {
+      // The range's first day: today for this week's or the next days'… that's in it, else its first.
+      const days = relativeDays(relative, today);
+      if (days) cells[key] = { start: days.first <= today && today <= days.last ? today : days.first, end: null };
+      continue;
+    }
     if (value === null || value === "") continue;
     if (op === "is" && (type === "text" || type === "url")) {
       if (column.kind === "title") title = String(value);

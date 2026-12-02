@@ -8,6 +8,7 @@ import {
   formatDateValue,
   hasTime,
   monthWeeks,
+  relativeDays,
   shiftDate,
   weekOf,
   timeOf,
@@ -66,5 +67,19 @@ describe("calendar days", () => {
     ]);
     expect(weekOf("2026-11-30")[0]).toBe("2026-11-30");
     expect(weekOf("2026-12-06")[0]).toBe("2026-11-30");
+  });
+
+  it("counts days, weeks, months and spans from today", () => {
+    const today = "2026-12-02";
+    expect(relativeDays("day:0", today)).toEqual({ first: today, last: today });
+    expect(relativeDays("day:-3", today)).toEqual({ first: "2026-11-29", last: "2026-11-29" });
+    expect(relativeDays("week:0", today)).toEqual({ first: "2026-11-30", last: "2026-12-06" });
+    expect(relativeDays("week:1", today)).toEqual({ first: "2026-12-07", last: "2026-12-13" });
+    expect(relativeDays("month:0", today)).toEqual({ first: "2026-12-01", last: "2026-12-31" });
+    expect(relativeDays("month:1", today)).toEqual({ first: "2027-01-01", last: "2027-01-31" });
+    expect(relativeDays("month:-10", today)).toEqual({ first: "2026-02-01", last: "2026-02-28" });
+    expect(relativeDays("next:7", today)).toEqual({ first: today, last: "2026-12-09" });
+    expect(relativeDays("past:7", today)).toEqual({ first: "2026-11-25", last: today });
+    expect(relativeDays("soon", today)).toBeNull();
   });
 });

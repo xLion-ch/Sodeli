@@ -108,3 +108,34 @@ export function monthWeeks(month: string): string[][] {
   }
   return weeks;
 }
+
+/**
+ * The days a relative date stands for (store/views.ts's RELATIVE), from `today` ("YYYY-MM-DD"), first and last; null
+ * for one that isn't.
+ */
+export function relativeDays(relative: string, today: string): { first: string; last: string } | null {
+  const match = /^(day|week|month|next|past):(-?\d+)$/.exec(relative);
+  if (!match) return null;
+  const n = Number(match[2]);
+  switch (match[1]) {
+    case "day": {
+      const day = addDays(today, n);
+      return { first: day, last: day };
+    }
+    case "week": {
+      const week = weekOf(addDays(today, 7 * n));
+      return { first: week[0]!, last: week[6]! };
+    }
+    case "month": {
+      const date = parseDay(today);
+      return {
+        first: dayString(new Date(date.getFullYear(), date.getMonth() + n, 1)),
+        last: dayString(new Date(date.getFullYear(), date.getMonth() + n + 1, 0)),
+      };
+    }
+    case "next":
+      return n < 0 ? null : { first: today, last: addDays(today, n) };
+    default:
+      return n < 0 ? null : { first: addDays(today, -n), last: today };
+  }
+}

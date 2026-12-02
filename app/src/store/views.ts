@@ -1,3 +1,4 @@
+import { OPTION_COLORS, type OptionColor } from "./databases";
 import type { StoredRecord } from "./db";
 import { compare, POSITION, positionBetween } from "./position";
 import type { LocalStore } from "./store";
@@ -33,6 +34,22 @@ export interface Filter {
   op: FilterOp;
   /** Text, a number, an option's or a row's id, a day ("YYYY-MM-DD"); null for ops that need none. */
   value: string | number | null;
+  /**
+   * A date's days counted from today, in place of `value`, which is null then (RELATIVE): an older app, or the server,
+   * takes it as a condition still without a value, which every row meets. Views only, not calendars.
+   */
+  relative?: string;
+}
+
+/**
+ * Days from today: "day:<n>" the day n days on (back if negative), "week:<n>" and "month:<n>" the week (Monday first)
+ * or month n on, "next:<n>" today and the n days after it, "past:<n>" the n days before it and today.
+ */
+export const RELATIVE = /^(?:(?:day|week|month):-?\d{1,4}|(?:next|past):\d{1,4})$/;
+
+/** A row's colour in a table or a list, where it meets the condition; the first of a view's rules that it meets. */
+export interface ColorRule extends Filter {
+  color: OptionColor;
 }
 
 export interface Sort {
@@ -60,6 +77,8 @@ export interface View {
   image: string | null;
   /** A table's columns' widths in pixels, by key, for those resized. */
   widths: Record<string, number>;
+  /** A table's or a list's rows' colours. */
+  rowColors: ColorRule[];
 }
 
 export const VIEW_NAME_MAX = 200;
@@ -80,7 +99,7 @@ export function readWidths(value: unknown): Record<string, number> {
 }
 
 function toView(record: StoredRecord): View {
-  const { database, name, layout, position, deleted, filters, sorts, hidden, group, date, image, widths } =
+  const { database, name, layout, position, deleted, filters, sorts, hidden, group, date, image, widths, rowColors } =
     record.fields;
   return {
     id: record.id,
@@ -97,17 +116,23 @@ function toView(record: StoredRecord): View {
     date: typeof date === "string" ? date : null,
     image: typeof image === "string" ? image : null,
     widths: readWidths(widths),
+    rowColors: Array.isArray(rowColors) ? rowColors.filter(isColorRule) : [],
   };
 }
 
 export function isFilter(value: unknown): value is Filter {
   if (typeof value !== "object" || value === null) return false;
-  const { column, op, value: operand } = value as Record<string, unknown>;
+  const { column, op, value: operand, relative } = value as Record<string, unknown>;
   return (
     typeof column === "string" &&
     FILTER_OPS.includes(op as FilterOp) &&
-    (operand === null || typeof operand === "string" || typeof operand === "number")
+    (operand === null || typeof operand === "string" || typeof operand === "number") &&
+    (relative === undefined || (typeof relative === "string" && RELATIVE.test(relative)))
   );
+}
+
+function isColorRule(value: unknown): value is ColorRule {
+  return isFilter(value) && OPTION_COLORS.includes((value as { color?: unknown }).color as OptionColor);
 }
 
 function isSort(value: unknown): value is Sort {
@@ -146,7 +171,20 @@ export async function updateView(
   space: string,
   id: string,
   set: Partial<
-    Pick<View, "name" | "layout" | "filters" | "sorts" | "hidden" | "group" | "date" | "image" | "widths" | "deleted">
+    Pick<
+      View,
+      | "name"
+      | "layout"
+      | "filters"
+      | "sorts"
+      | "hidden"
+      | "group"
+      | "date"
+      | "image"
+      | "widths"
+      | "rowColors"
+      | "deleted"
+    >
   >,
 ): Promise<void> {
   const fields: Record<string, unknown> = { ...set };

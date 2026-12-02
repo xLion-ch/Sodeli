@@ -44,7 +44,14 @@ import { dayString } from "./dates";
 import { GalleryView } from "./GalleryView";
 import { ListView } from "./ListView";
 import { ContextMenu } from "../components/ContextMenu";
-import { applyQuick, applyView, cellsFor, type QuickFilters as QuickFilterValues, searchRows } from "./query";
+import {
+  applyQuick,
+  applyView,
+  cellsFor,
+  type QuickFilters as QuickFilterValues,
+  rowColors,
+  searchRows,
+} from "./query";
 import { QuickFilters } from "./QuickFilters";
 import { TableView } from "./TableView";
 import { useColumnDrag } from "./useColumnDrag";
@@ -150,6 +157,7 @@ export function DatabaseView({
       date: null,
       image: null,
       widths: {},
+      rowColors: [],
     };
   const span: CalendarSpan = spans[view.id] === "week" ? "week" : "month";
   const columns = columnsOf(data);
@@ -161,6 +169,10 @@ export function DatabaseView({
     search,
     language,
   );
+  const colors =
+    view.layout === "table" || view.layout === "list"
+      ? rowColors(data, rows, view.rowColors, columns, language)
+      : undefined;
 
   /** Changes the view, making the table that stands in for none a view first. */
   const change = async (set: Parameters<typeof updateView>[3]) => {
@@ -359,6 +371,7 @@ export function DatabaseView({
           editable={editable}
           newRow={(between) => newRow({}, between)}
           focusRow={addedOnTop}
+          colors={colors}
           widths={view.widths}
           onResize={(key, width) => {
             const widths = { ...view.widths };
@@ -380,7 +393,7 @@ export function DatabaseView({
         />
       )}
       {view.layout === "list" && (
-        <ListView data={data} columns={shown} rows={rows} editable={editable} newRow={() => newRow()} />
+        <ListView data={data} columns={shown} rows={rows} colors={colors} editable={editable} newRow={() => newRow()} />
       )}
       {view.layout === "gallery" && (
         <GalleryView

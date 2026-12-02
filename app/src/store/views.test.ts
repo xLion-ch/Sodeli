@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readWidths } from "./views";
+import { isFilter, RELATIVE, readWidths } from "./views";
 
 describe("views", () => {
   it("reads a table's widths: numbers only, rounded into their bounds", () => {
@@ -10,5 +10,14 @@ describe("views", () => {
     });
     expect(readWidths(null)).toEqual({});
     expect(readWidths([200])).toEqual({});
+  });
+
+  it("takes relative dates only as they're written", () => {
+    expect(["day:0", "day:-3", "week:1", "month:-12", "next:7", "past:30"].every((token) => RELATIVE.test(token))).toBe(
+      true,
+    );
+    expect(["day", "next:-1", "year:1", "day:1.5", "day:12345"].some((token) => RELATIVE.test(token))).toBe(false);
+    expect(isFilter({ column: "d", op: "is", value: null, relative: "day:0" })).toBe(true);
+    expect(isFilter({ column: "d", op: "is", value: null, relative: "soon" })).toBe(false);
   });
 });

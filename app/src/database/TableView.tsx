@@ -10,11 +10,12 @@ import { apple } from "../shortcuts/useShortcut";
 import "./table.css";
 import { pageTitle } from "../components/pageTitle";
 import { t } from "../i18n";
-import { addProperty, addRow, type DatabaseData, moveColumn, type Row } from "../store/databases";
+import { addProperty, addRow, type DatabaseData, moveColumn, type OptionColor, type Row } from "../store/databases";
 import { trashPage } from "../store/pages";
 import { useStore } from "../store/useStore";
 import { COLUMN_WIDTH_MAX, COLUMN_WIDTH_MIN } from "../store/views";
 import { Cell } from "./Cell";
+import { rowBackground } from "./query";
 import { type Column, columnName, columnsOf, columnType, movableKeys } from "./columns";
 import { PropertyEditor } from "./PropertyEditor";
 import { TYPE_ICONS } from "./types";
@@ -37,6 +38,7 @@ export function TableView({
   editable,
   newRow,
   focusRow = null,
+  colors,
   widths = {},
   onResize,
 }: {
@@ -44,6 +46,8 @@ export function TableView({
   columns: Column[];
   rows: Row[];
   editable: boolean;
+  /** The rows' colours, by id, for those the view colours. */
+  colors?: Map<string, OptionColor>;
   /** The view's widths of the columns resized, by key. */
   widths?: Record<string, number>;
   /** A column's new width, or null for its default one. */
@@ -211,7 +215,11 @@ export function TableView({
           <Table.Tbody>
             {rows.map((row, rowIndex) => (
               <ContextMenu key={row.id} items={<RowMenuItems row={row} editable={editable} />}>
-                <Table.Tr data-row={row.title}>
+                <Table.Tr
+                  data-row={row.title}
+                  data-row-color={colors?.get(row.id)}
+                  style={rowBackground(colors?.get(row.id))}
+                >
                   <Table.Td p={0}>
                     <RowMenu row={row} editable={editable} />
                   </Table.Td>

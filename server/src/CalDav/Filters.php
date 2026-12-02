@@ -12,6 +12,9 @@ namespace Sodeli\CalDav;
  * One difference: the app reads a date with a time on the device's own day, the server on the day it was written
  * with, in the offset it was entered at. They differ only for times entered elsewhere close to midnight.
  *
+ * Views' filters may count dates from today (a `relative` beside a null `value`); calendars' don't, since a calendar app
+ * wouldn't learn that its events changed at midnight. Such a filter reaches the server as one still without a value.
+ *
  * @phpstan-type Filter array{column: string, op: string, value: string|int|float|null}
  */
 final class Filters

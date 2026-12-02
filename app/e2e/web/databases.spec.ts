@@ -783,3 +783,56 @@ test("edits values in place on boards, lists and galleries, an unticked checkbox
   await expect(tulips.getByRole("checkbox", { name: "Done" })).not.toBeChecked();
   await expect(tulips.getByRole("textbox", { name: "Note" })).toHaveValue("Bulbs");
 });
+
+test("colours a table's rows by conditions, dates counted from today, and filters by them too", async ({ page }) => {
+  await setUpAdmin(page);
+  await newDatabase(page, "Chores");
+  await addProperty(page, "Due", "Date");
+  await addProperty(page, "Done", "Checkbox");
+  await addRow(page, "Water plants");
+  await addRow(page, "Sweep");
+  const water = page.locator('[data-database-table] tbody tr[data-row="Water plants"]');
+  const sweep = page.locator('[data-database-table] tbody tr[data-row="Sweep"]');
+  await water.getByRole("button", { name: "Due" }).click();
+  await page.locator(".mantine-DatePicker-day[data-today]:not([data-outside])").click();
+  await page.keyboard.press("Escape");
+
+  // Due today: red, the first colour; then done: orange, the next.
+  await page.getByRole("button", { name: "Colours" }).click();
+  const colours = page.locator("[data-row-colors]");
+  await colours.getByRole("button", { name: "Add a colour" }).click();
+  await colours.getByRole("combobox", { name: "Property to filter by" }).click();
+  await page.getByRole("option", { name: "Due", exact: true }).click();
+  await colours.getByRole("combobox", { name: "Which date" }).click();
+  await page.getByRole("option", { name: "Today", exact: true }).click();
+  await expect(water).toHaveAttribute("data-row-color", "red");
+  await expect(sweep).not.toHaveAttribute("data-row-color");
+
+  await colours.getByRole("button", { name: "Add a colour" }).click();
+  await expect(colours.getByRole("combobox", { name: "Property to filter by" })).toHaveCount(2);
+  await colours.getByRole("combobox", { name: "Property to filter by" }).last().click();
+  await page.getByRole("option", { name: "Done", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await sweep.getByRole("checkbox", { name: "Done" }).check();
+  await expect(sweep).toHaveAttribute("data-row-color", "orange");
+  await expect(water).toHaveAttribute("data-row-color", "red");
+
+  // The view keeps them, after a reload too.
+  await page.reload();
+  await expect(water).toHaveAttribute("data-row-color", "red");
+  await expect(page.getByRole("button", { name: "Colours" })).toContainText("2");
+
+  // A filter counts from today too.
+  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("button", { name: "Add a filter" }).click();
+  const filters = page.locator("[data-filters]");
+  await filters.getByRole("combobox", { name: "Property to filter by" }).click();
+  await page.getByRole("option", { name: "Due", exact: true }).click();
+  await filters.getByRole("combobox", { name: "Which date" }).click();
+  await page.getByRole("option", { name: "The next days", exact: true }).click();
+  await expect(filters.getByRole("textbox", { name: "Number of days" })).toHaveValue("7");
+  await expect(page.locator("[data-database-table] tbody tr")).toHaveCount(1);
+  await filters.getByRole("combobox", { name: "Which date" }).click();
+  await page.getByRole("option", { name: "Tomorrow", exact: true }).click();
+  await expect(page.locator("[data-database-table] tbody tr")).toHaveCount(0);
+});

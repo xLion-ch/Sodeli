@@ -221,6 +221,7 @@ function CalendarEditor({
           filters={calendar.filters}
           columns={columns}
           editable={editable}
+          relative={false}
           onChange={({ filters }) => filters && save({ filters })}
         />
       </Stack>

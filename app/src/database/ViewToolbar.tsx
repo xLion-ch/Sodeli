@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   Center,
+  ColorSwatch,
   Group,
   Menu,
   NumberInput,
@@ -25,6 +26,7 @@ import {
   IconFilter,
   IconGripVertical,
   IconLayoutKanban,
+  IconPalette,
   IconPhoto,
   IconPlus,
   IconX,
@@ -32,17 +34,19 @@ import {
 import { pageTitle } from "../components/pageTitle";
 import { t } from "../i18n";
 import type { TextId } from "../i18n/texts";
-import { useState } from "react";
-import { addProperty, type DatabaseData, moveColumn } from "../store/databases";
+import { type ReactNode, useState } from "react";
+import { addProperty, type DatabaseData, moveColumn, OPTION_COLORS } from "../store/databases";
 import { useStore } from "../store/useStore";
-import type { Filter, FilterOp, Sort, View } from "../store/views";
+import type { ColorRule, Filter, FilterOp, Sort, View } from "../store/views";
 import { type Column, columnName, columnType, movableKeys } from "./columns";
 import { PropertyEditor } from "./PropertyEditor";
 import { OPS, takesValue } from "./query";
 import { TYPE_ICONS } from "./types";
 import { useColumnDrag } from "./useColumnDrag";
 
-type Change = (set: Partial<Pick<View, "filters" | "sorts" | "hidden" | "group" | "date" | "image">>) => void;
+type Change = (
+  set: Partial<Pick<View, "filters" | "sorts" | "hidden" | "group" | "date" | "image" | "rowColors">>,
+) => void;
 
 const IN_PLACE = { withinPortal: false } as const;
 
@@ -181,6 +185,30 @@ export function ViewToolbar({
           <SortEditor sorts={view.sorts} columns={columns} editable={editable} onChange={onChange} />
         </Popover.Dropdown>
       </Popover>
+      {(view.layout === "table" || view.layout === "list") && (
+        <Popover position="bottom-end" shadow="md" width={460}>
+          <Popover.Target>
+            <Button
+              variant={view.rowColors.length ? "light" : "subtle"}
+              color={view.rowColors.length ? undefined : "gray"}
+              size="xs"
+              leftSection={<IconPalette size={14} />}
+              rightSection={view.rowColors.length ? <Badge size="xs">{view.rowColors.length}</Badge> : undefined}
+            >
+              {t("database.rowColors")}
+            </Button>
+          </Popover.Target>
+          <Popover.Dropdown>
+            <RowColorEditor
+              data={data}
+              rules={view.rowColors}
+              columns={columns}
+              editable={editable}
+              onChange={onChange}
+            />
+          </Popover.Dropdown>
+        </Popover>
+      )}
       <Popover position="bottom-end" shadow="md" width={300}>
         <Popover.Target>
           <Button
@@ -201,47 +229,165 @@ export function ViewToolbar({
   );
 }
 
-/** A view's filters, and a calendar's (CalendarsDialog). */
+/** A view's filters, and a calendar's (CalendarsDialog), which doesn't count dates from today. */
 export function FilterEditor({
   data,
   filters,
   columns,
   editable,
+  relative = true,
   onChange,
 }: {
   data: DatabaseData;
   filters: Filter[];
   columns: Column[];
   editable: boolean;
+  /** Whether dates may count from today: a calendar app wouldn't learn that its events change at midnight. */
+  relative?: boolean;
   onChange: Change;
 }) {
-  const byKey = new Map(columns.map((column) => [column.key, column]));
-  const set = (index: number, filter: Filter) =>
-    onChange({ filters: filters.map((other, at) => (at === index ? filter : other)) });
   return (
-    <Stack gap="xs" data-filters>
-      {filters.length === 0 && (
+    <ConditionList
+      data={data}
+      conditions={filters}
+      columns={columns}
+      editable={editable}
+      relative={relative}
+      texts={{ none: t("database.noFilters"), add: t("database.addFilter"), remove: t("database.removeFilter") }}
+      newCondition={() => ({ column: "title", op: "contains", value: null })}
+      onChange={(next) => onChange({ filters: next })}
+      data-filters
+    />
+  );
+}
+
+/** A table's or a list's rows' colours: conditions, each with its colour, the first a row meets colouring it. */
+function RowColorEditor({
+  data,
+  rules,
+  columns,
+  editable,
+  onChange,
+}: {
+  data: DatabaseData;
+  rules: ColorRule[];
+  columns: Column[];
+  editable: boolean;
+  onChange: Change;
+}) {
+  return (
+    <ConditionList
+      data={data}
+      conditions={rules}
+      columns={columns}
+      editable={editable}
+      relative
+      texts={{
+        none: t("database.noRowColors"),
+        add: t("database.addRowColor"),
+        remove: t("database.removeRowColor"),
+      }}
+      newCondition={() => ({
+        column: "title",
+        op: "contains",
+        value: null,
+        color: OPTION_COLORS[(rules.length + 1) % OPTION_COLORS.length]!,
+      })}
+      lead={(rule, set) => (
+        <Menu position="bottom-start" withinPortal={false}>
+          <Menu.Target>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="md"
+              disabled={!editable}
+              aria-label={t("database.rowColor")}
+              data-row-color={rule.color}
+            >
+              <ColorSwatch size={16} color={`var(--mantine-color-${rule.color}-filled)`} />
+            </ActionIcon>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Group gap={4} p={4} wrap="nowrap" role="radiogroup" aria-label={t("database.rowColor")}>
+              {OPTION_COLORS.map((color) => (
+                <Menu.Item
+                  key={color}
+                  p={2}
+                  w="auto"
+                  role="radio"
+                  aria-checked={rule.color === color}
+                  aria-label={color}
+                  onClick={() => set({ ...rule, color })}
+                >
+                  <ColorSwatch size={18} color={`var(--mantine-color-${color}-filled)`} style={{ color: "white" }}>
+                    {rule.color === color && <IconCheck size={12} />}
+                  </ColorSwatch>
+                </Menu.Item>
+              ))}
+            </Group>
+          </Menu.Dropdown>
+        </Menu>
+      )}
+      onChange={(next) => onChange({ rowColors: next })}
+      data-row-colors
+    />
+  );
+}
+
+/**
+ * Conditions on columns, as a view's filters and its rows' colours have them: a column, a condition its type offers,
+ * and a value, which a date may count from today; `lead` goes before each.
+ */
+function ConditionList<T extends Filter>({
+  data,
+  conditions,
+  columns,
+  editable,
+  relative,
+  texts,
+  newCondition,
+  lead,
+  onChange,
+  ...rest
+}: {
+  data: DatabaseData;
+  conditions: T[];
+  columns: Column[];
+  editable: boolean;
+  relative: boolean;
+  texts: { none: string; add: string; remove: string };
+  newCondition: () => T;
+  lead?: (condition: T, set: (condition: T) => void) => ReactNode;
+  onChange: (conditions: T[]) => void;
+} & Record<`data-${string}`, boolean>) {
+  const byKey = new Map(columns.map((column) => [column.key, column]));
+  const set = (index: number, condition: T) =>
+    onChange(conditions.map((other, at) => (at === index ? condition : other)));
+  return (
+    <Stack gap="xs" {...rest}>
+      {conditions.length === 0 && (
         <Text size="xs" c="dimmed">
-          {t("database.noFilters")}
+          {texts.none}
         </Text>
       )}
-      {filters.map((filter, index) => {
-        const column = byKey.get(filter.column);
+      {conditions.map((condition, index) => {
+        const column = byKey.get(condition.column);
         const ops = column ? OPS[columnType(column)] : [];
         return (
           <Group key={index} gap={4} wrap="nowrap" align="flex-start">
+            {lead?.(condition, (next) => set(index, next))}
             <Select
               size="xs"
               w={120}
               aria-label={t("database.filterColumn")}
               data={columns.map((candidate) => ({ value: candidate.key, label: nameOf(candidate) }))}
-              value={column ? filter.column : null}
+              value={column ? condition.column : null}
               allowDeselect={false}
               disabled={!editable}
               comboboxProps={IN_PLACE}
               onChange={(key) => {
                 const next = key ? byKey.get(key) : undefined;
-                if (next) set(index, { column: next.key, op: OPS[columnType(next)][0]!, value: null });
+                if (next) set(index, withValue(condition, { column: next.key, op: OPS[columnType(next)][0]! }));
               }}
             />
             <Select
@@ -249,19 +395,20 @@ export function FilterEditor({
               w={130}
               aria-label={t("database.filterOp")}
               data={ops.map((op) => ({ value: op, label: t(`database.op.${op}` as TextId) }))}
-              value={ops.includes(filter.op) ? filter.op : null}
+              value={ops.includes(condition.op) ? condition.op : null}
               allowDeselect={false}
               disabled={!editable}
               comboboxProps={IN_PLACE}
-              onChange={(op) => op && set(index, { ...filter, op: op as FilterOp })}
+              onChange={(op) => op && set(index, { ...condition, op: op as FilterOp })}
             />
-            {column && takesValue(filter.op) && (
+            {column && takesValue(condition.op) && (
               <ValueInput
                 data={data}
                 column={column}
-                value={filter.value}
+                filter={condition}
                 editable={editable}
-                onChange={(value) => set(index, { ...filter, value })}
+                relative={relative}
+                onChange={(value) => set(index, withValue(condition, value))}
               />
             )}
             {editable && (
@@ -269,8 +416,8 @@ export function FilterEditor({
                 variant="subtle"
                 color="gray"
                 size="md"
-                aria-label={t("database.removeFilter")}
-                onClick={() => onChange({ filters: filters.filter((_, at) => at !== index) })}
+                aria-label={texts.remove}
+                onClick={() => onChange(conditions.filter((_, at) => at !== index))}
                 style={{ marginLeft: "auto" }}
               >
                 <IconX size={14} />
@@ -285,29 +432,45 @@ export function FilterEditor({
           size="xs"
           leftSection={<IconPlus size={14} />}
           style={{ alignSelf: "flex-start" }}
-          onClick={() => onChange({ filters: [...filters, { column: "title", op: "contains", value: null }] })}
+          onClick={() => onChange([...conditions, newCondition()])}
         >
-          {t("database.addFilter")}
+          {texts.add}
         </Button>
       )}
     </Stack>
   );
 }
 
+/** What a condition's value is: a fixed one, or days from today. */
+type ConditionValue = { value: Filter["value"]; relative?: string };
+
+/** A condition with another value (and column or op, where given), its days from today gone unless given. */
+function withValue<T extends Filter>(
+  condition: T,
+  set: Partial<Pick<Filter, "value" | "relative" | "column" | "op">>,
+): T {
+  const next: T = { ...condition, value: null, ...set };
+  if (set.relative === undefined) delete next.relative;
+  return next;
+}
+
 /** A filter's value, as its column's type takes it. */
 function ValueInput({
   data,
   column,
-  value,
+  filter,
   editable,
+  relative,
   onChange,
 }: {
   data: DatabaseData;
   column: Column;
-  value: Filter["value"];
+  filter: Filter;
   editable: boolean;
-  onChange: (value: Filter["value"]) => void;
+  relative: boolean;
+  onChange: (value: ConditionValue) => void;
 }) {
+  const { value } = filter;
   const common = {
     size: "xs" as const,
     style: { flex: 1 },
@@ -320,7 +483,7 @@ function ValueInput({
         <NumberInput
           {...common}
           value={typeof value === "number" ? value : ""}
-          onChange={(next) => onChange(typeof next === "number" ? next : null)}
+          onChange={(next) => onChange({ value: typeof next === "number" ? next : null })}
         />
       );
     case "select":
@@ -332,7 +495,7 @@ function ValueInput({
           data={options.map((option) => ({ value: option.id, label: option.name || t("database.unnamed") }))}
           value={typeof value === "string" ? value : null}
           comboboxProps={IN_PLACE}
-          onChange={onChange}
+          onChange={(next) => onChange({ value: next })}
         />
       );
     }
@@ -351,17 +514,19 @@ function ValueInput({
           value={typeof value === "string" ? value : null}
           searchable
           comboboxProps={IN_PLACE}
-          onChange={onChange}
+          onChange={(next) => onChange({ value: next })}
         />
       );
     }
     case "date":
-      return (
+      return relative ? (
+        <DateValueInput filter={filter} editable={editable} onChange={onChange} />
+      ) : (
         <DatePickerInput
           {...common}
           value={typeof value === "string" ? value : null}
           popoverProps={IN_PLACE}
-          onChange={(day) => onChange(day)}
+          onChange={(day) => onChange({ value: day })}
         />
       );
     default:
@@ -369,10 +534,129 @@ function ValueInput({
         <TextInput
           {...common}
           value={typeof value === "string" ? value : ""}
-          onChange={(event) => onChange(event.currentTarget.value)}
+          onChange={(event) => onChange({ value: event.currentTarget.value })}
         />
       );
   }
+}
+
+/** The ways a date's value is chosen: a day, or days counted from today, those with a number taking it. */
+const DATE_MODES = [
+  "exact",
+  "today",
+  "tomorrow",
+  "yesterday",
+  "daysFromNow",
+  "daysAgo",
+  "thisWeek",
+  "nextWeek",
+  "lastWeek",
+  "thisMonth",
+  "nextMonth",
+  "lastMonth",
+  "nextDays",
+  "pastDays",
+] as const;
+type DateMode = (typeof DATE_MODES)[number];
+
+const COUNTED: DateMode[] = ["daysFromNow", "daysAgo", "nextDays", "pastDays"];
+
+/** The way a relative date (store/views.ts's RELATIVE) is chosen, and its number of days. */
+function modeOf(relative: string | undefined): { mode: DateMode; days: number } {
+  const [unit, count] = (relative ?? "").split(":");
+  const n = Number(count);
+  if (relative === undefined || !Number.isInteger(n)) return { mode: "exact", days: 7 };
+  switch (unit) {
+    case "day":
+      if (n === 0) return { mode: "today", days: 7 };
+      if (n === 1) return { mode: "tomorrow", days: 7 };
+      if (n === -1) return { mode: "yesterday", days: 7 };
+      return n > 0 ? { mode: "daysFromNow", days: n } : { mode: "daysAgo", days: -n };
+    case "week":
+      return { mode: n > 0 ? "nextWeek" : n < 0 ? "lastWeek" : "thisWeek", days: 7 };
+    case "month":
+      return { mode: n > 0 ? "nextMonth" : n < 0 ? "lastMonth" : "thisMonth", days: 7 };
+    case "next":
+      return { mode: "nextDays", days: n };
+    default:
+      return { mode: "pastDays", days: n };
+  }
+}
+
+/** A relative date for a way of choosing it, with a number of days where it takes one; undefined for a fixed day. */
+function relativeOf(mode: DateMode, days: number): string | undefined {
+  const n = Math.max(0, Math.min(9999, Math.round(days)));
+  const tokens: Record<DateMode, string | undefined> = {
+    exact: undefined,
+    today: "day:0",
+    tomorrow: "day:1",
+    yesterday: "day:-1",
+    daysFromNow: `day:${n}`,
+    daysAgo: `day:${-n}`,
+    thisWeek: "week:0",
+    nextWeek: "week:1",
+    lastWeek: "week:-1",
+    thisMonth: "month:0",
+    nextMonth: "month:1",
+    lastMonth: "month:-1",
+    nextDays: `next:${n}`,
+    pastDays: `past:${n}`,
+  };
+  return tokens[mode];
+}
+
+/** A date condition's value: a day, or days from today (today, this week, the next 7 days…). */
+function DateValueInput({
+  filter,
+  editable,
+  onChange,
+}: {
+  filter: Filter;
+  editable: boolean;
+  onChange: (value: ConditionValue) => void;
+}) {
+  const { mode, days } = modeOf(filter.relative);
+  const choose = (next: DateMode, count: number) => {
+    const relative = relativeOf(next, count);
+    onChange(relative === undefined ? { value: next === mode ? filter.value : null } : { value: null, relative });
+  };
+  return (
+    <Stack gap={4} style={{ flex: 1 }}>
+      <Select
+        size="xs"
+        aria-label={t("database.dateMode")}
+        data={DATE_MODES.map((value) => ({ value, label: t(`database.date.${value}` as TextId) }))}
+        value={mode}
+        allowDeselect={false}
+        disabled={!editable}
+        comboboxProps={IN_PLACE}
+        onChange={(next) => next && choose(next as DateMode, days)}
+      />
+      {mode === "exact" && (
+        <DatePickerInput
+          size="xs"
+          aria-label={t("database.filterValue")}
+          disabled={!editable}
+          value={typeof filter.value === "string" ? filter.value : null}
+          popoverProps={IN_PLACE}
+          onChange={(day) => onChange({ value: day })}
+        />
+      )}
+      {COUNTED.includes(mode) && (
+        <NumberInput
+          size="xs"
+          aria-label={t("database.dateDays")}
+          disabled={!editable}
+          min={mode === "daysFromNow" || mode === "daysAgo" ? 2 : 1}
+          max={9999}
+          allowDecimal={false}
+          allowNegative={false}
+          value={days}
+          onChange={(next) => typeof next === "number" && choose(mode, next)}
+        />
+      )}
+    </Stack>
+  );
 }
 
 function SortEditor({

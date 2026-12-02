@@ -5,9 +5,10 @@ import { usePageRoute } from "../store/viewing";
 import { PageIcon } from "../components/PageIcon";
 import { pageTitle } from "../components/pageTitle";
 import { t } from "../i18n";
-import { type DatabaseData, type Row } from "../store/databases";
+import { type DatabaseData, type OptionColor, type Row } from "../store/databases";
 import { Cell } from "./Cell";
 import { ContextMenu } from "../components/ContextMenu";
+import { rowBackground } from "./query";
 import { RowMenuItems } from "./TableView";
 import { type Column, columnName } from "./columns";
 import { shownValues, useFocusHold, useValueDrag } from "./useValueDrag";
@@ -20,12 +21,15 @@ export function ListView({
   data,
   columns,
   rows,
+  colors,
   editable,
   newRow,
 }: {
   data: DatabaseData;
   columns: Column[];
   rows: Row[];
+  /** The rows' colours, by id, for those the view colours. */
+  colors?: Map<string, OptionColor>;
   editable: boolean;
   newRow: () => Promise<string>;
 }) {
@@ -46,8 +50,12 @@ export function ListView({
               py={6}
               px={4}
               data-list-row={row.title}
+              data-row-color={colors?.get(row.id)}
               {...shown.props}
-              style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
+              style={{
+                borderBottom: "1px solid var(--mantine-color-default-border)",
+                ...rowBackground(colors?.get(row.id)),
+              }}
             >
               <UnstyledButton onClick={() => open(row.id)} style={{ flex: 1, minWidth: 0 }}>
                 <Group gap={6} wrap="nowrap">
