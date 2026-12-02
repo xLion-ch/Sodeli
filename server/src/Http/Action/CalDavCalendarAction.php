@@ -19,7 +19,7 @@ use Sodeli\CalDav\Xml;
  * - OPTIONS
  * - PROPFIND: its properties, with Depth 1 its events' too (their ETags, for clients to see what changed)
  * - REPORT calendar-multiget: the events of the hrefs given, with their iCalendar text; 404 for those that aren't
- * - REPORT calendar-query: its events, those that overlap the time range given if one is
+ * - REPORT calendar-query: its events, those that overlap the time range given if one is; none for to-dos
  * - PROPPATCH: refused property by property, as the app sets a calendar up
  *
  * 404 for a calendar that isn't the account's, or whose database is gone.
@@ -95,6 +95,12 @@ final readonly class CalDavCalendarAction
                 }
                 if ($document !== null && $report === '{' . Xml::CALDAV . '}calendar-query') {
                     $range = Xml::elements($document, Xml::CALDAV, 'time-range')[0] ?? null;
+                    // Only events are here: a query for to-dos, journals or free time finds nothing.
+                    foreach (Xml::elements($document, Xml::CALDAV, 'comp-filter') as $filter) {
+                        if (!in_array(strtoupper($filter->getAttribute('name')), ['VCALENDAR', 'VEVENT'], true)) {
+                            return Dav::multistatus($response, $xml);
+                        }
+                    }
                     foreach ($this->events->of($calendar) as $event) {
                         if ($range === null || self::overlaps($event, $range->getAttribute('start'), $range->getAttribute('end'))) {
                             $xml->add(Dav::eventHref($calendar, $event->uid), Properties::event($event, $withData), $requested);

@@ -13,7 +13,7 @@ use Sodeli\Sync\ServerWrites;
  * back into the row's name and cells (Title), its date into the calendar's date property (Event::dates()). Readers'
  * calendars are read-only, and an ETag that doesn't match refuses the change.
  *
- * An event made there is a row, its UID the row's id, at the database's end, with the calendar's values for new events
+ * An event made there is a row, its id the event's address's name (Dav::rowId()), at the database's end, with the calendar's values for new events
  * (the filter's "is" conditions, the explicit values winning) and what its title says over them (a title that leaves a
  * checkbox unticked or a select empty doesn't undo them). An event moved to another calendar is the same row, by its
  * UID, with that calendar's values: moved into its database if it was in another of the space. Deleted, the row goes
@@ -40,7 +40,7 @@ final readonly class EventWrites
         if (!$role->canWrite()) {
             throw new DavError(403, 'read-only');
         }
-        $event = self::event($body, $rowId);
+        $event = self::event($body);
         $current = $this->events->find($calendar, $rowId);
         self::checkPreconditions($current, $ifMatch, $ifNoneMatch);
         $database = $this->store->database($calendar);
@@ -72,6 +72,57 @@ final readonly class EventWrites
         $this->write($calendar, $userId, $deviceId, $rowId, $set, $blocks);
 
         return $record === null ? 201 : 204;
+    }
+
+    /**
+     * MOVE to another of the account's calendars: the same row, with that calendar's values for new events, moved
+     * into its database (with its date) if it was in another of the space; answers 201. Between spaces, the row is
+     * made again there and trashed here, as a PUT there and a DELETE here would.
+     *
+     * @throws DavError
+     */
+    public function move(Calendar $from, Role $fromRole, Calendar $to, Role $toRole, string $rowId, int $userId, int $deviceId): int
+    {
+        if (!$fromRole->canWrite() || !$toRole->canWrite()) {
+            throw new DavError(403, 'read-only');
+        }
+        $current = $this->events->find($from, $rowId);
+        if ($current === null) {
+            throw new DavError(404, 'not-found');
+        }
+        if ($to->key() === $from->key()) {
+            return 204;
+        }
+        if ($to->space !== $from->space) {
+            $this->put($to, $toRole, $rowId, $current->ics(), '', '', $userId, $deviceId);
+            $this->write($from, $userId, $deviceId, $rowId, ['deleted' => true, 'deletedAt' => (int) floor(microtime(true) * 1000)]);
+
+            return 201;
+        }
+        $database = $this->store->database($to);
+        $source = $this->store->database($from);
+        $row = $source?->row($rowId);
+        if ($database === null || $source === null || $row === null) {
+            throw new DavError(404, 'not-found');
+        }
+        $set = [];
+        foreach (self::newValues($to, $database)['cells'] as $property => $value) {
+            if (($row->cells[$property] ?? null) !== $value) {
+                $set[Row::CELL . $property] = $value;
+            }
+        }
+        if ($database->id !== $source->id) {
+            $set['parent'] = $database->id;
+            $last = $database->rows === [] ? null : $database->rows[count($database->rows) - 1]->position;
+            $set['position'] = Position::between($last, null);
+            $target = $to->dateProperty($database);
+            if ($target !== null) {
+                $set[Row::CELL . $target->id] = $current->date;
+            }
+        }
+        $this->write($from, $userId, $deviceId, $rowId, $set);
+
+        return 201;
     }
 
     /**
@@ -206,14 +257,14 @@ final readonly class EventWrites
     }
 
     /**
-     * The one VEVENT of an iCalendar body, of the UID its address names. Recurring events are refused: a row has one
-     * date.
+     * The one VEVENT of an iCalendar body. Recurring events are refused: a row has one date. Its UID needn't be its
+     * address's name: the address names the row, whose id is the UID the event has from then on.
      *
      * @return Component
      *
      * @throws DavError
      */
-    private static function event(string $body, string $rowId): array
+    private static function event(string $body): array
     {
         $calendar = ICalendar::parse($body);
         $events = $calendar === null ? [] : ICalendar::components($calendar, 'VEVENT');
@@ -225,9 +276,6 @@ final readonly class EventWrites
             if (count($events) > 1 || ICalendar::first($event, $recurring) !== null) {
                 throw new DavError(403, 'recurring');
             }
-        }
-        if (trim(ICalendar::first($event, 'UID')['value'] ?? '') !== $rowId) {
-            throw new DavError(400, 'uid');
         }
         if (ICalendar::first($event, 'DTSTART') === null) {
             throw new DavError(400, 'no-start');

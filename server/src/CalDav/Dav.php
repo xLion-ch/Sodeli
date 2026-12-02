@@ -40,11 +40,31 @@ final class Dav
     public static function parseEventHref(string $href): ?array
     {
         $path = rawurldecode((string) parse_url(trim($href), PHP_URL_PATH));
-        if (preg_match('#^' . preg_quote(self::HOME, '#') . '([^/]+)/([A-Za-z0-9_-]{1,64})\.ics$#', $path, $match) !== 1) {
+        if (preg_match('#^' . preg_quote(self::HOME, '#') . '([^/]+)/([^/]+)$#', $path, $match) !== 1) {
             return null;
         }
+        $row = self::rowId($match[2]);
 
-        return ['calendar' => $match[1], 'row' => $match[2]];
+        return $row === null ? null : ['calendar' => $match[1], 'row' => $row];
+    }
+
+    /**
+     * The row an event's name in its calendar stands for: the name without ".ics", when it can be a record's id, as
+     * the server's own names ("<row>.ics") always are. A client that names an event it makes otherwise (any
+     * characters, any length) gets a row whose id is made from the name, the same every time, so that the name keeps
+     * finding it; the server lists it by the row's own name from then on.
+     */
+    public static function rowId(string $name): ?string
+    {
+        if ($name === '' || strlen($name) > 255 || !mb_check_encoding($name, 'UTF-8')) {
+            return null;
+        }
+        $base = str_ends_with(strtolower($name), '.ics') ? substr($name, 0, -4) : $name;
+        if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $base) === 1) {
+            return $base;
+        }
+
+        return substr(rtrim(strtr(base64_encode(hash('sha256', $name, true)), '+/', '-_'), '='), 0, 22);
     }
 
     /** The logged-in account of a request that passed CalDavMiddleware. */

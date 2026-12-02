@@ -61,6 +61,7 @@ use Sodeli\Http\JsonErrorRenderer;
 use Sodeli\Http\Middleware\AdminMiddleware;
 use Sodeli\Http\Middleware\AuthenticateMiddleware;
 use Sodeli\Http\Middleware\CalDavMiddleware;
+use Sodeli\Http\Middleware\CalDavRecorderMiddleware;
 use Sodeli\Http\Middleware\SecurityHeadersMiddleware;
 use Sodeli\Mail\MailTransport;
 use Sodeli\Mail\PhpMailerTransport;
@@ -169,13 +170,13 @@ final class Kernel
         });
 
         // CalDAV, for calendar apps: the account's calendars, by Basic Auth with a calendar password.
-        $app->map(['GET', 'PROPFIND', 'OPTIONS'], '/.well-known/caldav', CalDavWellKnownAction::class);
-        $app->map(['PROPFIND'], '/', CalDavWellKnownAction::class);
+        $app->map(['GET', 'PROPFIND', 'OPTIONS'], '/.well-known/caldav', CalDavWellKnownAction::class)->add(CalDavRecorderMiddleware::class);
+        $app->map(['PROPFIND'], '/', CalDavWellKnownAction::class)->add(CalDavRecorderMiddleware::class);
         $app->group('/caldav', function (RouteCollectorProxy $dav): void {
             $dav->map(['OPTIONS', 'PROPFIND'], '[/[{collection:principal|calendars}[/]]]', CalDavCollectionAction::class);
             $dav->map(['OPTIONS', 'PROPFIND', 'PROPPATCH', 'REPORT'], '/calendars/{calendar}[/]', CalDavCalendarAction::class);
-            $dav->map(['OPTIONS', 'GET', 'HEAD', 'PROPFIND', 'PUT', 'DELETE'], '/calendars/{calendar}/{event}', CalDavEventAction::class);
-        })->add(CalDavMiddleware::class);
+            $dav->map(['OPTIONS', 'GET', 'HEAD', 'PROPFIND', 'PUT', 'DELETE', 'MOVE'], '/calendars/{calendar}/{event}', CalDavEventAction::class);
+        })->add(CalDavMiddleware::class)->add(CalDavRecorderMiddleware::class);
 
         $app->get('/sw.js', ServiceWorkerAction::class);
         $app->get('/manifest.webmanifest', AppFileAction::class);

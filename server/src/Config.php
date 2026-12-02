@@ -25,6 +25,8 @@ final readonly class Config
         public ?string $remindersToken = null,
         /** How emails are sent; null when config.php names no sender: then none are. */
         public ?MailConfig $mail = null,
+        /** Whether CalDAV's requests and answers are written to var/caldav/ (CalDav\Recorder), to see what a client sends. */
+        public bool $recordCalDav = false,
     ) {}
 
     public static function fromFile(string $file): self
@@ -52,6 +54,7 @@ final readonly class Config
             files: FilesConfig::fromArray($values['files'] ?? null),
             remindersToken: self::setupCode($values['reminders_token'] ?? null),
             mail: MailConfig::fromArray($values['mail'] ?? null),
+            recordCalDav: is_array($values['caldav'] ?? null) && ($values['caldav']['record'] ?? false) === true,
         );
     }
 

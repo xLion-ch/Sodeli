@@ -55,6 +55,12 @@ final readonly class Paths
         return $this->root . '/var/files';
     }
 
+    /** CalDAV's requests and answers, while config.php's caldav.record is on (CalDav\Recorder). */
+    public function calDavRecordings(): string
+    {
+        return $this->root . '/var/caldav';
+    }
+
     /** The deploy's one-time token: the SHA-256 of the token, in hex. */
     public function deployToken(): string
     {

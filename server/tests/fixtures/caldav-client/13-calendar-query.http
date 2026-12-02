@@ -1,0 +1,22 @@
+REPORT /caldav/calendars/{calendar}/ HTTP/1.1
+Host: sodeli.test
+User-Agent: CalDAV-client/1.0
+Depth: 1
+Content-Type: text/xml
+Accept: */*
+Authorization: {auth}
+
+<?xml version="1.0" encoding="UTF-8"?>
+<B:calendar-query xmlns:B="urn:ietf:params:xml:ns:caldav">
+  <A:prop xmlns:A="DAV:">
+    <A:getetag/>
+    <A:getcontenttype/>
+  </A:prop>
+  <B:filter>
+    <B:comp-filter name="VCALENDAR">
+      <B:comp-filter name="VEVENT">
+        <B:time-range start="20261101T000000Z"/>
+      </B:comp-filter>
+    </B:comp-filter>
+  </B:filter>
+</B:calendar-query>

@@ -25,7 +25,7 @@ app/src/          the React app: screens/, components/, editor/ (BlockNote), dat
 app/electron/     the desktop app's main process, one module per concern; preload.cts exposes window.sodeli
 app/e2e/          Playwright: web/ in Chromium, desktop/ in Electron, against a PHP server on port 8181
 server/src/       namespace Sodeli\: Kernel.php (routes), Http/Action/ (one class per route), Account/, Sync/, Push/,
-                  Mail/, Backup/, Database/
+                  Mail/, Backup/, Database/, CalDav/ (calendars for CalDAV clients)
 server/migrations/  NNNN_name.php, each returning a list of SQL statements
 server/ui/, var/  the deployed index.html and runtime files (gitignored); config.php holds the secrets (gitignored)
 ```
@@ -50,6 +50,7 @@ Run the checks of every side you changed before calling work done.
 - **The API** is always `/api` on the page's origin, called only from `src/api/client.ts` with the device's bearer token. Errors are JSON; a `ClientError` carries a code the app translates.
 - **The CSP** allows the build's inline script by its SHA-256. `ContentSecurityPolicy.php` and `electron/csp.ts` must stay in step. No `unsafe-eval`.
 - **Local first**: the app reads and writes only IndexedDB and syncs in the background by polling.
+- **CalDAV** at `/caldav/`, outside the API: Basic Auth with a calendar password (a `devices` row of kind `caldav`, which the API refuses). The server reads a database as the app does (`CalDav\Database`, `Filters`, `Title`, tested on fixtures shared with the app's tests in `server/tests/fixtures/`) and writes rows as a device would (`Sync\ServerWrites`: later stamps, the app's position keys, through `Pushes`).
 - **Files** live on the device first, are uploaded after the changes, served by the server only as sandboxed attachments, and go into a trash once nothing uses them.
 
 ## Conventions

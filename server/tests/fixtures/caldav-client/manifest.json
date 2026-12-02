@@ -1,0 +1,116 @@
+{
+  "about": "Requests as a CalDAV client sends them, in the order they come: discovering the account, the first sync (PROPFIND for ETags, REPORT calendar-multiget), another's sync (REPORT calendar-query), and an event made, changed and deleted, with a time zone and an alarm. Written by hand after common clients' requests, not recorded: recordings made with config.php's caldav.record (CalDav\\Recorder) go here as they are, their calendar's address replaced by {calendar}. The test (tests/CalDav/CalDavClientTest.php) replaces {auth} with a calendar password's credentials, {calendar} with its calendar's key and {etag:<row>} with the event's ETag, replays each and checks its answer: its status, headers that hold, text the body contains, and text it doesn't.",
+  "requests": [
+    {
+      "file": "01-well-known.http",
+      "status": 301,
+      "headers": {
+        "Location": "/caldav/"
+      }
+    },
+    {
+      "file": "02-root.http",
+      "status": 207,
+      "contains": [
+        "<d:href>/caldav/principal/</d:href>"
+      ]
+    },
+    {
+      "file": "03-options.http",
+      "status": 200,
+      "headers": {
+        "DAV": "1, 3, calendar-access"
+      }
+    },
+    {
+      "file": "04-principal.http",
+      "status": 207,
+      "contains": [
+        "<c:calendar-home-set><d:href>/caldav/calendars/</d:href></c:calendar-home-set>",
+        "mailto:admin@example.com",
+        "HTTP/1.1 404 Not Found"
+      ]
+    },
+    {
+      "file": "05-home.http",
+      "status": 207,
+      "contains": [
+        "<d:href>/caldav/calendars/{calendar}/</d:href>",
+        "<d:displayname>Open tasks</d:displayname>",
+        "<a:calendar-color>#FA5252FF</a:calendar-color>",
+        "<cs:getctag>",
+        "<c:comp name=\"VEVENT\"/>"
+      ],
+      "excludes": [
+        "sync-collection"
+      ]
+    },
+    {
+      "file": "06-etags.http",
+      "status": 207,
+      "contains": [
+        "<d:href>/caldav/calendars/{calendar}/r1.ics</d:href>",
+        "<d:href>/caldav/calendars/{calendar}/r2.ics</d:href>",
+        "<d:getetag>\""
+      ],
+      "excludes": [
+        "r3.ics"
+      ]
+    },
+    {
+      "file": "07-multiget.http",
+      "status": 207,
+      "contains": [
+        "SUMMARY:Buy milk",
+        "SUMMARY:x Call Anna",
+        "DTSTART;VALUE=DATE:20261201"
+      ]
+    },
+    {
+      "file": "08-new-event.http",
+      "status": 201,
+      "headers": {
+        "ETag": ""
+      }
+    },
+    {
+      "file": "09-multiget-new.http",
+      "status": 207,
+      "contains": [
+        "SUMMARY:Dentist",
+        "DTSTART:20261210T090000Z",
+        "DTEND:20261210T100000Z",
+        "Bring the X-rays"
+      ],
+      "excludes": [
+        "VALARM"
+      ]
+    },
+    {
+      "file": "10-change-event.http",
+      "status": 204
+    },
+    {
+      "file": "11-delete-event.http",
+      "status": 204
+    },
+    {
+      "file": "12-proppatch.http",
+      "status": 207,
+      "contains": [
+        "HTTP/1.1 403 Forbidden"
+      ]
+    },
+    {
+      "file": "13-calendar-query.http",
+      "status": 207,
+      "contains": [
+        "/r1.ics</d:href>",
+        "/r2.ics</d:href>"
+      ],
+      "excludes": [
+        "6B9E1C52"
+      ]
+    }
+  ]
+}

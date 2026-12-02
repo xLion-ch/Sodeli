@@ -1,0 +1,20 @@
+REPORT /caldav/calendars/{calendar}/ HTTP/1.1
+Host: sodeli.test
+User-Agent: CalDAV-client/1.0
+Depth: 1
+Content-Type: text/xml
+Accept: */*
+Brief: t
+Authorization: {auth}
+
+<?xml version="1.0" encoding="UTF-8"?>
+<B:calendar-multiget xmlns:B="urn:ietf:params:xml:ns:caldav">
+  <A:prop xmlns:A="DAV:">
+    <A:getetag/>
+    <B:calendar-data/>
+    <C:updated-by xmlns:C="http://calendarserver.org/ns/"/>
+    <C:created-by xmlns:C="http://calendarserver.org/ns/"/>
+  </A:prop>
+  <A:href xmlns:A="DAV:">/caldav/calendars/{calendar}/r1.ics</A:href>
+  <A:href xmlns:A="DAV:">/caldav/calendars/{calendar}/r2.ics</A:href>
+</B:calendar-multiget>

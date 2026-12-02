@@ -93,10 +93,49 @@ final class CalDavWritesTest extends CalDavTestCase
         self::assertFalse($this->fields('r1')['deleted']);
     }
 
-    public function testRefusesAnEventWhoseUidIsntItsAddress(): void
+    public function testTakesTheRowsIdFromTheEventsAddress(): void
     {
-        self::assertSame(400, $this->dav('PUT', $this->calendar() . self::UID . '.ics', self::ics('another', 'Tidy up', 'DTSTART;VALUE=DATE:20261210'))->getStatusCode());
+        // A client whose event's UID isn't its name, and one that names events as it likes.
+        self::assertSame(201, $this->dav('PUT', $this->calendar() . 'event-1.ics', self::ics('another-uid', 'Tidy up', 'DTSTART;VALUE=DATE:20261210'))->getStatusCode());
+        self::assertSame('Tidy up', $this->fields('event-1')['title']);
+        self::assertStringContainsString("UID:event-1\r\n", (string) $this->dav('GET', $this->calendar() . 'event-1.ics')->getBody());
+
+        $odd = rawurlencode('e1b2c3@example.com') . '.ics';
+        self::assertSame(201, $this->dav('PUT', $this->calendar() . $odd, self::ics('e1b2c3@example.com', 'Call', 'DTSTART;VALUE=DATE:20261211'))->getStatusCode());
+        self::assertSame(200, $this->dav('GET', $this->calendar() . $odd)->getStatusCode());
+        self::assertSame(204, $this->dav('DELETE', $this->calendar() . $odd)->getStatusCode());
+        self::assertSame(['Call'], $this->column("SELECT JSON_UNQUOTE(JSON_EXTRACT(fields, '$.title')) FROM records WHERE JSON_EXTRACT(fields, '$.deleted') = true"));
+
         self::assertSame(403, $this->dav('PUT', $this->calendar() . 'db.ics', self::ics('db', 'Not a row', 'DTSTART;VALUE=DATE:20261210'))->getStatusCode());
+    }
+
+    public function testMovesAnEventByMove(): void
+    {
+        $this->push([['closed', 'calendar', [
+            'database' => 'db',
+            'name' => 'Closed tasks',
+            'filters' => [['column' => 'status', 'op' => 'is', 'value' => 'closed']],
+            'position' => 'W',
+        ]]]);
+        $closed = "/caldav/calendars/{$this->space}.closed/";
+
+        $response = $this->dav('MOVE', $this->calendar() . 'r1.ics', '', ['Destination' => "https://sodeli.test{$closed}r1.ics", 'Overwrite' => 'F']);
+
+        self::assertSame(201, $response->getStatusCode());
+        self::assertSame('closed', $this->fields('r1')['v_status']);
+        self::assertSame(200, $this->dav('GET', "{$closed}r1.ics")->getStatusCode());
+        self::assertSame(404, $this->dav('GET', $this->calendar() . 'r1.ics')->getStatusCode());
+    }
+
+    public function testFindsNoToDos(): void
+    {
+        $query = '<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><D:getetag/></D:prop><C:filter>'
+            . '<C:comp-filter name="VCALENDAR"><C:comp-filter name="VTODO"/></C:comp-filter></C:filter></C:calendar-query>';
+
+        $response = $this->dav('REPORT', $this->calendar(), $query, ['Depth' => '1']);
+
+        self::assertSame(207, $response->getStatusCode());
+        self::assertStringNotContainsString('.ics', (string) $response->getBody());
     }
 
     public function testIgnoresAlerts(): void

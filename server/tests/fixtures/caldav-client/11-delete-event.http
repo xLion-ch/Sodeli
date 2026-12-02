@@ -1,0 +1,7 @@
+DELETE /caldav/calendars/{calendar}/6B9E1C52-3F0A-4D2E-9C1B-7A5D8E2F4B10.ics HTTP/1.1
+Host: sodeli.test
+User-Agent: CalDAV-client/1.0
+Accept: */*
+If-Match: {etag:6B9E1C52-3F0A-4D2E-9C1B-7A5D8E2F4B10}
+Authorization: {auth}
+

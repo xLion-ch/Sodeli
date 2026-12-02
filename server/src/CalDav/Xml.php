@@ -160,7 +160,11 @@ final class Xml
 
     public function xml(): string
     {
-        return (string) $this->document->saveXML();
+        // Elements made apart declare their namespaces again: read back, they're declared once, at the top.
+        $clean = new \DOMDocument('1.0', 'UTF-8');
+        $clean->loadXML((string) $this->document->saveXML(), LIBXML_NSCLEAN);
+
+        return (string) $clean->saveXML();
     }
 
     private function propstat(\DOMElement $prop, string $status): \DOMElement

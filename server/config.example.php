@@ -48,6 +48,12 @@ return [
             'password' => '',
         ],
     ],
+    // Calendars in calendar apps, by CalDAV at https://<server>/caldav/, with the calendar passwords made in the app's
+    // settings. record writes every CalDAV request and its answer to var/caldav/, the calendar password left out, to
+    // see what a calendar app sends (and to make tests of it: server/tests/fixtures/caldav-client/). Off in production.
+    'caldav' => [
+        'record' => false,
+    ],
     'db' => [
         'host' => '127.0.0.1',
         'port' => 3306,

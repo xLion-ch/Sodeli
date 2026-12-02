@@ -15,7 +15,7 @@ use Sodeli\CalDav\Store;
 use Sodeli\CalDav\Xml;
 
 /**
- * An event, /caldav/calendars/{space}.{id}/{row}.ics:
+ * An event, /caldav/calendars/{space}.{id}/{row}.ics, or any other name a client gave an event it made (Dav::rowId()):
  *
  * - OPTIONS
  * - GET, HEAD: its iCalendar text, with its ETag
@@ -25,6 +25,7 @@ use Sodeli\CalDav\Xml;
  *   for what isn't an event. No ETag in the answer: the event as stored may read differently, so the client
  *   fetches it again.
  * - DELETE, with If-Match: its row into the trash; ignored for a row that isn't an event of the calendar
+ * - MOVE, to another of the account's calendars (Destination): the same row, with that calendar's values
  *
  * 404 for a calendar that isn't the account's, and for reading a row that isn't an event of it.
  */
@@ -40,15 +41,15 @@ final readonly class CalDavEventAction
     public function __invoke(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
         if ($request->getMethod() === 'OPTIONS') {
-            return Dav::options($response, 'OPTIONS, GET, HEAD, PROPFIND, PUT, DELETE');
+            return Dav::options($response, 'OPTIONS, GET, HEAD, PROPFIND, PUT, DELETE, MOVE');
         }
         $user = Dav::user($request);
         $found = $this->store->calendar($user->id, $args['calendar']);
-        if ($found === null || preg_match('/^([A-Za-z0-9_-]{1,64})\.ics$/', $args['event'], $match) !== 1) {
+        $rowId = Dav::rowId($args['event']);
+        if ($found === null || $rowId === null) {
             return Dav::status($response, 404);
         }
         ['calendar' => $calendar, 'role' => $role] = $found;
-        $rowId = $match[1];
 
         try {
             switch ($request->getMethod()) {
@@ -63,6 +64,15 @@ final readonly class CalDavEventAction
                         $user->id,
                         Dav::deviceId($request),
                     );
+
+                    return Dav::status($response, $status);
+                case 'MOVE':
+                    $destination = Dav::parseEventHref($request->getHeaderLine('Destination'));
+                    $to = $destination === null ? null : $this->store->calendar($user->id, $destination['calendar']);
+                    if ($to === null) {
+                        return Dav::status($response, 403);
+                    }
+                    $status = $this->writes->move($calendar, $role, $to['calendar'], $to['role'], $rowId, $user->id, Dav::deviceId($request));
 
                     return Dav::status($response, $status);
                 case 'DELETE':
