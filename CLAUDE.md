@@ -75,4 +75,5 @@ Run the checks of every side you changed before calling work done.
 - Read-only and editable links, backups made and restored by the app, Markdown both ways, the PDF by pdfmake on the device.
 - Reminders by hand-written Web Push and by email through PHPMailer; an outside cron calls `/api/reminders/run`.
 - Keyboard shortcuts: "Mod" is Cmd on Apple systems, Ctrl elsewhere; the desktop menu owns the keys it lists.
+- Calendars: virtual calendars by CalDAV, written by hand at `/caldav/`, for any CalDAV client. A database's rows are events, edited and created there as rows, through calendar passwords that are valid for CalDAV alone.
 - Licence: Apache-2.0, as PDFLion's. BlockNote (MPL-2.0) and PHPMailer (LGPL-2.1) are the only copyleft dependencies, and theirs binds only their own code.
