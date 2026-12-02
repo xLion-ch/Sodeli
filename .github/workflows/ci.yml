@@ -1,8 +1,9 @@
 # Tests the server and the app for every pull request into main and every push to main or dev, and builds the server
-# package (sodeli-server-<version>.zip, with sodeli-install.php beside it) and tests it as an admin uses it. A release is
-# made only by hand: "Run workflow" on main runs the same checks, builds the desktop installers on macOS, Windows and
-# Linux, and, once the release environment's reviewer approved it, signs the server package's manifest and publishes
-# everything as a GitHub release. Servers and desktop apps update themselves from there. A push that changes only
+# package (sodeli-server-<version>.zip, with sodeli-install.php beside it) and tests it as an admin uses it. A push to
+# main also builds the desktop installers on macOS, Windows and Linux, then waits for the release environment's reviewer:
+# approved, it signs the server package's manifest and publishes everything as a GitHub release; not approved, nothing
+# is released (cancel the run, or GitHub drops the approval after 30 days). "Run workflow" on main does the same for a
+# commit whose run was cancelled. Servers and desktop apps update themselves from the releases. A push that changes only
 # Markdown runs nothing, but a pull request always runs, since a required check that never runs blocks the merge.
 #
 # GitHub's own actions and shivammathur/setup-php, each pinned to the commit of its release, and the GitHub CLI.
@@ -20,10 +21,10 @@ on:
 permissions:
   contents: read
 
-# A new run of a branch cancels its previous one. Runs on main never cancel a running one, so a release is never cut
-# short.
+# A new run of a branch cancels its previous one. On main, each commit is a group of its own: a run waiting for the
+# release's approval holds back no later push, and none cuts another short.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -230,11 +231,11 @@ jobs:
             app/test-results/
           retention-days: 14
 
-  # The installers, only for a release, from the app job's build.
+  # The installers, for a possible release: every push to main, and "Run workflow" on it, from the app job's build.
   desktop:
     name: desktop (${{ matrix.platform }})
     needs: app
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
@@ -384,15 +385,16 @@ jobs:
       - name: Test the package
         run: php .github/scripts/test-package.php release/sodeli-server-*.zip $(ls previous/sodeli-server-*.zip 2>/dev/null)
 
-  # A release, made by hand ("Run workflow" on main), once its checks, installers and package passed, and the release
-  # environment's reviewer approved it: v<version>, tagged on its commit, with every platform's installers and update
+  # A release of a push to main (or of "Run workflow" on it), once its checks, installers and package passed, and only
+  # when the release environment's reviewer approves it: v<version>, tagged on its commit, with every platform's installers and update
   # files, and the server package with its manifest, signed with SODELI_RELEASE_KEY, which only this environment has
   # (server/src/Update/ReleaseKey.php has its public key), and sodeli-install.php.
   release:
     name: release
     needs: [server, app, e2e, desktop, server-package, server-package-test]
     if: >-
-      ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+      ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/main'
       && github.repository == 'xLion-ch/Sodeli'
       && needs.server.result == 'success' && needs.e2e.result == 'success' && needs.desktop.result == 'success'
       && needs.server-package-test.result == 'success' }}
