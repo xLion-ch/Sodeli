@@ -13,15 +13,22 @@ import { t } from "../i18n";
 import { addProperty, addRow, type DatabaseData, moveColumn, type Row } from "../store/databases";
 import { trashPage } from "../store/pages";
 import { useStore } from "../store/useStore";
+import { COLUMN_WIDTH_MAX, COLUMN_WIDTH_MIN } from "../store/views";
 import { Cell } from "./Cell";
 import { type Column, columnName, columnsOf, columnType, movableKeys } from "./columns";
 import { PropertyEditor } from "./PropertyEditor";
 import { TYPE_ICONS } from "./types";
 import { useColumnDrag } from "./useColumnDrag";
 
+/** A column's width until it's resized. */
+function defaultWidth(column: Column): number {
+  return column.kind === "title" ? 260 : 180;
+}
+
 /**
  * Rows as a table: a column per property, each cell edited in place, and by the keyboard. A column's header opens its
- * settings, and moves it by dragging it (the rows' titles too); the last one adds a property; under the rows, a new one.
+ * settings, moves it by dragging it (the rows' titles too), and resizes it by its right edge, which a double click
+ * puts back; the last one adds a property; under the rows, a new one.
  */
 export function TableView({
   data,
@@ -30,11 +37,17 @@ export function TableView({
   editable,
   newRow,
   focusRow = null,
+  widths = {},
+  onResize,
 }: {
   data: DatabaseData;
   columns: Column[];
   rows: Row[];
   editable: boolean;
+  /** The view's widths of the columns resized, by key. */
+  widths?: Record<string, number>;
+  /** A column's new width, or null for its default one. */
+  onResize?: (key: string, width: number | null) => void;
   /** A row added elsewhere (the view's New at the top), whose title takes the focus as a row added here does. */
   focusRow?: string | null;
   /** A new row, between two (or last), with the cells it needs to show in the view, as its filters say. */
@@ -47,6 +60,11 @@ export function TableView({
   const [editing, setEditing] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   const table = useRef<HTMLTableElement>(null);
+  // The column being resized, at the width it has so far: stored as the pointer lets go.
+  const [resizing, setResizing] = useState<{ key: string; width: number } | null>(null);
+  const widthOf = (column: Column) =>
+    resizing?.key === column.key ? resizing.width : (widths[column.key] ?? defaultWidth(column));
+  const total = 32 + columns.reduce((sum, column) => sum + widthOf(column), 0) + 44;
   const drag = useColumnDrag(
     movableKeys(columnsOf(data)),
     (key, before, after) => void moveColumn(store, space, data.database.id, key, before, after),
@@ -131,9 +149,10 @@ export function TableView({
 
   return (
     <div>
-      <Table.ScrollContainer minWidth={200 + columns.length * 180}>
+      <Table.ScrollContainer minWidth={total}>
         <Table
           ref={table}
+          miw={total}
           withColumnBorders
           verticalSpacing={2}
           layout="fixed"
@@ -146,10 +165,10 @@ export function TableView({
               {columns.map((column) => (
                 <Table.Th
                   key={column.key}
-                  w={column.kind === "title" ? 260 : 180}
+                  w={widthOf(column)}
                   p={0}
-                  {...(editable && column.kind !== "reverse" ? drag.dragProps(column.key) : {})}
-                  style={{ boxShadow: drag.dropLine(column.key) }}
+                  {...(editable && column.kind !== "reverse" && resizing === null ? drag.dragProps(column.key) : {})}
+                  style={{ boxShadow: drag.dropLine(column.key), position: "relative" }}
                 >
                   <Header
                     data={data}
@@ -158,9 +177,20 @@ export function TableView({
                     opened={editing === column.key}
                     onOpen={(open) => setEditing(open ? column.key : null)}
                   />
+                  {editable && onResize && (
+                    <ResizeHandle
+                      name={columnName(column, t("database.titleColumn")) || t("database.unnamed")}
+                      width={widthOf(column)}
+                      onResize={(width) => setResizing(width === null ? null : { key: column.key, width })}
+                      onDone={(width) => {
+                        setResizing(null);
+                        onResize(column.key, width);
+                      }}
+                    />
+                  )}
                 </Table.Th>
               ))}
-              <Table.Th w={44} p={0}>
+              <Table.Th miw={44} p={0}>
                 {editable && (
                   <Tooltip label={t("database.addProperty")} withArrow>
                     <ActionIcon
@@ -221,6 +251,71 @@ export function TableView({
         </Button>
       )}
     </div>
+  );
+}
+
+/**
+ * The right edge of a column's header, which resizes it as the pointer drags it, and puts its default width back on a
+ * double click. Not a column's drag, which it takes the pointer from.
+ */
+function ResizeHandle({
+  name,
+  width,
+  onResize,
+  onDone,
+}: {
+  name: string;
+  width: number;
+  /** The width so far, or null when the drag is given up. */
+  onResize: (width: number | null) => void;
+  /** The width to keep, or null for the default one. */
+  onDone: (width: number | null) => void;
+}) {
+  const start = useRef<{ x: number; width: number } | null>(null);
+  const clamp = (value: number) => Math.min(COLUMN_WIDTH_MAX, Math.max(COLUMN_WIDTH_MIN, Math.round(value)));
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t("database.resizeColumn", { name })}
+      aria-valuenow={width}
+      data-resize-column={name}
+      className="sodeli-resize-handle"
+      draggable={false}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        start.current = { x: event.clientX, width };
+        onResize(width);
+      }}
+      onPointerMove={(event) => {
+        if (!start.current) return;
+        onResize(clamp(start.current.width + event.clientX - start.current.x));
+      }}
+      onPointerUp={(event) => {
+        if (!start.current) return;
+        const next = clamp(start.current.width + event.clientX - start.current.x);
+        const moved = next !== start.current.width;
+        start.current = null;
+        if (moved) onDone(next);
+        else onResize(null);
+      }}
+      onPointerCancel={() => {
+        start.current = null;
+        onResize(null);
+      }}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+        onDone(null);
+      }}
+      onClick={(event) => event.stopPropagation()}
+      onDragStart={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    />
   );
 }
 

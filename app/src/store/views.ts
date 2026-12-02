@@ -58,12 +58,30 @@ export interface View {
   date: string | null;
   /** A gallery's image column, whose first picture each card shows. */
   image: string | null;
+  /** A table's columns' widths in pixels, by key, for those resized. */
+  widths: Record<string, number>;
 }
 
 export const VIEW_NAME_MAX = 200;
 
+/** A column's narrowest and widest width, in pixels. */
+export const COLUMN_WIDTH_MIN = 60;
+export const COLUMN_WIDTH_MAX = 1000;
+
+/** The widths stored, those that are numbers, rounded into their bounds. */
+export function readWidths(value: unknown): Record<string, number> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  const widths: Record<string, number> = {};
+  for (const [key, width] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof width !== "number" || !Number.isFinite(width)) continue;
+    widths[key] = Math.min(COLUMN_WIDTH_MAX, Math.max(COLUMN_WIDTH_MIN, Math.round(width)));
+  }
+  return widths;
+}
+
 function toView(record: StoredRecord): View {
-  const { database, name, layout, position, deleted, filters, sorts, hidden, group, date, image } = record.fields;
+  const { database, name, layout, position, deleted, filters, sorts, hidden, group, date, image, widths } =
+    record.fields;
   return {
     id: record.id,
     space: record.space,
@@ -78,6 +96,7 @@ function toView(record: StoredRecord): View {
     group: typeof group === "string" ? group : null,
     date: typeof date === "string" ? date : null,
     image: typeof image === "string" ? image : null,
+    widths: readWidths(widths),
   };
 }
 
@@ -126,7 +145,9 @@ export async function updateView(
   store: LocalStore,
   space: string,
   id: string,
-  set: Partial<Pick<View, "name" | "layout" | "filters" | "sorts" | "hidden" | "group" | "date" | "image" | "deleted">>,
+  set: Partial<
+    Pick<View, "name" | "layout" | "filters" | "sorts" | "hidden" | "group" | "date" | "image" | "widths" | "deleted">
+  >,
 ): Promise<void> {
   const fields: Record<string, unknown> = { ...set };
   if (typeof set.name === "string") fields.name = set.name.slice(0, VIEW_NAME_MAX);

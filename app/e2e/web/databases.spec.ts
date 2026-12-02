@@ -709,3 +709,33 @@ test("filters rows ad hoc by each property, for the visit only, with the search 
   // Nothing was saved: the view's own filters are none.
   await expect(page.getByRole("button", { name: "Filter", exact: true })).not.toContainText(/\d/);
 });
+
+test("resizes a table's columns by their headers' edges, for the view, and back by a double click", async ({
+  page,
+}) => {
+  await setUpAdmin(page);
+  await newDatabase(page, "Tasks");
+  await addProperty(page, "Status", "Text");
+  await addRow(page, "Plant tulips");
+  const header = page.locator("[data-database-table] thead th").filter({ hasText: "Status" });
+  const width = async () => Math.round((await header.boundingBox())!.width);
+  const before = await width();
+  expect(before).toBe(180);
+
+  const handle = page.getByRole("separator", { name: "Resize Status" });
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(width).toBe(240);
+  // Not moved, nor its settings opened.
+  await expect(page.locator("[data-database-table] thead th")).toHaveText(["", "Name", "Status", ""]);
+  await expect(page.locator(".mantine-Popover-dropdown")).toHaveCount(0);
+
+  // The view keeps it.
+  await page.reload();
+  await expect.poll(width).toBe(240);
+  await page.getByRole("separator", { name: "Resize Status" }).dblclick();
+  await expect.poll(width).toBe(180);
+});

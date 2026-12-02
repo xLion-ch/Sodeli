@@ -24,3 +24,19 @@
 .sodeli-property-row:hover {
   background: var(--mantine-color-default-hover);
 }
+
+/* A column's right edge in a table's header, which resizes it (TableView's ResizeHandle). */
+.sodeli-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+}
+.sodeli-resize-handle:hover,
+.sodeli-resize-handle:active {
+  background: var(--mantine-primary-color-filled);
+}

@@ -149,6 +149,7 @@ export function DatabaseView({
       group: null,
       date: null,
       image: null,
+      widths: {},
     };
   const span: CalendarSpan = spans[view.id] === "week" ? "week" : "month";
   const columns = columnsOf(data);
@@ -358,6 +359,13 @@ export function DatabaseView({
           editable={editable}
           newRow={(between) => newRow({}, between)}
           focusRow={addedOnTop}
+          widths={view.widths}
+          onResize={(key, width) => {
+            const widths = { ...view.widths };
+            if (width === null) delete widths[key];
+            else widths[key] = width;
+            void change({ widths });
+          }}
         />
       )}
       {view.layout === "board" && (
