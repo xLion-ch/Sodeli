@@ -29,6 +29,7 @@ server/src/       namespace Sodeli\: Kernel.php (routes), Http/Action/ (one clas
                   Update/ (releases, the updater, the package builder)
 server/migrations/  NNNN_name.php, each returning a list of SQL statements
 server/public/index.php  the loader: runs versions/<var/current>/bootstrap.php, or server/ itself in development
+server/cron.php   the cron from the command line, for hosts that block their own calls: a fake /api/cron through the loader
 server/install/   sodeli-install.php, the one-file installer a release carries
 server/ui/, var/  the app's build in development, and runtime files (gitignored); config.php holds the secrets (gitignored)
 ```
@@ -83,4 +84,5 @@ Run the checks of every side you changed before calling work done.
 - Keyboard shortcuts: "Mod" is Cmd on Apple systems, Ctrl elsewhere; the desktop menu owns the keys it lists.
 - Calendars: virtual calendars by CalDAV, written by hand at `/caldav/`, for any CalDAV client. A database's rows are events, edited and created there as rows, through calendar passwords that are valid for CalDAV alone.
 - Servers, no deployment: installed once from the release's server zip, or by `sodeli-install.php` alone, which downloads and unpacks it; then a step-by-step installer in the app, unlocked by a code the server writes to `var/install-code` for the admin to read by FTP, writes `config.php`, where every setting stays. A server updates itself from GitHub's releases, by the admin's click or on the cron call: each version in `versions/<v>/`, picked by `var/current`, migrated before switching, installed only if the release's manifest carries an Ed25519 signature by the key only the approved release job has (public keys in the server's code), and the zip matches the SHA-256 in it. "Automatic" installs releases within the same major version. Every push to `main` waits for approval to become a release; only an approved one does. The desktop app has no built-in server.
+- Cron: an outside call to `/api/cron`, or, where the host's firewall refuses its own calls, `php cron.php https://<server>` from the host's scheduler. The release ships `cron.php` beside `config.php`, and the updater replaces it as it does the loader.
 - Licence: Apache-2.0, as PDFLion's. BlockNote (MPL-2.0) and PHPMailer (LGPL-2.1) are the only copyleft dependencies, and theirs binds only their own code.

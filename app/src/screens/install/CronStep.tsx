@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, CopyButton, Group, Stack, Text, TextInput, Tooltip } from "@mantine/core";
+import { ActionIcon, Alert, Button, Code, CopyButton, Group, Stack, Text, TextInput, Tooltip } from "@mantine/core";
 import { IconAlertCircle, IconCheck, IconCopy, IconDownload } from "@tabler/icons-react";
 import { useState } from "react";
 import { api, type DatabaseInput, type MailInput, type UpdatePolicy } from "../../api/client";
@@ -8,7 +8,8 @@ import { t } from "../../i18n";
 import { UpdatePolicyInput } from "./UpdatePolicyInput";
 
 /**
- * The cron's address and the update setting, then config.php: written by the server, or, where it may not, downloaded
+ * The cron's address, or the command that runs it where the host blocks its own calls (server/cron.php), and the
+ * update setting, then config.php: written by the server, or, where it may not, downloaded
  * here for the admin to upload by FTP.
  */
 export function CronStep({
@@ -32,6 +33,8 @@ export function CronStep({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const url = `${window.location.origin}/api/cron?token=${cronToken}`;
+  // cron.php, for hosts whose firewall refuses their own calls: it reads the token from config.php.
+  const command = `php cron.php ${window.location.origin}`;
 
   const save = async () => {
     setBusy(true);
@@ -88,6 +91,14 @@ export function CronStep({
           </CopyButton>
         }
       />
+      <Stack gap={4}>
+        <Text size="xs" c="dimmed">
+          {t("install.cron.cli")}
+        </Text>
+        <Code block data-cron-command>
+          {command}
+        </Code>
+      </Stack>
       <UpdatePolicyInput value={policy} onChange={onPolicy} disabled={config !== null} />
       {config !== null && (
         <Alert color="orange" icon={<IconAlertCircle />}>

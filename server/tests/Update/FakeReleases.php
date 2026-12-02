@@ -50,6 +50,7 @@ final class FakeReleases
         copy("{$real}/public/index.php", "{$server}/public/index.php");
         copy("{$real}/public/.htaccess", "{$server}/public/.htaccess");
         copy("{$real}/.htaccess", "{$server}/.htaccess");
+        copy("{$real}/cron.php", "{$server}/cron.php");
         copy("{$real}/config.example.php", "{$server}/config.example.php");
         file_put_contents("{$server}/composer.json", json_encode(['require' => ['php' => '^8.3', 'ext-json' => '*'], 'config' => ['platform' => ['php' => '8.3.0']]]));
         foreach (glob("{$real}/migrations/*.php") ?: [] as $migration) {

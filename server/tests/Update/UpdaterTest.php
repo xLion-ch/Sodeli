@@ -31,6 +31,8 @@ final class UpdaterTest extends DatabaseTestCase
     public function testInstallsTheLatestReleaseStepByStep(): void
     {
         $this->releases->publish('1.0.2');
+        // As on a server installed before releases brought cron.php.
+        unlink($this->installation . '/cron.php');
         $updater = $this->updater();
         self::assertSame('1.0.1', $updater->running());
         self::assertNull($updater->obstacle());
@@ -46,6 +48,10 @@ final class UpdaterTest extends DatabaseTestCase
         self::assertContains('update_test', $this->column('SHOW TABLES'));
         self::assertSame([], glob($this->installation . '/var/update/download/*') ?: []);
         self::assertSame(['installed', 'migrated', 'started', 'available'], array_column((new UpdateLog($this->installed('1.0.1')))->recent(), 'event'));
+        // The update brought cron.php, and kept no copy of it or the loader.
+        self::assertFileEquals(dirname(__DIR__, 2) . '/cron.php', $this->installation . '/cron.php');
+        self::assertFileDoesNotExist($this->installation . '/var/update/cron.php');
+        self::assertFileDoesNotExist($this->installation . '/var/update/index.php');
         // The loader serves the new version.
         self::assertSame("Sodeli 1.0.2 in {$this->installation}", $this->load());
         // Running 1.0.2, it's up to date.

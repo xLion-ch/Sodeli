@@ -4,6 +4,7 @@ parameters:
         - bin
         - install
         - bootstrap.php
+        - cron.php
         - public
         - src
         - tests
