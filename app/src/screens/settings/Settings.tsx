@@ -2,6 +2,7 @@ import { Container, Stack, Title } from "@mantine/core";
 import { useSession } from "../../auth/session";
 import { t } from "../../i18n";
 import { BackupSection } from "./BackupSection";
+import { CalendarPasswordsSection } from "./CalendarPasswordsSection";
 import { DevicesSection } from "./DevicesSection";
 import { FileTrashSection } from "./FileTrashSection";
 import { InvitationsSection } from "./InvitationsSection";
@@ -22,6 +23,7 @@ export function Settings() {
         <PasskeysSection />
         <TwoFactorSection />
         <DevicesSection />
+        <CalendarPasswordsSection />
         <RemindersSection />
         <FileTrashSection />
         <BackupSection />

@@ -13,6 +13,7 @@ use Sodeli\Database\ConnectionFactory;
 use Sodeli\Database\Migrator;
 use Sodeli\Http\Action\AppFileAction;
 use Sodeli\Http\Action\BackupAction;
+use Sodeli\Http\Action\CalendarPasswordsAction;
 use Sodeli\Http\Action\ChangesAction;
 use Sodeli\Http\Action\ConfigAction;
 use Sodeli\Http\Action\CreateInvitationAction;
@@ -132,6 +133,8 @@ final class Kernel
                 $authenticated->delete('/passkeys/{id:[0-9]+}', PasskeysAction::class);
                 $authenticated->get('/devices', DevicesAction::class);
                 $authenticated->delete('/devices/{id:[0-9]+}', DeleteDeviceAction::class);
+                $authenticated->map(['GET', 'POST'], '/calendar-passwords', CalendarPasswordsAction::class);
+                $authenticated->delete('/calendar-passwords/{id:[0-9]+}', CalendarPasswordsAction::class);
                 $authenticated->get('/users', UsersAction::class);
                 $authenticated->get('/spaces', SpacesAction::class);
                 $authenticated->map(['GET', 'POST'], '/spaces/{space}/members', SpaceMembersAction::class);

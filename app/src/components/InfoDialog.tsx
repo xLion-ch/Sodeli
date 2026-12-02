@@ -2,7 +2,6 @@ import { Anchor, Badge, Group, List, Loader, Modal, Stack, Table, Tabs, Text, Ti
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { CREDITS, LICENSE, type Component } from "../credits";
-import { desktop } from "../desktop";
 import { t } from "../i18n";
 import type { TextId } from "../i18n/texts";
 import { formatSize } from "../i18n/size";
@@ -12,6 +11,7 @@ import { loadServerConfig } from "../store/serverConfig";
 import { listSpaces } from "../store/spaces";
 import { useLocalQuery } from "../store/useStore";
 import { spaceLabel } from "./spaceName";
+import { useServerAddress } from "./useServerAddress";
 
 /**
  * The app's information, from the sidebar's foot: the server (its address and version, and what its config.php
@@ -49,14 +49,13 @@ function ServerInfo() {
   const config = useLocalQuery(loadServerConfig, []);
   // The version as the server says now: null while asked, "" when it can't be reached.
   const [version, setVersion] = useState<string | null>(null);
-  const [address, setAddress] = useState<string | null>(desktop ? null : window.location.origin);
+  const address = useServerAddress();
   useEffect(() => {
     const controller = new AbortController();
     api.health(controller.signal).then(
       (health) => setVersion(health.version),
       () => !controller.signal.aborted && setVersion(""),
     );
-    if (desktop) void desktop.server.get().then((server) => setAddress(server.url ?? ""));
     return () => controller.abort();
   }, []);
   const rows: [string, React.ReactNode][] = [

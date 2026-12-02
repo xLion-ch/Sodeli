@@ -113,6 +113,14 @@ export interface SetupStatus {
   configured: boolean;
 }
 
+/** A calendar password (CalDAV alone), as listed: the password itself is shown only as it's made. */
+export interface CalendarPassword {
+  id: number;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string;
+}
+
 export interface Device {
   id: number;
   name: string;
@@ -267,6 +275,11 @@ export const api = {
   me: (signal?: AbortSignal) => request<{ user: User }>("GET", "auth/me", undefined, signal),
   devices: (signal?: AbortSignal) => request<{ devices: Device[] }>("GET", "devices", undefined, signal),
   deleteDevice: (id: number) => request<void>("DELETE", `devices/${id}`),
+  calendarPasswords: (signal?: AbortSignal) =>
+    request<{ passwords: CalendarPassword[] }>("GET", "calendar-passwords", undefined, signal),
+  createCalendarPassword: (name: string, password: string) =>
+    request<{ id: number; name: string; password: string }>("POST", "calendar-passwords", { name, password }),
+  deleteCalendarPassword: (id: number) => request<void>("DELETE", `calendar-passwords/${id}`),
   config: () => request<unknown>("GET", "config"),
   subscribePush: (subscription: { endpoint: string; p256dh: string; auth: string }) =>
     request<void>("PUT", "push/subscription", subscription),

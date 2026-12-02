@@ -373,6 +373,24 @@ const en = {
   "devices.revokeOther":
     "{name} will be logged out the next time it connects to the server, and will need to log in again.",
   "devices.revokeCurrent": "You'll be logged out on this device.",
+  "calendarPasswords.title": "Calendar passwords",
+  "calendarPasswords.text":
+    "Calendar apps on your computer, phone or tablet show your databases' calendars by CalDAV, with a password of their own that works for calendars alone. Make one for each device, and revoke one you no longer use.",
+  "calendarPasswords.none": "No calendar passwords yet.",
+  "calendarPasswords.add": "Make a calendar password",
+  "calendarPasswords.addText": "Name it after the device that will use it, and confirm with your account's password.",
+  "calendarPasswords.name": "Device",
+  "calendarPasswords.created": "The calendar password for {name}",
+  "calendarPasswords.createdText": "It's shown this once. In your calendar app, add a CalDAV account with these:",
+  "calendarPasswords.howTo":
+    "Most calendar apps find all your calendars from the server's address. Those that take one calendar at a time take the address each calendar shows in its database.",
+  "calendarPasswords.server": "Server",
+  "calendarPasswords.user": "User name",
+  "calendarPasswords.password": "Password",
+  "calendarPasswords.revoke": "Revoke",
+  "calendarPasswords.revokeTitle": "Revoke the calendar password?",
+  "calendarPasswords.revokeText":
+    "The calendars on {name} stop updating, and its calendar app asks for a password again.",
   "common.copy": "Copy",
   "common.copied": "Copied",
   "invitations.title": "Invitations",
@@ -1011,6 +1029,26 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "devices.revokeOther":
       "{name} wird abgemeldet, sobald es sich das nächste Mal mit dem Server verbindet, und muss sich neu anmelden.",
     "devices.revokeCurrent": "Du wirst auf diesem Gerät abgemeldet.",
+    "calendarPasswords.title": "Kalender-Passwörter",
+    "calendarPasswords.text":
+      "Kalender-Apps auf deinem Computer, Telefon oder Tablet zeigen die Kalender deiner Datenbanken per CalDAV, mit einem eigenen Passwort, das nur für Kalender gilt. Erstelle eines pro Gerät und widerrufe eines, das du nicht mehr brauchst.",
+    "calendarPasswords.none": "Noch keine Kalender-Passwörter.",
+    "calendarPasswords.add": "Kalender-Passwort erstellen",
+    "calendarPasswords.addText":
+      "Benenne es nach dem Gerät, das es verwendet, und bestätige mit dem Passwort deines Kontos.",
+    "calendarPasswords.name": "Gerät",
+    "calendarPasswords.created": "Das Kalender-Passwort für {name}",
+    "calendarPasswords.createdText":
+      "Es wird nur dieses eine Mal angezeigt. Füge in deiner Kalender-App ein CalDAV-Konto mit diesen Angaben hinzu:",
+    "calendarPasswords.howTo":
+      "Die meisten Kalender-Apps finden alle deine Kalender über die Adresse des Servers. Solche, die einen Kalender nach dem anderen nehmen, nehmen die Adresse, die jeder Kalender in seiner Datenbank zeigt.",
+    "calendarPasswords.server": "Server",
+    "calendarPasswords.user": "Benutzername",
+    "calendarPasswords.password": "Passwort",
+    "calendarPasswords.revoke": "Widerrufen",
+    "calendarPasswords.revokeTitle": "Kalender-Passwort widerrufen?",
+    "calendarPasswords.revokeText":
+      "Die Kalender auf {name} werden nicht mehr aktualisiert, und die Kalender-App fragt erneut nach einem Passwort.",
     "common.copy": "Kopieren",
     "common.copied": "Kopiert",
     "invitations.title": "Einladungen",
@@ -1653,6 +1691,26 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "devices.revokeTitle": "Déconnecter l'appareil ?",
     "devices.revokeOther": "{name} sera déconnecté lors de sa prochaine connexion au serveur et devra se reconnecter.",
     "devices.revokeCurrent": "Vous serez déconnecté sur cet appareil.",
+    "calendarPasswords.title": "Mots de passe de calendrier",
+    "calendarPasswords.text":
+      "Les applications de calendrier de votre ordinateur, téléphone ou tablette affichent les calendriers de vos bases de données par CalDAV, avec un mot de passe à elles, qui ne sert qu'aux calendriers. Créez-en un par appareil et révoquez celui dont vous n'avez plus besoin.",
+    "calendarPasswords.none": "Aucun mot de passe de calendrier pour l'instant.",
+    "calendarPasswords.add": "Créer un mot de passe de calendrier",
+    "calendarPasswords.addText":
+      "Nommez-le d'après l'appareil qui l'utilisera, et confirmez avec le mot de passe de votre compte.",
+    "calendarPasswords.name": "Appareil",
+    "calendarPasswords.created": "Le mot de passe de calendrier pour {name}",
+    "calendarPasswords.createdText":
+      "Il n'est affiché que cette fois. Dans votre application de calendrier, ajoutez un compte CalDAV avec ces données :",
+    "calendarPasswords.howTo":
+      "La plupart des applications de calendrier trouvent tous vos calendriers à partir de l'adresse du serveur. Celles qui prennent un calendrier à la fois prennent l'adresse que chaque calendrier affiche dans sa base de données.",
+    "calendarPasswords.server": "Serveur",
+    "calendarPasswords.user": "Nom d'utilisateur",
+    "calendarPasswords.password": "Mot de passe",
+    "calendarPasswords.revoke": "Révoquer",
+    "calendarPasswords.revokeTitle": "Révoquer le mot de passe de calendrier ?",
+    "calendarPasswords.revokeText":
+      "Les calendriers sur {name} ne se mettent plus à jour, et l'application de calendrier redemande un mot de passe.",
     "common.copy": "Copier",
     "common.copied": "Copié",
     "invitations.title": "Invitations",
@@ -2291,6 +2349,26 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "devices.revokeTitle": "Disconnettere il dispositivo?",
     "devices.revokeOther": "{name} verrà disconnesso alla prossima connessione al server e dovrà accedere di nuovo.",
     "devices.revokeCurrent": "Verrai disconnesso da questo dispositivo.",
+    "calendarPasswords.title": "Password dei calendari",
+    "calendarPasswords.text":
+      "Le app di calendario sul tuo computer, telefono o tablet mostrano i calendari dei tuoi database via CalDAV, con una password loro, che vale solo per i calendari. Creane una per dispositivo e revoca quella che non usi più.",
+    "calendarPasswords.none": "Ancora nessuna password dei calendari.",
+    "calendarPasswords.add": "Crea una password dei calendari",
+    "calendarPasswords.addText":
+      "Dalle il nome del dispositivo che la userà, e conferma con la password del tuo account.",
+    "calendarPasswords.name": "Dispositivo",
+    "calendarPasswords.created": "La password dei calendari per {name}",
+    "calendarPasswords.createdText":
+      "Viene mostrata solo questa volta. Nella tua app di calendario, aggiungi un account CalDAV con questi dati:",
+    "calendarPasswords.howTo":
+      "La maggior parte delle app di calendario trova tutti i tuoi calendari dall'indirizzo del server. Quelle che prendono un calendario alla volta prendono l'indirizzo che ogni calendario mostra nel suo database.",
+    "calendarPasswords.server": "Server",
+    "calendarPasswords.user": "Nome utente",
+    "calendarPasswords.password": "Password",
+    "calendarPasswords.revoke": "Revoca",
+    "calendarPasswords.revokeTitle": "Revocare la password dei calendari?",
+    "calendarPasswords.revokeText":
+      "I calendari su {name} non si aggiornano più, e l'app di calendario chiede di nuovo una password.",
     "common.copy": "Copia",
     "common.copied": "Copiato",
     "invitations.title": "Inviti",

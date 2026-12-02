@@ -6,7 +6,9 @@ namespace Sodeli\Account;
 
 /**
  * A device is one login: a browser or a desktop app. It holds a bearer token, of which the server keeps only the
- * SHA-256, and lasts until it's logged out or revoked, so a device can stay offline for as long as it likes.
+ * SHA-256, and lasts until it's logged out or revoked, so a device can stay offline for as long as it likes. These are
+ * the app's devices, of kind "app"; calendar passwords are rows of kind "caldav" (CalendarPasswords), which nothing
+ * here finds, lists or deletes.
  */
 final readonly class Devices
 {
@@ -17,7 +19,7 @@ final readonly class Devices
     {
         $token = Tokens::create();
         $this->pdo
-            ->prepare('INSERT INTO devices (user_id, name, token_hash, created_at, last_seen_at) VALUES (?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())')
+            ->prepare("INSERT INTO devices (user_id, kind, name, token_hash, created_at, last_seen_at) VALUES (?, 'app', ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())")
             ->execute([$userId, $name, Tokens::hash($token)]);
 
         return ['id' => (int) $this->pdo->lastInsertId(), 'token' => $token];
@@ -29,7 +31,7 @@ final readonly class Devices
         if ($token === '' || strlen($token) > 100) {
             return null;
         }
-        $statement = $this->pdo->prepare('SELECT id, user_id FROM devices WHERE token_hash = ?');
+        $statement = $this->pdo->prepare("SELECT id, user_id FROM devices WHERE token_hash = ? AND kind = 'app'");
         $statement->execute([Tokens::hash($token)]);
         $row = $statement->fetch();
         if (!is_array($row)) {
@@ -50,7 +52,7 @@ final readonly class Devices
     /** @return list<array{id: int, name: string, createdAt: string, lastSeenAt: string}> newest first */
     public function listForUser(int $userId): array
     {
-        $statement = $this->pdo->prepare('SELECT id, name, created_at, last_seen_at FROM devices WHERE user_id = ? ORDER BY last_seen_at DESC, id DESC');
+        $statement = $this->pdo->prepare("SELECT id, name, created_at, last_seen_at FROM devices WHERE user_id = ? AND kind = 'app' ORDER BY last_seen_at DESC, id DESC");
         $statement->execute([$userId]);
         $devices = [];
         foreach ($statement->fetchAll() as $row) {
@@ -69,7 +71,7 @@ final readonly class Devices
     /** @return bool whether the user had that device */
     public function deleteForUser(int $userId, int $deviceId): bool
     {
-        $statement = $this->pdo->prepare('DELETE FROM devices WHERE id = ? AND user_id = ?');
+        $statement = $this->pdo->prepare("DELETE FROM devices WHERE id = ? AND user_id = ? AND kind = 'app'");
         $statement->execute([$deviceId, $userId]);
 
         return $statement->rowCount() === 1;
