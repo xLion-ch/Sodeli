@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Badge,
+  Box,
   Button,
   Center,
   Group,
@@ -12,9 +13,11 @@ import {
   Switch,
   Text,
   TextInput,
+  UnstyledButton,
 } from "@mantine/core";
 import { DatePickerInput } from "@mantine/dates";
 import {
+  IconArrowLeft,
   IconArrowsSort,
   IconCalendarMonth,
   IconCheck,
@@ -29,11 +32,14 @@ import {
 import { pageTitle } from "../components/pageTitle";
 import { t } from "../i18n";
 import type { TextId } from "../i18n/texts";
-import { type DatabaseData, moveColumn } from "../store/databases";
+import { useState } from "react";
+import { addProperty, type DatabaseData, moveColumn } from "../store/databases";
 import { useStore } from "../store/useStore";
 import type { Filter, FilterOp, Sort, View } from "../store/views";
 import { type Column, columnName, columnType, movableKeys } from "./columns";
+import { PropertyEditor } from "./PropertyEditor";
 import { OPS, takesValue } from "./query";
+import { TYPE_ICONS } from "./types";
 import { useColumnDrag } from "./useColumnDrag";
 
 type Change = (set: Partial<Pick<View, "filters" | "sorts" | "hidden" | "group" | "date" | "image">>) => void;
@@ -175,7 +181,7 @@ export function ViewToolbar({
           <SortEditor sorts={view.sorts} columns={columns} editable={editable} onChange={onChange} />
         </Popover.Dropdown>
       </Popover>
-      <Popover position="bottom-end" shadow="md" width={260}>
+      <Popover position="bottom-end" shadow="md" width={300}>
         <Popover.Target>
           <Button
             variant="subtle"
@@ -446,7 +452,8 @@ function SortEditor({
 
 /**
  * The columns a view shows, switched on and off, in their order, which dragging one by its handle changes for every
- * view (moveColumn). The rows' titles are always shown.
+ * view (moveColumn). The rows' titles are always shown. Where editable, a property's name opens its settings in place
+ * of the list, as a table's header does, and new properties are added here too.
  */
 function ShownColumns({
   data,
@@ -462,15 +469,49 @@ function ShownColumns({
   onChange: Change;
 }) {
   const store = useStore();
+  const [editing, setEditing] = useState<string | null>(null);
   const drag = useColumnDrag(
     movableKeys(columns),
     (key, before, after) => void moveColumn(store, data.database.space, data.database.id, key, before, after),
     "y",
   );
+  // A property deleted from its settings goes back to the list.
+  const edited = columns.find((column) => column.key === editing && column.kind !== "title");
+  if (edited) {
+    return (
+      <Stack gap="xs" data-property-settings>
+        <Group gap={4} wrap="nowrap">
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="sm"
+            aria-label={t("database.backToProperties")}
+            onClick={() => setEditing(null)}
+          >
+            <IconArrowLeft size={14} />
+          </ActionIcon>
+          <Text size="sm" fw={500} truncate>
+            {nameOf(edited)}
+          </Text>
+        </Group>
+        <PropertyEditor data={data} column={edited} />
+      </Stack>
+    );
+  }
+  const add = async () => setEditing(await addProperty(store, data.database.space, data.database.id, "", "text"));
   return (
     <Stack gap={2}>
       {columns.map((column) => {
         const movable = editable && column.kind !== "reverse";
+        const Icon = TYPE_ICONS[column.kind === "title" ? "title" : columnType(column)];
+        const label = (
+          <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
+            <Icon size={14} style={{ flex: "none", opacity: 0.6 }} />
+            <Text size="sm" truncate data-property-name>
+              {nameOf(column)}
+            </Text>
+          </Group>
+        );
         return (
           <Group
             key={column.key}
@@ -489,9 +530,25 @@ function ShownColumns({
             >
               <IconGripVertical size={14} />
             </Center>
+            {editable && column.kind !== "title" ? (
+              <UnstyledButton
+                px={4}
+                py={2}
+                aria-label={t("database.propertySettings", { name: nameOf(column) })}
+                onClick={() => setEditing(column.key)}
+                className="sodeli-property-row"
+                style={{ flex: 1, minWidth: 0, borderRadius: "var(--mantine-radius-sm)" }}
+              >
+                {label}
+              </UnstyledButton>
+            ) : (
+              <Box px={4} py={2} style={{ flex: 1, minWidth: 0 }}>
+                {label}
+              </Box>
+            )}
             <Switch
               size="xs"
-              label={nameOf(column)}
+              aria-label={t("database.showProperty", { name: nameOf(column) })}
               checked={column.kind === "title" || !view.hidden.includes(column.key)}
               disabled={!editable || column.kind === "title"}
               onChange={(event) =>
@@ -509,6 +566,19 @@ function ShownColumns({
         <Text size="xs" c="dimmed">
           {t("database.noProperties")}
         </Text>
+      )}
+      {editable && (
+        <Button
+          variant="subtle"
+          color="gray"
+          size="xs"
+          mt={4}
+          leftSection={<IconPlus size={14} />}
+          style={{ alignSelf: "flex-start" }}
+          onClick={() => void add()}
+        >
+          {t("database.addProperty")}
+        </Button>
       )}
     </Stack>
   );

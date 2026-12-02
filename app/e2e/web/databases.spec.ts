@@ -434,9 +434,20 @@ test("moves properties and the rows' names by dragging them: headers, the view's
   // The view's list of properties shows them in that order, and moves them too.
   await page.getByRole("button", { name: "Properties" }).click();
   const list = page.locator(".mantine-Popover-dropdown");
-  await expect(list.locator(".mantine-Switch-label")).toHaveText(["Estimate", "Status", "Name"]);
+  await expect(list.locator("[data-property-name]")).toHaveText(["Estimate", "Status", "Name"]);
   await list.getByLabel("Move Name").dragTo(list.getByLabel("Move Estimate"), { targetPosition: { x: 8, y: 1 } });
   await expect(headers).toHaveText(["", "Name", "Estimate", "Status", ""]);
+  // A property's name there opens its settings, in place of the list.
+  await list.getByRole("button", { name: "Settings of Status" }).click();
+  await list.getByRole("textbox", { name: "Name" }).fill("State");
+  await expect(headers).toHaveText(["", "Name", "Estimate", "State", ""]);
+  await list.getByRole("button", { name: "Back to the properties" }).click();
+  await expect(list.locator("[data-property-name]")).toHaveText(["Name", "Estimate", "State"]);
+  // A new one too, whose settings open at once.
+  await list.getByRole("button", { name: "Add a property" }).click();
+  await list.getByRole("textbox", { name: "Name" }).fill("Due");
+  await list.getByRole("button", { name: "Back to the properties" }).click();
+  await expect(list.locator("[data-property-name]")).toHaveText(["Name", "Estimate", "State", "Due"]);
   await page.keyboard.press("Escape");
 
   // On a row's page, by their names.
@@ -444,13 +455,13 @@ test("moves properties and the rows' names by dragging them: headers, the view's
   await row.getByRole("button", { name: "Actions for Plant tulips" }).click();
   await page.getByRole("menuitem", { name: "Open as page" }).click();
   const properties = page.locator("[data-row-properties] [data-property-name]");
-  await expect(properties).toHaveText(["Estimate", "Status"]);
+  await expect(properties).toHaveText(["Estimate", "State", "Due"]);
   await properties
     .filter({ hasText: "Estimate" })
-    .dragTo(properties.filter({ hasText: "Status" }), { targetPosition: { x: 10, y: 25 } });
-  await expect(properties).toHaveText(["Status", "Estimate"]);
+    .dragTo(properties.filter({ hasText: "State" }), { targetPosition: { x: 10, y: 25 } });
+  await expect(properties).toHaveText(["State", "Estimate", "Due"]);
   await page.goBack();
-  await expect(headers).toHaveText(["", "Name", "Status", "Estimate", ""]);
+  await expect(headers).toHaveText(["", "Name", "State", "Estimate", "Due", ""]);
 });
 
 test("moves properties by dragging their values on a board's cards", async ({ page }) => {

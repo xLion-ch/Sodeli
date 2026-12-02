@@ -19,3 +19,8 @@
     opacity: 1;
   }
 }
+
+/* A property's name in a view's list of properties, which opens its settings (ViewToolbar). */
+.sodeli-property-row:hover {
+  background: var(--mantine-color-default-hover);
+}
