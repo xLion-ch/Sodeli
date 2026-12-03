@@ -75,18 +75,41 @@ final class AuthTest extends DatabaseTestCase
         self::assertSame(200, $this->request('GET', '/api/auth/me', ['Authorization' => "Bearer {$second}"])->getStatusCode());
     }
 
-    public function testSlowsDownGuessingOneAccount(): void
+    public function testSlowsDownGuessingOneAccountFromOneAddress(): void
     {
         $this->setUpAdmin();
-        for ($i = 0; $i < LoginAction::MAX_FAILURES_PER_ACCOUNT; ++$i) {
-            self::assertSame(401, $this->login('admin@example.com', "guess {$i}", "10.0.0.{$i}")->getStatusCode());
+        for ($i = 0; $i < LoginAction::MAX_FAILURES_PER_ACCOUNT_FROM_ADDRESS; ++$i) {
+            self::assertSame(401, $this->login('admin@example.com', "guess {$i}")->getStatusCode());
         }
 
-        // Even the right password, from yet another address.
-        $response = $this->login('admin@example.com', 'a long password', '10.0.1.1');
+        // Even the right password, from that address.
+        $response = $this->login('admin@example.com', 'a long password');
 
         self::assertSame(429, $response->getStatusCode());
         self::assertSame('too-many-attempts', self::json($response)['error']);
+    }
+
+    public function testAStrangersFailuresDontLockTheOwnerOut(): void
+    {
+        $this->setUpAdmin();
+        for ($i = 0; $i < LoginAction::MAX_FAILURES_PER_ACCOUNT_FROM_ADDRESS; ++$i) {
+            $this->login('admin@example.com', "guess {$i}", '198.51.100.7');
+        }
+
+        self::assertSame(429, $this->login('admin@example.com', 'a long password', '198.51.100.7')->getStatusCode());
+        self::assertSame(200, $this->login('admin@example.com', 'a long password')->getStatusCode());
+    }
+
+    public function testSlowsDownGuessingOneAccountFromManyAddresses(): void
+    {
+        $this->setUpAdmin();
+        for ($i = 0; $i < LoginAction::MAX_FAILURES_PER_ACCOUNT; ++$i) {
+            $this->login('admin@example.com', "guess {$i}", '10.0.' . intdiv($i, 250) . '.' . ($i % 250));
+        }
+
+        self::assertSame(429, $this->login('admin@example.com', 'a long password', '10.1.0.1')->getStatusCode());
+        // Other accounts aren't held up.
+        self::assertSame(401, $this->login('other@example.com', 'a long password', '10.1.0.1')->getStatusCode());
     }
 
     public function testSlowsDownGuessingFromOneAddress(): void
@@ -103,12 +126,15 @@ final class AuthTest extends DatabaseTestCase
     public function testForgetsAnAccountsFailuresAfterALogin(): void
     {
         $this->setUpAdmin();
-        for ($i = 1; $i < LoginAction::MAX_FAILURES_PER_ACCOUNT; ++$i) {
-            $this->login('admin@example.com', 'a guess', "10.0.0.{$i}");
+        for ($i = 1; $i < LoginAction::MAX_FAILURES_PER_ACCOUNT_FROM_ADDRESS; ++$i) {
+            $this->login('admin@example.com', 'a guess');
         }
         $this->login('admin@example.com', 'a long password');
 
-        self::assertSame(401, $this->login('admin@example.com', 'a guess')->getStatusCode());
+        // Without the login, the second would be the eleventh failure.
+        foreach (['a guess', 'another guess'] as $guess) {
+            self::assertSame(401, $this->login('admin@example.com', $guess)->getStatusCode());
+        }
     }
 
     public function testSlowsDownGuessingTheSetupCode(): void

@@ -80,11 +80,13 @@ final class CalendarPasswordsTest extends DatabaseTestCase
         $token = $this->setUpAdmin();
         $password = $this->calendarPassword($token);
 
-        for ($i = 0; $i < BasicAuth::MAX_FAILURES_PER_ACCOUNT; $i++) {
-            self::assertNull($this->authenticate('admin@example.com', 'aaaa-aaaa-aaaa-aaaa-aaaa'));
+        for ($i = 0; $i < BasicAuth::MAX_FAILURES_PER_ADDRESS; $i++) {
+            self::assertNull($this->authenticate('admin@example.com', 'aaaa-aaaa-aaaa-aaaa-aaaa', '198.51.100.7'));
         }
 
-        self::assertNull($this->authenticate('admin@example.com', $password));
+        self::assertNull($this->authenticate('admin@example.com', $password, '198.51.100.7'));
+        // A stranger's failures hold up their own address alone, not the account's calendars.
+        self::assertNotNull($this->authenticate('admin@example.com', $password));
         // The app's login isn't held up by CalDAV's failures.
         self::assertSame(200, $this->request('POST', '/api/auth/login', json: ['email' => 'admin@example.com', 'password' => 'a long password', 'deviceName' => 'Phone'])->getStatusCode());
     }
@@ -98,9 +100,9 @@ final class CalendarPasswordsTest extends DatabaseTestCase
     }
 
     /** @return array{user: \Sodeli\Account\User, deviceId: int}|null */
-    private function authenticate(?string $email, ?string $password): ?array
+    private function authenticate(?string $email, ?string $password, string $address = '192.0.2.1'): ?array
     {
-        $request = (new ServerRequestFactory())->createServerRequest('PROPFIND', 'https://sodeli.test/caldav/', ['REMOTE_ADDR' => '192.0.2.1']);
+        $request = (new ServerRequestFactory())->createServerRequest('PROPFIND', 'https://sodeli.test/caldav/', ['REMOTE_ADDR' => $address]);
         if ($email !== null) {
             $request = $request->withHeader('Authorization', 'Basic ' . base64_encode("{$email}:{$password}"));
         }
