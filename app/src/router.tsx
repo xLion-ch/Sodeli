@@ -5,6 +5,7 @@ import { desktop, needsServer } from "./desktop";
 import { DesktopLogin } from "./screens/DesktopLogin";
 import { ForgotPassword } from "./screens/ForgotPassword";
 import { Home } from "./screens/Home";
+import { ImageScreen } from "./screens/ImageScreen";
 import { Join } from "./screens/Join";
 import { LoggedIn } from "./screens/LoggedIn";
 import { Login } from "./screens/Login";
@@ -50,6 +51,13 @@ const pageRoute = createRoute({
   getParentRoute: () => loggedInRoute,
   path: "/spaces/$space/pages/$page",
   component: PageScreen,
+});
+
+/** An image of a space's pages on its own, opened in a tab of its own from the page. */
+const imageRoute = createRoute({
+  getParentRoute: () => loggedInRoute,
+  path: "/spaces/$space/files/$file",
+  component: ImageScreen,
 });
 
 const settingsRoute = createRoute({
@@ -182,7 +190,7 @@ const sharedPageRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  loggedInRoute.addChildren([homeRoute, pageRoute, settingsRoute, tasksRoute]),
+  loggedInRoute.addChildren([homeRoute, pageRoute, imageRoute, settingsRoute, tasksRoute]),
   loginRoute,
   joinRoute,
   forgotRoute,

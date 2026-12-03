@@ -10,9 +10,10 @@ import {
   useDictionary,
   useEditorState,
 } from "@blocknote/react";
-import { IconDownload } from "@tabler/icons-react";
+import { IconArrowsMaximize, IconDownload } from "@tabler/icons-react";
+import { t } from "../i18n";
 import { fileIdOf } from "../store/files";
-import { filesOf } from "./files";
+import { filesOf, imageOpener } from "./files";
 
 /**
  * BlockNote's file panel with only its Upload tab: a file comes from this device. Its Embed tab, a file by its URL
@@ -30,14 +31,53 @@ export function UploadOnlyFilePanel({ blockId }: FilePanelProps) {
   );
 }
 
-/** BlockNote's formatting toolbar, with a download button of the app's own for a file's block (FileDownloadButton). */
+/**
+ * BlockNote's formatting toolbar, with a download button of the app's own for a file's block (FileDownloadButton),
+ * and for an image's, a button that opens it in a tab of its own (ImageOpenButton).
+ */
 export function FileFormattingToolbar(props: FormattingToolbarProps) {
   return (
     <FormattingToolbar {...props}>
-      {getFormattingToolbarItems(props.blockTypeSelectItems).map((item) =>
-        item.key === "fileDownloadButton" ? <FileDownloadButton key={item.key} /> : item,
+      {getFormattingToolbarItems(props.blockTypeSelectItems).flatMap((item) =>
+        item.key === "fileDownloadButton"
+          ? [<ImageOpenButton key="imageOpenButton" />, <FileDownloadButton key={item.key} />]
+          : [item],
       )}
     </FormattingToolbar>
+  );
+}
+
+/** The selected block's file, if it's one of the space's. */
+function useSelectedFile() {
+  const editor = useBlockNoteEditor();
+  return useEditorState({
+    editor,
+    selector: ({ editor }) => {
+      const blocks = editor.getSelection()?.blocks ?? [editor.getTextCursorPosition().block];
+      const block = blocks.length === 1 ? blocks[0] : undefined;
+      const props = block?.props as { url?: unknown; name?: unknown } | undefined;
+      return block && fileIdOf(props?.url) !== null
+        ? { type: block.type, url: String(props!.url), name: typeof props!.name === "string" ? props!.name : "" }
+        : undefined;
+    },
+  });
+}
+
+/** Opens the selected image in a tab of its own (ImageScreen), where the app has tabs. */
+function ImageOpenButton() {
+  const editor = useBlockNoteEditor();
+  const open = imageOpener(editor);
+  const Components = useComponentsContext()!;
+  const block = useSelectedFile();
+  if (!block || block.type !== "image" || !open) return null;
+  return (
+    <Components.FormattingToolbar.Button
+      className="bn-button"
+      label={t("tabs.openInTab")}
+      mainTooltip={t("tabs.openInTab")}
+      icon={<IconArrowsMaximize size={18} />}
+      onClick={() => open(block.url)}
+    />
   );
 }
 
@@ -50,17 +90,7 @@ function FileDownloadButton() {
   const files = filesOf(editor);
   const Components = useComponentsContext()!;
   const dictionary = useDictionary();
-  const block = useEditorState({
-    editor,
-    selector: ({ editor }) => {
-      const blocks = editor.getSelection()?.blocks ?? [editor.getTextCursorPosition().block];
-      const block = blocks.length === 1 ? blocks[0] : undefined;
-      const props = block?.props as { url?: unknown; name?: unknown } | undefined;
-      return block && fileIdOf(props?.url) !== null
-        ? { type: block.type, url: String(props!.url), name: typeof props!.name === "string" ? props!.name : "" }
-        : undefined;
-    },
-  });
+  const block = useSelectedFile();
   if (!block || !files) return null;
   const tooltips = dictionary.formatting_toolbar.file_download.tooltip as Record<string, string | undefined>;
   const label = tooltips[block.type] ?? tooltips.file ?? "";

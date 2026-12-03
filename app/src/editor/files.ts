@@ -148,6 +148,24 @@ export function filesOf(editor: object): EditorFiles | undefined {
   return editorFiles.get(editor);
 }
 
+/** Opening an image of the editor's in a tab of its own (ImageScreen), where the app has tabs: by its block's URL. */
+const imageOpeners = new WeakMap<object, (url: string) => void>();
+
+export function setImageOpener(editor: object, open: ((url: string) => void) | null): void {
+  if (open) imageOpeners.set(editor, open);
+  else imageOpeners.delete(editor);
+}
+
+export function imageOpener(editor: object): ((url: string) => void) | undefined {
+  return imageOpeners.get(editor);
+}
+
+/** The path of an image's tab (ImageScreen), or null for a URL that isn't a file of the space's. */
+export function imagePath(space: string, url: string): string | null {
+  const id = fileIdOf(url);
+  return id === null ? null : `/spaces/${encodeURIComponent(space)}/files/${encodeURIComponent(id)}`;
+}
+
 /**
  * The type a file is shown with: its own for images, video and audio, which the page shows, and octet-stream for the
  * rest, so that a page or a script uploaded never runs if its blob: URL is opened.

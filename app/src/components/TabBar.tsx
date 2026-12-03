@@ -1,7 +1,8 @@
 import { ActionIcon, CloseButton, Group, Menu, ScrollArea, Text, Tooltip, UnstyledButton } from "@mantine/core";
-import { IconCheckbox, IconHome, IconPlus, IconSettings, IconSquareX, IconX } from "@tabler/icons-react";
+import { IconCheckbox, IconHome, IconPhoto, IconPlus, IconSettings, IconSquareX, IconX } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
+import { localFile } from "../store/files";
 import { getPage } from "../store/pages";
 import { useLocalQuery } from "../store/useStore";
 import { ContextMenu } from "./ContextMenu";
@@ -174,9 +175,17 @@ function TabButton({
 }
 
 const PAGE_PATH = /^\/spaces\/([^/?#]+)\/pages\/([^/?#]+)/;
+const FILE_PATH = /^\/spaces\/([^/?#]+)\/files\/([^/?#]+)/;
 
-/** What a tab shows: a page's icon and title, or the screen's. */
+/** What a tab shows: a page's icon and title, an image's name, or the screen's. */
 function useTabLabel(path: string): { icon: ReactNode; title: string } {
+  const file = FILE_PATH.exec(path);
+  const fileSpace = file ? decodeURIComponent(file[1]!) : null;
+  const fileId = file ? decodeURIComponent(file[2]!) : null;
+  const image = useLocalQuery(
+    async (store) => (fileSpace && fileId ? ((await localFile(store, fileSpace, fileId))?.name ?? null) : null),
+    [fileSpace, fileId],
+  );
   const match = PAGE_PATH.exec(path);
   const space = match ? decodeURIComponent(match[1]!) : null;
   const id = match ? decodeURIComponent(match[2]!) : null;
@@ -190,6 +199,7 @@ function useTabLabel(path: string): { icon: ReactNode; title: string } {
       title: page ? pageTitle(page) : page === null ? t("pages.missingTitle") : "",
     };
   }
+  if (file) return { icon: <IconPhoto size={16} stroke={1.5} />, title: image || t("image.tab") };
   if (path.startsWith("/settings"))
     return { icon: <IconSettings size={16} stroke={1.5} />, title: t("settings.title") };
   if (path.startsWith("/tasks")) return { icon: <IconCheckbox size={16} stroke={1.5} />, title: t("tasks.title") };

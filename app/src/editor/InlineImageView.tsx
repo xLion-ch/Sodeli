@@ -1,4 +1,5 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { IconArrowsMaximize } from "@tabler/icons-react";
 import { t } from "../i18n";
 
 /** The narrowest an image in the text is made by dragging, in pixels. */
@@ -11,6 +12,7 @@ export function InlineImageView({
   width,
   resolve,
   editable,
+  onOpen,
   onResize,
 }: {
   url: string;
@@ -18,6 +20,8 @@ export function InlineImageView({
   width: number;
   resolve: (url: string) => Promise<string>;
   editable: boolean;
+  /** Opens it in a tab of its own, where the app has tabs. */
+  onOpen?: () => void;
   onResize: (width: number) => void;
 }) {
   const [source, setSource] = useState("");
@@ -80,6 +84,7 @@ export function InlineImageView({
       {source ? (
         <img
           ref={image}
+          onDoubleClick={onOpen}
           src={source}
           alt={name}
           draggable={false}
@@ -101,6 +106,38 @@ export function InlineImageView({
             background: "var(--mantine-color-default-hover)",
           }}
         />
+      )}
+      {onOpen && source && (
+        <button
+          type="button"
+          className="sodeli-inline-image-open"
+          aria-label={t("tabs.openInTab")}
+          title={t("tabs.openInTab")}
+          onMouseDown={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onOpen();
+          }}
+          style={{
+            position: "absolute",
+            top: 2,
+            right: 2,
+            display: "flex",
+            padding: 2,
+            border: 0,
+            borderRadius: "var(--mantine-radius-xs)",
+            background: "rgba(0, 0, 0, 0.55)",
+            color: "#fff",
+            cursor: "pointer",
+            lineHeight: 0,
+          }}
+        >
+          <IconArrowsMaximize size={12} />
+        </button>
       )}
       {editable && source && (
         <span

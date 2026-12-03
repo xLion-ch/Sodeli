@@ -85,3 +85,10 @@
 .ProseMirror-selectednode .sodeli-inline-image-handle {
   opacity: 1;
 }
+.sodeli-inline-image .sodeli-inline-image-open {
+  opacity: 0;
+}
+.sodeli-inline-image:hover .sodeli-inline-image-open,
+.sodeli-inline-image .sodeli-inline-image-open:focus-visible {
+  opacity: 1;
+}

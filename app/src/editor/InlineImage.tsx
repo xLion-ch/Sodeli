@@ -1,6 +1,6 @@
 import { createReactInlineContentSpec } from "@blocknote/react";
 import { INLINE_IMAGE } from "../store/inlineImages";
-import { filesOf } from "./files";
+import { filesOf, imageOpener } from "./files";
 import { InlineImageView } from "./InlineImageView";
 
 /**
@@ -25,6 +25,7 @@ export const InlineImage = createReactInlineContentSpec(
           width={width}
           resolve={(url) => filesOf(editor)?.resolve(url) ?? Promise.resolve("")}
           editable={editor.isEditable}
+          onOpen={imageOpener(editor) && (() => imageOpener(editor)?.(url))}
           onResize={(next) =>
             updateInlineContent({ type: INLINE_IMAGE, props: { ...inlineContent.props, width: next } })
           }

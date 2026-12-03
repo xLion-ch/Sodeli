@@ -1,12 +1,13 @@
 import { BlockNoteView } from "@blocknote/mantine";
 import { useCreateBlockNote } from "@blocknote/react";
 import { useComputedColorScheme } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useFileServer } from "../store/viewing";
 import type { EditorBlock } from "../store/blocks";
 import { useStore } from "../store/useStore";
 import { codeHighlighting } from "./codeBlocks";
-import { EditorFiles, setEditorFiles } from "./files";
+import { OpenInTab } from "../components/useTabs";
+import { EditorFiles, imagePath, setEditorFiles, setImageOpener } from "./files";
 import { DICTIONARY, THEMES } from "./look";
 import { PageTitles, setLinkContext } from "./pageTitles";
 import { type Schema, schema } from "./schema";
@@ -38,6 +39,17 @@ export function ReadOnlyBlocks({
   });
   // Its images in the text find their files here (InlineImage.tsx).
   setEditorFiles(editor, files);
+  // Its images open in tabs of their own, where the app has tabs.
+  const openImageInTab = useContext(OpenInTab);
+  setImageOpener(
+    editor,
+    openImageInTab
+      ? (url) => {
+          const path = imagePath(space, url);
+          if (path) openImageInTab(path);
+        }
+      : null,
+  );
   const [titles] = useState(() => new PageTitles(store, space));
   setLinkContext(editor, { titles, open: onOpenPage });
   useEffect(() => () => titles.close(), [titles]);

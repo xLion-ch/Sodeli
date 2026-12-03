@@ -35,7 +35,7 @@ import { useLocalQuery, useStore } from "../store/useStore";
 import { type DueChip, setChipDate, setDueContext } from "./dueDates";
 import { DUE_TRIGGER, dueMenuItems, dueMenuOpens } from "./dueMenu";
 import { DuePicker } from "./DuePicker";
-import { EditorFiles, setEditorFiles } from "./files";
+import { EditorFiles, imagePath, setEditorFiles, setImageOpener } from "./files";
 import { FileFormattingToolbar, UploadOnlyFilePanel } from "./fileUi";
 import { InlineDatabases, setInlineDatabases } from "./inlineDatabases";
 import {
@@ -151,6 +151,17 @@ function Editor({
   });
   setEditorFiles(editor, files);
   files.attach(editor);
+  // Its images open in tabs of their own, where the app has tabs.
+  const openImageInTab = useContext(OpenInTab);
+  setImageOpener(
+    editor,
+    openImageInTab
+      ? (url) => {
+          const path = imagePath(space, url);
+          if (path) openImageInTab(path);
+        }
+      : null,
+  );
   // The same list while it says the same, so that the slash menu doesn't load its items again on every write.
   const offered = (useLocalQuery(loadServerConfig, []) ?? DEFAULT_CONFIG).files.blocks.join(",");
   const fileBlocks = useMemo(() => offered.split(",").filter(isFileBlock), [offered]);
