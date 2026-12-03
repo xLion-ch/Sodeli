@@ -7,6 +7,7 @@ import {
   SideMenuController,
   SuggestionMenuController,
   useCreateBlockNote,
+  useEditorState,
 } from "@blocknote/react";
 import { useComputedColorScheme } from "@mantine/core";
 import { useNavigate } from "@tanstack/react-router";
@@ -48,6 +49,9 @@ import { PageTitles, setLinkContext } from "./pageTitles";
 import { type Schema, schema } from "./schema";
 import { filterItems, LINK_BLOCK_TRIGGER, LINK_TRIGGER, slashMenuItems } from "./slashMenu";
 import { SuggestionList } from "./SuggestionList";
+import { headingNumbers, headingsOf, TOC_MAX_DEPTH } from "./toc";
+import { setTocContext } from "./tocContext";
+import { TocSettingsDialog } from "./TocSettingsDialog";
 
 /**
  * A page's blocks in BlockNote, with its Markdown shortcuts ("# ", "- ", "[] ", "> ", "```", "---"…), a slash menu of
@@ -60,12 +64,15 @@ export function PageEditor({
   page,
   editable,
   focus,
+  numberHeadings = false,
 }: {
   space: string;
   page: string;
   editable: boolean;
   /** Set to move the cursor to the start of the content, as Enter in the title does. */
   focus?: Ref<() => void>;
+  /** Whether the page numbers its headings (Page's numberHeadings). */
+  numberHeadings?: boolean;
 }) {
   const store = useStore();
   const [initial, setInitial] = useState<BlockState>();
@@ -91,6 +98,7 @@ export function PageEditor({
       editable={editable}
       focus={focus}
       hideDone={hideDone}
+      numberHeadings={numberHeadings}
     />
   ) : null;
 }
@@ -103,6 +111,7 @@ function Editor({
   editable,
   focus,
   hideDone,
+  numberHeadings,
 }: {
   store: LocalStore;
   space: string;
@@ -112,6 +121,7 @@ function Editor({
   focus?: Ref<() => void>;
   /** Whether checked tasks are out of sight (look.css). */
   hideDone: boolean;
+  numberHeadings: boolean;
 }) {
   const colorScheme = useComputedColorScheme("light");
   const fileServer = useFileServer();
@@ -185,6 +195,20 @@ function Editor({
   setDueContext(editor, { edit: setDueChip });
   const [mathChip, setMathChip] = useState<MathChip | null>(null);
   setMathContext(editor, { edit: setMathChip });
+
+  // A table of contents' settings, opened by its gear, and what its entries number (tocContext.ts).
+  const [tocBlock, setTocBlock] = useState<string | null>(null);
+  useEffect(
+    () => setTocContext(editor, { openSettings: editable ? setTocBlock : null, numberHeadings }),
+    [editor, editable, numberHeadings],
+  );
+  // The headings' numbers, where the page numbers them: before each, from a style of their own, as the editor's
+  // elements are BlockNote's.
+  const numbering = useEditorState({
+    editor,
+    on: "change",
+    selector: ({ editor }) => (numberHeadings ? numberingStyle(editor.document) : ""),
+  });
 
   const sync = useRef<PageSync>(null);
   if (sync.current === null) sync.current = new PageSync(store, space, page, initial, editor);
@@ -283,6 +307,8 @@ function Editor({
         suggestionMenuComponent={SuggestionList}
         getItems={(query) => linkBlockMenuItems(editor, store, space, page, query)}
       />
+      {numbering !== "" && <style>{numbering}</style>}
+      {tocBlock !== null && <TocSettingsDialog editor={editor} block={tocBlock} onClose={() => setTocBlock(null)} />}
       {mathChip && (
         <MathEditor
           key={`${mathChip.block}:${mathChip.index}`}
@@ -311,6 +337,17 @@ function Editor({
       )}
     </BlockNoteView>
   );
+}
+
+/** A style giving each heading of the page its number (toc.ts's headingNumbers), before its text. */
+function numberingStyle(document: Schema["Block"][]): string {
+  const numbers = headingNumbers(headingsOf(document as Parameters<typeof headingsOf>[0], TOC_MAX_DEPTH));
+  return [...numbers]
+    .map(
+      ([id, number]) =>
+        `.bn-block-outer[data-id="${CSS.escape(id)}"] > .bn-block > [data-content-type="heading"] .bn-inline-content::before{content:${JSON.stringify(`${number}\u00a0\u00a0`)};color:var(--mantine-color-dimmed)}`,
+    )
+    .join("\n");
 }
 
 /** Whether an event is in the page's text, rather than in an inline database's fields. */

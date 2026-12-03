@@ -111,6 +111,52 @@ describe("pdfDocument", () => {
     expect(all.find((node) => node.text === "not a link")).not.toHaveProperty("link");
   });
 
+  it("lays out a table of contents as its settings say: page numbers with dots, links, subpages, numbers", () => {
+    const sub = { id: "p2", parent: "p1", snapshot: { title: "Below", icon: null, cover: null, blocks: [] } };
+    const toc = (props: Record<string, unknown>, numberHeadings?: true) =>
+      nodes(
+        pdfDocument(
+          options([], {
+            pages: [
+              {
+                id: "p1",
+                snapshot: {
+                  title: "First",
+                  icon: null,
+                  cover: null,
+                  ...(numberHeadings ? { numberHeadings } : {}),
+                  blocks: [block("toc", "toc", [], props), ...blocks.slice(1)],
+                },
+              },
+              sub,
+            ],
+          }),
+        ).content as PdfNode,
+      );
+
+    const all = toc({});
+    expect(all.filter((node) => typeof node.pageReference === "string").map((node) => node.pageReference)).toEqual([
+      "heading-h1",
+      "heading-h2",
+      "page-p2",
+    ]);
+    expect(all.some((node) => (node.dash as unknown) !== undefined)).toBe(true);
+    expect(all.find((node) => node.text === "Below")).toHaveProperty("linkToDestination", "page-p2");
+
+    const plain = toc({ pdfPageNumbers: false, pdfLinks: false, pdfSubpages: false, numbered: true, title: "Index" });
+    expect(plain.some((node) => "pageReference" in node || "dash" in node)).toBe(false);
+    expect(plain.find((node) => node.text === "1  Intro")).not.toHaveProperty("linkToDestination");
+    expect(plain.some((node) => node.text === "1.1  Details")).toBe(true);
+    expect(plain.some((node) => node.text === "Index")).toBe(true);
+    // Its title only, not an entry for it.
+    expect(plain.filter((node) => node.text === "Below").map((node) => node.id)).toEqual(["page-p2"]);
+
+    const numbered = toc({ depth: 1 }, true);
+    expect(numbered.some((node) => node.text === "1  Intro")).toBe(true);
+    expect(numbered.some((node) => node.text === "1.1  Details")).toBe(false);
+    expect(numbered.find((node) => node.id === "heading-h2")).toHaveProperty("outlineText", "1.1 Details");
+  });
+
   it("renders every block the editor has", async () => {
     const every = Object.entries(schema.blockSchema).map(([type, config]) => {
       const props = Object.fromEntries(

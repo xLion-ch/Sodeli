@@ -53,3 +53,12 @@
 .bn-container .bn-block-content[data-content-type="pageBreak"] > div {
   border-top-color: var(--mantine-color-dimmed);
 }
+
+/* A table of contents' gear: in sight while the pointer is over it, or the gear has the keyboard's focus. */
+[data-toc] .sodeli-toc-settings {
+  opacity: 0;
+}
+[data-toc]:hover .sodeli-toc-settings,
+[data-toc] .sodeli-toc-settings:focus-visible {
+  opacity: 1;
+}

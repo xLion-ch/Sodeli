@@ -27,6 +27,8 @@ export interface Page {
   cover: string | null;
   /** A page of blocks, or a database, whose subpages are its rows (databases.ts). */
   kind: "page" | "database";
+  /** Whether its headings show numbers, 1, 1.1, 1.2… (toc.ts's headingNumbers), in the editor and the exports. */
+  numberHeadings: boolean;
 }
 
 export interface PageNode extends Page {
@@ -49,7 +51,7 @@ export async function getPage(store: LocalStore, space: string, id: string): Pro
 }
 
 function toPage(record: StoredRecord): Page {
-  const { title, parent, position, deleted, deletedAt, icon, cover, kind } = record.fields;
+  const { title, parent, position, deleted, deletedAt, icon, cover, kind, numberHeadings } = record.fields;
   return {
     id: record.id,
     space: record.space,
@@ -61,6 +63,7 @@ function toPage(record: StoredRecord): Page {
     icon: typeof icon === "string" && icon !== "" ? icon.slice(0, PAGE_ICON_MAX) : null,
     cover: typeof cover === "string" && cover !== "" ? cover : null,
     kind: kind === "database" ? "database" : "page",
+    numberHeadings: numberHeadings === true,
   };
 }
 
@@ -145,6 +148,11 @@ export async function renamePage(store: LocalStore, space: string, id: string, t
 /** Sets the page's icon, an emoji, or removes it (null). */
 export async function setPageIcon(store: LocalStore, space: string, id: string, icon: string | null): Promise<void> {
   await store.write(space, id, "page", { icon: icon === null ? null : icon.slice(0, PAGE_ICON_MAX) });
+}
+
+/** Numbers the page's headings, or stops (Page's numberHeadings). */
+export async function setNumberHeadings(store: LocalStore, space: string, id: string, on: boolean): Promise<void> {
+  await store.write(space, id, "page", { numberHeadings: on });
 }
 
 /**

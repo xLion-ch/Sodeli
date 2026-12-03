@@ -73,21 +73,22 @@ export async function exportPdf(
   }
 
   const ordered: PdfPage[] = [];
-  const walk = (list: ExportNode[]) => {
+  const walk = (list: ExportNode[], parent: string | null) => {
     for (const item of list) {
       const snapshot = pageSnapshots.get(item.id);
       if (snapshot) {
         ordered.push({
           id: item.id,
+          parent,
           snapshot,
           properties: databases.properties.get(item.id),
           table: databases.tables.get(item.id)?.table,
         });
       }
-      walk(item.children);
+      walk(item.children, item.id);
     }
   };
-  walk([root]);
+  walk([root], null);
 
   const tables = new Map([...databases.tables].map(([id, { table }]) => [id, table]));
   const titleOf = titles(pages, texts);

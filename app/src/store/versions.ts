@@ -20,6 +20,8 @@ export interface Snapshot {
   blocks: EditorBlock[];
   /** A database row's cells, by property id, those with a value only; absent for a page that has none. */
   cells?: Record<string, unknown>;
+  /** Present, and true, for a page that numbers its headings (Page's numberHeadings). */
+  numberHeadings?: true;
 }
 
 export interface Version {
@@ -45,6 +47,7 @@ export async function snapshotOf(store: LocalStore, space: string, page: string)
     cover: found.cover,
     blocks: toDocument(await loadBlocks(store, space, page)),
   };
+  if (found.numberHeadings) snapshot.numberHeadings = true;
   const cells = cellsOf((await store.get(space, page))!);
   for (const [property, value] of Object.entries(cells)) if (value === null) delete cells[property];
   if (Object.keys(cells).length > 0) snapshot.cells = cells;
@@ -248,7 +251,13 @@ export async function restoreVersion(
     {
       record: page,
       type: "page",
-      set: { title: snapshot.title, icon: snapshot.icon, cover: snapshot.cover, ...cells },
+      set: {
+        title: snapshot.title,
+        icon: snapshot.icon,
+        cover: snapshot.cover,
+        numberHeadings: snapshot.numberHeadings === true,
+        ...cells,
+      },
     },
     ...writes.map((write) => ({ ...write, type: "block" })),
   ]);

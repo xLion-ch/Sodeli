@@ -37,6 +37,7 @@ function page(id: string, parent: string | null, position = "V", deleted = false
     position,
     deleted,
     deletedAt: null,
+    numberHeadings: false,
     icon: null,
     cover: null,
     kind: "page",

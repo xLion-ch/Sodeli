@@ -268,4 +268,32 @@ describe("pageToMarkdown", () => {
     );
     expect(page([block("toc")])).toBe("# Notes\n");
   });
+
+  it("writes a table of contents' title, its layers and its numbers, as its settings say", () => {
+    const markdown = page([
+      block("toc", [], { depth: 1, numbered: true, title: "Contents" }),
+      block("heading", [text("One")], { level: 1 }),
+      block("heading", [text("Inside")], { level: 2 }),
+      block("heading", [text("Two")], { level: 1 }),
+    ]);
+    expect(markdown.split("\n\n").slice(1, 3)).toEqual(["**Contents**", "- [1 One](#one)\n- [2 Two](#two)"]);
+  });
+
+  it("starts a page's headings with their numbers where it numbers them, and links to them so", () => {
+    const markdown = pageToMarkdown(
+      {
+        title: "Notes",
+        icon: null,
+        cover: null,
+        numberHeadings: true,
+        blocks: [
+          block("toc"),
+          block("heading", [text("One")], { level: 1 }),
+          block("heading", [text("Inside")], { level: 2 }),
+        ],
+      },
+      OPTIONS,
+    );
+    expect(markdown).toBe("# Notes\n\n- [1 One](#1-one)\n  - [1.1 Inside](#11-inside)\n\n# 1 One\n\n## 1.1 Inside\n");
+  });
 });

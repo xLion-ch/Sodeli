@@ -27,6 +27,9 @@ import {
   IconLink,
   IconTrash,
   IconListTree,
+  IconCheck,
+  IconDots,
+  IconListNumbers,
 } from "@tabler/icons-react";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { Link, useParams, useRouterState } from "@tanstack/react-router";
@@ -51,7 +54,7 @@ import { useExport } from "../export/useExport";
 import { router } from "../router";
 import { desktop } from "../desktop";
 import { t } from "../i18n";
-import { getPage, isTrashed, linkingPages, listPages, type Page, restorePage } from "../store/pages";
+import { getPage, isTrashed, linkingPages, listPages, type Page, restorePage, setNumberHeadings } from "../store/pages";
 import { useShortcut } from "../shortcuts/useShortcut";
 import { isFavorite, setFavorite } from "../store/favorites";
 import { useCurrentSpace } from "../store/useCurrentSpace";
@@ -189,6 +192,26 @@ export function PageScreen() {
               <IconHistory size={18} />
             </ActionIcon>
           </Tooltip>
+          {withOutline && editable && (
+            <Menu position="bottom-end" withArrow>
+              <Menu.Target>
+                <Tooltip label={t("pages.options")} withArrow>
+                  <ActionIcon variant="default" aria-label={t("pages.options")}>
+                    <IconDots size={18} />
+                  </ActionIcon>
+                </Tooltip>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  leftSection={<IconListNumbers size={16} />}
+                  rightSection={state.page.numberHeadings ? <IconCheck size={14} /> : null}
+                  onClick={() => void setNumberHeadings(store, space, id, !state.page!.numberHeadings)}
+                >
+                  {t("pages.numberHeadings")}
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          )}
         </Group>
       </Group>
       <PdfExportDialog opened={pdfOpened} onClose={closePdf} space={space} page={id} hasSubpages={state.subpages} />
@@ -233,7 +256,14 @@ export function PageScreen() {
             <DatabaseView space={space} database={id} editable={editable} />
           ) : (
             <Box mx={{ base: -32, sm: -54 }} data-editor-frame>
-              <PageEditor key={state.page.id} space={space} page={id} editable={editable} focus={editorFocus} />
+              <PageEditor
+                key={state.page.id}
+                space={space}
+                page={id}
+                editable={editable}
+                focus={editorFocus}
+                numberHeadings={state.page.numberHeadings}
+              />
             </Box>
           )}
           <LinkedFrom space={space} page={id} />

@@ -1,6 +1,6 @@
 import { tableOf } from "../store/tableContent";
 import { COLORS_DEFAULT } from "@blocknote/core";
-import { headingsOf, textOf } from "../editor/toc";
+import { headingNumbers, headingsOf, TOC_MAX_DEPTH, textOf, type TocSettings, tocSettings } from "../editor/toc";
 import type { EditorBlock } from "../store/blocks";
 import { DUE, dueToMarkdown } from "../store/due";
 import type { Snapshot } from "../store/versions";
@@ -17,6 +17,8 @@ export type PdfNode = string | PdfNode[] | { [key: string]: unknown };
 
 export interface PdfPage {
   id: string;
+  /** The page above it in the PDF, if any: a table of contents of a page lists those below it. */
+  parent?: string | null;
   snapshot: Snapshot;
   /** A database row's properties, by name. */
   properties?: [string, string][];
@@ -283,15 +285,17 @@ function blockNode(block: EditorBlock, context: BlockContext, number: number): P
   switch (block.type) {
     case "heading": {
       const level = Math.min(Math.max(Number(block.props.level) || 1, 1), 6);
+      const number = context.page.snapshot.numberHeadings ? numbersOf(context.page).get(block.id) : undefined;
+      const content = runs(block.content, context);
       return withChildren(
         {
-          text: orBlank(runs(block.content, context)),
+          text: number ? [{ text: `${number}  `, color: DIMMED }, ...content] : orBlank(content),
           ...look,
           id: `heading-${block.id}`,
           headlineLevel: 1,
           outline: textOf(block.content).trim() !== "",
           outlineParentId: `page-${context.page.id}`,
-          outlineText: clean(textOf(block.content)),
+          outlineText: clean(`${number ? `${number} ` : ""}${textOf(block.content)}`),
           fontSize: HEADING_SIZE[level - 1],
           bold: true,
           margin: [0, level <= 2 ? 14 : 10, 0, 6],
@@ -429,7 +433,7 @@ function blockNode(block: EditorBlock, context: BlockContext, number: number): P
       return withChildren(table(body, Array(width).fill("*"), content.headerRows > 0), block, context);
     }
     case "toc": {
-      const toc = tocNode(context.page.snapshot.blocks);
+      const toc = tocNode(tocSettings(block.props), context);
       return toc === null ? children(block, context) : withChildren(toc, block, context);
     }
     default: {
@@ -508,19 +512,105 @@ function picture(image: PdfImage, width: number, height: number, extra: Record<s
   return { image: image.data, width: image.width * scale, height: image.height * scale, ...extra };
 }
 
-/** The page's headings, as links to them, indented by level. */
-function tocNode(pageBlocks: EditorBlock[]): PdfNode | null {
-  const headings = headingsOf(pageBlocks);
-  if (headings.length === 0) return null;
-  return {
-    stack: headings.map((heading) => ({
-      text: clean(heading.text),
-      linkToDestination: `heading-${heading.id}`,
-      color: LINK,
-      margin: [heading.depth * 14, 0, 0, 2],
-    })),
-    margin: [0, 0, 0, 8],
+/** A page's headings' numbers (toc.ts's headingNumbers), worked out once per page. */
+const pageNumbers = new WeakMap<Snapshot, Map<string, string>>();
+
+function numbersOf(page: PdfPage): Map<string, string> {
+  let numbers = pageNumbers.get(page.snapshot);
+  if (!numbers) {
+    numbers = headingNumbers(headingsOf(page.snapshot.blocks, TOC_MAX_DEPTH));
+    pageNumbers.set(page.snapshot, numbers);
+  }
+  return numbers;
+}
+
+/** An entry of a table of contents: its text, where it leads, and how far in it is. */
+interface TocEntry {
+  text: string;
+  destination: string;
+  depth: number;
+}
+
+/** The width of a table of contents' page numbers, and how far an entry goes in per level. */
+const TOC_NUMBER_WIDTH = 28;
+const TOC_INDENT = 14;
+
+/**
+ * A table of contents as its settings say: its title, then the page's headings of as many layers as asked, numbered
+ * if it or the page numbers them, then, where the PDF has them and it lists them, the pages below the page, each with
+ * its own headings. Entries lead to what they list, where they're links; with page numbers, which pdfmake always
+ * links, dots lead to them if asked. Null for one with nothing to list.
+ */
+function tocNode(settings: TocSettings, context: BlockContext): PdfNode | null {
+  const entries: TocEntry[] = [];
+  const own = (page: PdfPage, from: number, numbered: boolean) => {
+    const numbers = numbered ? numbersOf(page) : null;
+    for (const heading of headingsOf(page.snapshot.blocks, TOC_MAX_DEPTH)) {
+      const depth = from + heading.depth;
+      if (depth >= settings.depth) continue;
+      const number = numbers?.get(heading.id);
+      entries.push({
+        text: `${number ? `${number}  ` : ""}${heading.text}`,
+        destination: `heading-${heading.id}`,
+        depth,
+      });
+    }
   };
+  own(context.page, 0, settings.numbered || context.page.snapshot.numberHeadings === true);
+  if (settings.pdfSubpages) {
+    const levels = new Map<string, number>([[context.page.id, 0]]);
+    for (const page of context.pages) {
+      const level = page.parent ? levels.get(page.parent) : undefined;
+      if (level === undefined) continue;
+      levels.set(page.id, level + 1);
+      if (level >= settings.depth) continue;
+      const title = clean(page.snapshot.title).trim() || context.untitled;
+      entries.push({ text: title, destination: `page-${page.id}`, depth: level });
+      own(page, level + 1, page.snapshot.numberHeadings === true);
+    }
+  }
+  if (entries.length === 0 && settings.title.trim() === "") return null;
+
+  const rows: PdfNode[] = entries.map((entry) => {
+    const indent = entry.depth * TOC_INDENT;
+    const link = settings.pdfLinks ? { linkToDestination: entry.destination, color: LINK } : {};
+    const text = { text: clean(entry.text), ...link };
+    if (!settings.pdfPageNumbers) return { ...text, margin: [indent, 0, 0, 2] };
+    const width = Math.max(40, context.width - indent - TOC_NUMBER_WIDTH);
+    // Dots along the line, under the entry's text, which covers them with the paper's white where it is.
+    const leaders = settings.pdfLeaders
+      ? [
+          {
+            canvas: [
+              {
+                type: "line",
+                x1: 0,
+                y1: 10,
+                x2: width - 4,
+                y2: 10,
+                lineWidth: 0.8,
+                lineColor: DIMMED,
+                dash: { length: 0.8, space: 2.5 },
+              },
+            ],
+          },
+          { text: [text, "  "], background: "#ffffff", margin: [0, -11, 0, 0] },
+        ]
+      : [text];
+    return {
+      columns: [
+        { width, stack: leaders },
+        { width: TOC_NUMBER_WIDTH, text: { pageReference: entry.destination, text: "" }, alignment: "right" },
+      ],
+      columnGap: 0,
+      margin: [indent, 0, 0, 2],
+    };
+  });
+  const title =
+    settings.title.trim() === ""
+      ? []
+      : [{ text: clean(settings.title.trim()), bold: true, fontSize: 13, margin: [0, 0, 0, 6] }];
+  return { stack: [...title, ...rows], margin: [0, 0, 0, 8] };
 }
 
 /** A database's rows as a table: a header, then each row, its title linked to its page if it's in the PDF. */

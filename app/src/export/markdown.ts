@@ -3,7 +3,7 @@ import { DUE, dueToMarkdown } from "../store/due";
 import { tableOf } from "../store/tableContent";
 import type { Snapshot } from "../store/versions";
 import { emojiOf } from "../components/pageIcons";
-import { anchorMaker, headingsOf, textOf } from "../editor/toc";
+import { anchorMaker, headingNumbers, headingsOf, TOC_MAX_DEPTH, textOf, tocSettings } from "../editor/toc";
 
 /**
  * A page as Markdown: CommonMark with GitHub's extensions (to-do lists, strikethrough, tables), so that it opens anywhere. Its
@@ -25,10 +25,15 @@ export interface MarkdownOptions {
   /** A database row's properties, by name, as a list under its title. */
   properties?: [string, string][];
   /**
-   * What a table of contents lists: the page's headings, each linked to its anchor where it has one (a toggle's heading
-   * is HTML, without one). pageToMarkdown finds them; without them, a table of contents is left out.
+   * What a table of contents lists: every heading of the page, each linked to its anchor where it has one (a toggle's
+   * heading is HTML, without one); a table of contents lists those of as many layers as its settings say.
+   * pageToMarkdown finds them; without them, a table of contents is left out.
    */
-  toc?: { text: string; depth: number; anchor: string | null }[];
+  toc?: { id: string; text: string; depth: number; anchor: string | null }[];
+  /** The headings' numbers (toc.ts's headingNumbers), which pageToMarkdown finds, for a numbered table of contents. */
+  numbers?: Map<string, string>;
+  /** Whether the page numbers its headings: then they start with their numbers. */
+  numberHeadings?: boolean;
 }
 
 export interface MarkdownTable {
@@ -42,7 +47,14 @@ export function pageToMarkdown(page: Snapshot, options: MarkdownOptions, untitle
   // An emoji goes before the title; Markdown has nothing for one of the app's icons.
   const emoji = emojiOf(page.icon);
   const heading = `# ${emoji ? `${emoji} ` : ""}${escape(title)}`;
-  options = { ...options, toc: options.toc ?? tocOf(page, `${emoji ? `${emoji} ` : ""}${title}`) };
+  const numbers = headingNumbers(headingsOf(page.blocks, TOC_MAX_DEPTH));
+  const numberHeadings = page.numberHeadings === true;
+  options = {
+    ...options,
+    numbers,
+    numberHeadings,
+    toc: options.toc ?? tocOf(page, `${emoji ? `${emoji} ` : ""}${title}`, numberHeadings ? numbers : null),
+  };
   const body = [
     options.properties?.length ? propertiesToMarkdown(options.properties) : "",
     options.table ? tableToMarkdown(options.table, options) : "",
@@ -53,21 +65,34 @@ export function pageToMarkdown(page: Snapshot, options: MarkdownOptions, untitle
   return body === "" ? `${heading}\n` : `${heading}\n\n${body}\n`;
 }
 
-/** The page's headings for a table of contents, with GitHub's anchors, which the title's heading counts in. */
-function tocOf(page: Snapshot, title: string): NonNullable<MarkdownOptions["toc"]> {
+/**
+ * The page's headings for a table of contents, with GitHub's anchors, which the title's heading counts in, and the
+ * headings' numbers, where they start with them.
+ */
+function tocOf(
+  page: Snapshot,
+  title: string,
+  numbers: Map<string, string> | null,
+): NonNullable<MarkdownOptions["toc"]> {
   const anchor = anchorMaker();
   anchor(title);
   const anchors = new Map<string, string>();
   const walk = (blocks: EditorBlock[]) => {
     for (const block of blocks) {
       if (block.type === "heading" && block.props.isToggleable !== true) {
-        anchors.set(block.id, anchor(textOf(block.content)));
+        const number = numbers?.get(block.id);
+        anchors.set(block.id, anchor(`${number ? `${number} ` : ""}${textOf(block.content)}`));
       }
       walk(block.children);
     }
   };
   walk(page.blocks);
-  return headingsOf(page.blocks).map(({ id, text, depth }) => ({ text, depth, anchor: anchors.get(id) ?? null }));
+  return headingsOf(page.blocks, TOC_MAX_DEPTH).map(({ id, text, depth }) => ({
+    id,
+    text,
+    depth,
+    anchor: anchors.get(id) ?? null,
+  }));
 }
 
 /** A row's properties: one item each, its name in bold. */
@@ -139,9 +164,11 @@ function blockToMarkdown(block: EditorBlock, options: MarkdownOptions, number: n
   const children = blocksToMarkdown(block.children, options);
   switch (block.type) {
     case "heading": {
-      if (block.props.isToggleable === true) return details(`<strong>${html(block.content)}</strong>`, children);
+      const number = options.numberHeadings ? options.numbers?.get(block.id) : undefined;
+      if (block.props.isToggleable === true)
+        return details(`<strong>${number ? `${number} ` : ""}${html(block.content)}</strong>`, children);
       const level = Math.min(Math.max(Number(block.props.level) || 1, 1), 6);
-      return withChildren(`${"#".repeat(level)} ${text}`, children);
+      return withChildren(`${"#".repeat(level)} ${number ? `${number} ` : ""}${text}`, children);
     }
     case "toggleListItem":
       return details(html(block.content), children);
@@ -172,13 +199,19 @@ function blockToMarkdown(block: EditorBlock, options: MarkdownOptions, number: n
       return file === null ? (children === "" ? null : children) : withChildren(file, children);
     }
     case "toc": {
-      // A list of the page's headings, linked to their anchors, nested by level.
-      const list = (options.toc ?? []).map(
-        ({ text, depth, anchor }) =>
-          `${"  ".repeat(depth)}- ${anchor === null ? escape(text) : `[${escape(text)}](#${anchor})`}`,
-      );
+      // A list of the page's headings, linked to their anchors, nested by level, under its title if it has one.
+      const settings = tocSettings(block.props);
+      const numbered = settings.numbered || options.numberHeadings;
+      const list = (options.toc ?? [])
+        .filter(({ depth }) => depth < settings.depth)
+        .map(({ id, text, depth, anchor }) => {
+          const number = numbered ? options.numbers?.get(id) : undefined;
+          const label = escape(`${number ? `${number} ` : ""}${text}`);
+          return `${"  ".repeat(depth)}- ${anchor === null ? label : `[${label}](#${anchor})`}`;
+        });
       if (list.length === 0) return children === "" ? null : children;
-      return withChildren(list.join("\n"), children);
+      const title = settings.title.trim() === "" ? "" : `**${escape(settings.title.trim())}**\n\n`;
+      return withChildren(`${title}${list.join("\n")}`, children);
     }
     case "math": {
       // A formula on a line of its own, as Markdown with math writes it: between lines of "$$".
