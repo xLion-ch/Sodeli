@@ -17,7 +17,7 @@ use Sodeli\Http\AfterResponse;
  */
 abstract class DatabaseTestCase extends AppTestCase
 {
-    /** The install code, which setUp() puts where the server keeps it, var/install-code. */
+    /** The install code, which setUp() puts where the server keeps it, a file of var/ named install-code-…. */
     protected const string INSTALL_CODE = 'the-install-code-of-the-tests';
 
     protected \PDO $pdo;
@@ -63,7 +63,7 @@ abstract class DatabaseTestCase extends AppTestCase
     /** Puts the tests' install code where the server makes its own while it has no admin. */
     protected function putInstallCode(): void
     {
-        file_put_contents($this->root . '/var/install-code', self::INSTALL_CODE . "\n");
+        file_put_contents($this->root . '/var/install-code-of-the-tests', self::INSTALL_CODE . "\n");
     }
 
     /** Makes the admin through the API, and answers its token. */

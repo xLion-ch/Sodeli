@@ -100,7 +100,7 @@ final class BackupTest extends DatabaseTestCase
         $put = $this->request('PUT', "/api/setup/restore/files/{$this->space}/" . self::file(), ['X-Restore-Token' => $token, 'Content-Type' => 'application/octet-stream'], body: 'the tent');
         self::assertSame(204, $put->getStatusCode());
         self::assertSame(204, $this->request('POST', '/api/setup/restore/finish', ['X-Restore-Token' => $token])->getStatusCode());
-        self::assertFileDoesNotExist("{$this->root}/var/install-code");
+        self::assertNull($this->installCodeFile());
 
         // The same server again: the admin's device still logged in, its pages, files and versions there.
         foreach (array_keys(ServerBackup::TABLES) as $table) {

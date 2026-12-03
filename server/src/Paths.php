@@ -115,10 +115,26 @@ final readonly class Paths
         return $this->root . '/var/push-key.pem';
     }
 
-    /** The code that unlocks the installer, for whoever can read the server's files (Install\InstallCode). */
-    public function installCode(): string
+    /**
+     * The files that hold the code that unlocks the installer, for whoever can read the server's files
+     * (Install\InstallCode): var/install-code-<random>, so that nobody finds it by its name where var/ is served after
+     * all; and var/install-code, as servers named it before. Sorted.
+     *
+     * @return list<string>
+     */
+    public function installCodes(): array
     {
-        return $this->root . '/var/install-code';
+        $files = glob($this->root . '/var/install-code-*');
+        $files = array_values(array_filter($files === false ? [] : $files, static fn(string $file): bool => (bool) preg_match('/\/install-code-[\w-]+$/', $file)));
+        sort($files);
+
+        return is_file($this->root . '/var/install-code') ? [...$files, $this->root . '/var/install-code'] : $files;
+    }
+
+    /** A new name for the install code's file, as installCodes() finds it. */
+    public function newInstallCode(): string
+    {
+        return $this->root . '/var/install-code-' . bin2hex(random_bytes(16));
     }
 
     /** The installer's failed attempts at the code, by address (Install\InstallCode). */

@@ -26,7 +26,7 @@ final class InstallTest extends AppTestCase
         // No network: GitHub's feed is a folder that isn't there.
         putenv('SODELI_UPDATE_FEED=file://' . $this->root . '/no-feed');
         $this->request('GET', '/api/setup');
-        $code = strtok((string) file_get_contents($this->root . '/var/install-code'), "\n");
+        $code = strtok((string) file_get_contents((string) $this->installCodeFile()), "\n");
         self::assertIsString($code);
         $this->code = $code;
     }
@@ -55,10 +55,29 @@ final class InstallTest extends AppTestCase
     {
         self::assertSame(['needed' => true, 'configured' => false], self::json($this->request('GET', '/api/setup')));
         self::assertMatchesRegularExpression('/^([A-Z2-9]{5}-){4}[A-Z2-9]{5}$/', $this->code);
-        self::assertSame(0o600, fileperms($this->root . '/var/install-code') & 0o777);
+        $file = $this->installCodeFile();
+        self::assertIsString($file);
+        // In a file whose name nobody can guess, only for the server's user to read.
+        self::assertMatchesRegularExpression('/\/var\/install-code-[0-9a-f]{32}$/', $file);
+        self::assertSame(0o600, fileperms($file) & 0o777);
         // The same code on every visit.
         $this->request('GET', '/api/setup');
-        self::assertSame($this->code, strtok((string) file_get_contents($this->root . '/var/install-code'), "\n"));
+        self::assertSame([$file], $this->paths()->installCodes());
+        self::assertSame($this->code, strtok((string) file_get_contents($file), "\n"));
+    }
+
+    public function testRenamesTheInstallCodeAsServersNamedItBefore(): void
+    {
+        $file = (string) $this->installCodeFile();
+        rename($file, $this->root . '/var/install-code');
+
+        $this->request('GET', '/api/setup');
+
+        self::assertFileDoesNotExist($this->root . '/var/install-code');
+        $renamed = $this->installCodeFile();
+        self::assertIsString($renamed);
+        self::assertNotSame($file, $renamed);
+        self::assertSame(204, $this->request('POST', '/api/setup/code', json: ['code' => $this->code])->getStatusCode());
     }
 
     public function testRefusesEveryStepWithoutTheCode(): void

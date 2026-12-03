@@ -13,7 +13,7 @@ final class SetupTest extends DatabaseTestCase
         $this->setUpAdmin();
 
         self::assertSame(['needed' => false, 'configured' => true, 'resetByEmail' => false], self::json($this->request('GET', '/api/setup')));
-        self::assertFileDoesNotExist($this->root . '/var/install-code');
+        self::assertNull($this->installCodeFile());
         self::assertSame([1], $this->column('SELECT is_admin FROM users'));
         self::assertCount(1, $this->column('SELECT id FROM devices'));
     }
@@ -67,11 +67,14 @@ final class SetupTest extends DatabaseTestCase
 
     public function testMakesTheInstallCodeWhileTheAdminIsMissing(): void
     {
-        unlink($this->root . '/var/install-code');
+        unlink((string) $this->installCodeFile());
 
         $this->request('GET', '/api/setup');
 
-        $code = strtok((string) file_get_contents($this->root . '/var/install-code'), "\n");
+        $file = $this->installCodeFile();
+        self::assertIsString($file);
+        self::assertMatchesRegularExpression('/\/var\/install-code-[0-9a-f]{32}$/', $file);
+        $code = strtok((string) file_get_contents($file), "\n");
         self::assertIsString($code);
         self::assertMatchesRegularExpression('/^([A-Z2-9]{5}-){4}[A-Z2-9]{5}$/', $code);
         self::assertSame(403, $this->request('POST', '/api/setup/code', json: ['code' => self::INSTALL_CODE])->getStatusCode());

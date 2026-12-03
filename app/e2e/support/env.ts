@@ -7,7 +7,7 @@ import path from "node:path";
  */
 export const PORT = 8181;
 export const BASE_URL = `http://localhost:${PORT}`;
-/** The install code, which reset-database.php puts where the server keeps it, server/var/install-code. */
+/** The install code, which reset-database.php puts where the server keeps it, server/var/install-code-…. */
 export const INSTALL_CODE = "the-install-code-of-the-end-to-end-tests";
 
 export const APP_DIR = path.resolve(import.meta.dirname, "../..");

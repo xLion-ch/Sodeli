@@ -8,9 +8,10 @@ use Sodeli\Paths;
 
 /**
  * The code that unlocks the installer, so that only whoever can read the server's files installs it, not whoever finds
- * a fresh upload first. Made while the server has no admin, in var/install-code (outside the document root), which the
- * admin opens by FTP; deleted once the admin exists. 25 characters of an alphabet without look-alikes (125 bits), in
- * groups of five. Matched without regard to case, spaces or dashes.
+ * a fresh upload first. Made while the server has no admin, in a file of var/ (outside the document root) whose name
+ * starts with install-code- and goes on at random, which the admin opens by FTP; deleted once the admin exists. 25
+ * characters of an alphabet without look-alikes (125 bits), in groups of five. Matched without regard to case, spaces
+ * or dashes.
  *
  * An address may get it wrong MAX_FAILURES times within WINDOW_SECONDS. The attempts are kept in a file, not in the
  * database's throttle table, since the installer runs before there is a database.
@@ -26,10 +27,19 @@ final readonly class InstallCode
     /** Makes the code, unless there is one. */
     public function ensure(): void
     {
-        $file = $this->paths->installCode();
-        if (is_file($file)) {
+        $files = $this->paths->installCodes();
+        $legacy = $this->paths->var() . '/install-code';
+        if (in_array($legacy, $files, true)) {
+            // As servers named it before, which anyone can guess: renamed, unless one of the new names is there.
+            if (count($files) > 1 || !@rename($legacy, $this->paths->newInstallCode())) {
+                @unlink($legacy);
+            }
+            $files = $this->paths->installCodes();
+        }
+        if ($files !== []) {
             return;
         }
+        $file = $this->paths->newInstallCode();
         $folder = dirname($file);
         if (!is_dir($folder) && !@mkdir($folder, 0o770, true) && !is_dir($folder)) {
             throw new \RuntimeException("Can't make {$folder}");
@@ -39,18 +49,21 @@ final readonly class InstallCode
             $code .= self::ALPHABET[random_int(0, 31)] . ($i % 5 === 4 && $i < 24 ? '-' : '');
         }
         $text = "{$code}\n\nSodeli's install code: type it into the installer in your browser. It works until the installation is done, and is\ndeleted then.\n";
-        // Written whole, then moved into place, and only if no other request made one meanwhile.
-        $temporary = $file . '.' . bin2hex(random_bytes(4));
+        // Written whole, then moved into place.
+        $temporary = "{$folder}/.install-code." . bin2hex(random_bytes(4));
         if (file_put_contents($temporary, $text) === false) {
             throw new \RuntimeException("Can't write {$file}");
         }
         @chmod($temporary, 0o600);
-        if (!@link($temporary, $file) && !is_file($file)) {
+        if (!@rename($temporary, $file)) {
             @unlink($temporary);
 
             throw new \RuntimeException("Can't write {$file}");
         }
-        @unlink($temporary);
+        // Another request may have made one meanwhile: the first by name stays (as code() reads it), the others go.
+        foreach (array_slice($this->paths->installCodes(), 1) as $other) {
+            @unlink($other);
+        }
     }
 
     /**
@@ -67,7 +80,7 @@ final readonly class InstallCode
         if (count($recent) >= self::MAX_FAILURES) {
             return 'blocked';
         }
-        $expected = self::normalize(is_file($this->paths->installCode()) ? strtok((string) file_get_contents($this->paths->installCode()), "\n") : '');
+        $expected = self::normalize($this->code());
         if (strlen($expected) >= 16 && hash_equals($expected, self::normalize($code))) {
             return 'right';
         }
@@ -81,8 +94,19 @@ final readonly class InstallCode
     /** Once the admin exists. */
     public function delete(): void
     {
-        @unlink($this->paths->installCode());
+        foreach ($this->paths->installCodes() as $file) {
+            @unlink($file);
+        }
         @unlink($this->paths->installFailures());
+    }
+
+    /** The code in the first line of the first file, or false. */
+    private function code(): string|false
+    {
+        $file = $this->paths->installCodes()[0] ?? null;
+        $text = $file === null ? false : @file_get_contents($file);
+
+        return $text === false ? false : strtok($text, "\n");
     }
 
     private static function normalize(string|false $code): string

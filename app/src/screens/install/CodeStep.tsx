@@ -4,7 +4,7 @@ import { api, ApiError } from "../../api/client";
 import { formError } from "../../components/formErrors";
 import { t } from "../../i18n";
 
-/** The install code, from var/install-code, which every later step sends along. */
+/** The install code, from var/install-code-…, which every later step sends along. */
 export function CodeStep({
   code,
   onDone,

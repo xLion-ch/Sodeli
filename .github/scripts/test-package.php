@@ -96,15 +96,17 @@ function call(string $method, string $url, ?array $json = null, ?string $token =
 function install(string $url, string $root, array $database): ?string
 {
     call('GET', "{$url}/api/setup");
-    $code = strtok((string) @file_get_contents("{$root}/var/install-code"), "\n");
-    check(is_string($code) && strlen($code) === 29, 'the install code is in var/install-code');
-    $served = call('GET', "{$url}/var/install-code");
+    $files = glob("{$root}/var/install-code-*") ?: [];
+    check(count($files) === 1 && preg_match('/\/install-code-[0-9a-f]{32}$/', $files[0]) === 1, 'the install code is in var/install-code-<random>');
+    $code = strtok((string) @file_get_contents($files[0] ?? ''), "\n");
+    check(is_string($code) && strlen($code) === 29, 'the install code is in its first line');
+    $served = call('GET', "{$url}/var/" . basename($files[0] ?? ''));
     check(!str_contains($served['body'], (string) $code), "var/ isn't served");
     $config = call('POST', "{$url}/api/setup/config", ['code' => $code, 'database' => $database, 'mail' => null, 'cronToken' => str_repeat('c', 40), 'updates' => 'notify']);
     check(($config['json']['written'] ?? null) === true, 'the installer writes config.php: ' . $config['body']);
     $admin = call('POST', "{$url}/api/setup", ['code' => $code, 'email' => 'admin@example.com', 'name' => 'Admin', 'password' => 'a long password', 'deviceName' => 'CI']);
     check($admin['status'] === 201, 'the admin is made: ' . $admin['body']);
-    check(!is_file("{$root}/var/install-code"), 'the install code is gone');
+    check((glob("{$root}/var/install-code*") ?: []) === [], 'the install code is gone');
 
     return is_string($admin['json']['token'] ?? null) ? $admin['json']['token'] : null;
 }

@@ -19,7 +19,7 @@ cd server
 composer install
 cp config.example.php config.php        # matches compose.yaml's MySQL
 composer migrate
-composer serve                          # http://localhost:8080; the first account needs var/install-code's code
+composer serve                          # http://localhost:8080; the first account needs the code in var/install-code-…
 
 cd app                                  # in a second terminal
 npm install
@@ -36,7 +36,7 @@ cd app && npm run e2e                   # Playwright, web and desktop, on docker
                                         # background: SODELI_E2E_FOREGROUND=1 shows the desktop app's windows
 ```
 
-The end-to-end tests run a PHP server of their own on port 8181, with a `config.php` they write to `app/e2e/.tmp/`, and empty the test database before each test, writing their install code into `server/var/install-code`. The installer's test runs a second one on port 8182, without a `config.php`. `SODELI_E2E_DB_HOST`, `_PORT`, `_NAME`, `_USER` and `_PASSWORD` point them at another MySQL. The first run needs Chromium: `npx playwright install chromium`.
+The end-to-end tests run a PHP server of their own on port 8181, with a `config.php` they write to `app/e2e/.tmp/`, and empty the test database before each test, writing their install code into `server/var/install-code-of-the-end-to-end-tests`. The installer's test runs a second one on port 8182, without a `config.php`. `SODELI_E2E_DB_HOST`, `_PORT`, `_NAME`, `_USER` and `_PASSWORD` point them at another MySQL. The first run needs Chromium: `npx playwright install chromium`.
 
 The server's database tests (the migrator's, and every test of the API that needs the database) run against MySQL when these are set, and are skipped otherwise:
 
@@ -64,7 +64,7 @@ You need a webspace with PHP 8.3 or later (with `pdo_mysql`, `json`, `openssl` a
    - **The zip:** download `sodeli-server-<version>.zip` from the [latest release](https://github.com/xLion-ch/Sodeli/releases/latest), unpack it, and upload its contents into the installation's folder.
    - **`sodeli-install.php` alone:** upload it from the same release into the folder the domain points at, and open `https://<server>/sodeli-install.php`. It checks the webspace, downloads the latest package from GitHub, checks it's signed with Sodeli's key, unpacks it, and deletes itself. It needs PHP to reach GitHub and to write that folder; everything it unpacks belongs to PHP's user, so updates can always write their files.
 3. Point the domain's document root at the installation's `public/`. If the host doesn't allow that, point it at the installation's folder itself: its `.htaccess` sends everything into `public/`.
-4. Open the address right away. The installer asks, step by step, for the install code, which the server writes into `var/install-code` for you to read by FTP (so nobody else can install it first); checks what the webspace offers; then asks for the database, the emails (optional), the cron and the update setting; and writes `config.php`. Where PHP may not write it, it hands `config.php` over as a download, to upload by FTP. Then it makes the first account, the admin, who invites everyone else, or restores a server's backup instead.
+4. Open the address right away. The installer asks, step by step, for the install code, which the server writes into a file of `var/` whose name starts with `install-code-` and goes on at random, for you to read by FTP (so nobody else can install it first, even where `var/` is served by mistake); checks what the webspace offers; then asks for the database, the emails (optional), the cron and the update setting; and writes `config.php`. Where PHP may not write it, it hands `config.php` over as a download, to upload by FTP. Then it makes the first account, the admin, who invites everyone else, or restores a server's backup instead.
 
 PHP must be able to write to `var/`, where Sodeli keeps its files (`var/files/`, outside `public/`): back it up with the database. `files` in `config.php` limits a file's size (50 MB by default), an account's total (2 GB) and the server's (10 GB): fit them to the hosting's disk quota. The host may limit a request's size too (Apache's `LimitRequestBody`), and PHP its time (`max_execution_time`), which large files over a slow connection can reach. Every setting is in `config.php`, which the installer writes with `config.example.php`'s comments: change them there by FTP.
 

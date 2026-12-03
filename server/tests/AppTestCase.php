@@ -89,6 +89,12 @@ abstract class AppTestCase extends TestCase
         return new Paths($this->root);
     }
 
+    /** The install code's file the server made, or null. */
+    protected function installCodeFile(): ?string
+    {
+        return $this->paths()->installCodes()[0] ?? null;
+    }
+
     protected function config(): Config
     {
         // No test here reaches the database: the connection is made only when something asks for it.

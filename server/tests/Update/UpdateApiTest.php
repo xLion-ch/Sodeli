@@ -46,7 +46,7 @@ final class UpdateApiTest extends DatabaseTestCase
     protected function putInstallCode(): void
     {
         if (isset($this->installation)) {
-            file_put_contents($this->installation . '/var/install-code', self::INSTALL_CODE . "\n");
+            file_put_contents($this->installation . '/var/install-code-of-the-tests', self::INSTALL_CODE . "\n");
         }
     }
 

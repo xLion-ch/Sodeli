@@ -27,9 +27,9 @@ const en = {
   "setup.text":
     "This server has no accounts yet. Create the first one: it will be the admin, who invites everyone else.",
   "setup.code": "Install code",
-  "setup.codeHint": "The first line of var/install-code on the server.",
+  "setup.codeHint": "The first line of the file in var/ whose name starts with install-code-, on the server.",
   "setup.codeMissing": "Enter the install code.",
-  "setup.codeWrong": "This isn't the code in var/install-code.",
+  "setup.codeWrong": "This isn't the code from the install-code- file in var/.",
   "setup.submit": "Create the admin account",
   "login.title": "Log in",
   "login.submit": "Log in",
@@ -805,7 +805,7 @@ const en = {
   "install.welcome.cron": "A cron service that calls an address every five minutes: the host's own, or one on the web.",
   "install.start": "Begin",
   "install.code.text":
-    "Open the file var/install-code on the webspace by FTP, and type the code in its first line. Only whoever can read the server's files may install it.",
+    "Open the file in var/ whose name starts with install-code- on the webspace by FTP, and type the code in its first line. Only whoever can read the server's files may install it.",
   "install.check.text":
     "What this webspace offers. Red keeps Sodeli from running; orange: it runs, without what's named.",
   "install.check.again": "Check again",
@@ -1078,9 +1078,9 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "setup.text":
       "Dieser Server hat noch keine Konten. Erstelle das erste: Es wird das Admin-Konto, das alle anderen einlädt.",
     "setup.code": "Installationscode",
-    "setup.codeHint": "Die erste Zeile von var/install-code auf dem Server.",
+    "setup.codeHint": "Die erste Zeile der Datei in var/, deren Name mit install-code- beginnt, auf dem Server.",
     "setup.codeMissing": "Gib den Installationscode ein.",
-    "setup.codeWrong": "Das ist nicht der Code aus var/install-code.",
+    "setup.codeWrong": "Das ist nicht der Code aus der install-code-Datei in var/.",
     "setup.submit": "Admin-Konto erstellen",
     "login.title": "Anmelden",
     "login.submit": "Anmelden",
@@ -1884,7 +1884,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Einen Cron-Dienst, der alle fünf Minuten eine Adresse aufruft: den des Hosters oder einen im Web.",
     "install.start": "Beginnen",
     "install.code.text":
-      "Öffne die Datei var/install-code auf dem Webspace per FTP und tippe den Code aus ihrer ersten Zeile ein. Nur wer die Dateien des Servers lesen kann, darf ihn installieren.",
+      "Öffne die Datei in var/, deren Name mit install-code- beginnt, auf dem Webspace per FTP und tippe den Code aus ihrer ersten Zeile ein. Nur wer die Dateien des Servers lesen kann, darf ihn installieren.",
     "install.check.text":
       "Was dieser Webspace bietet. Rot verhindert, dass Sodeli läuft; orange: es läuft, ohne das Genannte.",
     "install.check.again": "Erneut prüfen",
@@ -2166,9 +2166,9 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "setup.text":
       "Ce serveur n'a pas encore de compte. Créez le premier : ce sera l'administrateur, qui invite tous les autres.",
     "setup.code": "Code d'installation",
-    "setup.codeHint": "La première ligne de var/install-code sur le serveur.",
+    "setup.codeHint": "La première ligne du fichier de var/ dont le nom commence par install-code-, sur le serveur.",
     "setup.codeMissing": "Saisissez le code d'installation.",
-    "setup.codeWrong": "Ce n'est pas le code de var/install-code.",
+    "setup.codeWrong": "Ce n'est pas le code du fichier install-code- de var/.",
     "setup.submit": "Créer le compte administrateur",
     "login.title": "Se connecter",
     "login.submit": "Se connecter",
@@ -2970,7 +2970,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Un service cron qui appelle une adresse toutes les cinq minutes : celui de l'hébergeur, ou un service en ligne.",
     "install.start": "Commencer",
     "install.code.text":
-      "Ouvrez le fichier var/install-code de l'hébergement par FTP, et saisissez le code de sa première ligne. Seul qui peut lire les fichiers du serveur peut l'installer.",
+      "Ouvrez le fichier de var/ dont le nom commence par install-code- sur l'hébergement par FTP, et saisissez le code de sa première ligne. Seul qui peut lire les fichiers du serveur peut l'installer.",
     "install.check.text":
       "Ce que cet hébergement offre. Le rouge empêche Sodeli de fonctionner ; l'orange : il fonctionne, sans ce qui est nommé.",
     "install.check.again": "Vérifier à nouveau",
@@ -3253,9 +3253,9 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "setup.text":
       "Questo server non ha ancora account. Crea il primo: sarà l'amministratore, che invita tutti gli altri.",
     "setup.code": "Codice di installazione",
-    "setup.codeHint": "La prima riga di var/install-code sul server.",
+    "setup.codeHint": "La prima riga del file in var/ il cui nome inizia con install-code-, sul server.",
     "setup.codeMissing": "Inserisci il codice di installazione.",
-    "setup.codeWrong": "Questo non è il codice di var/install-code.",
+    "setup.codeWrong": "Questo non è il codice del file install-code- in var/.",
     "setup.submit": "Crea l'account amministratore",
     "login.title": "Accedi",
     "login.submit": "Accedi",
@@ -4053,7 +4053,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Un servizio cron che richiami un indirizzo ogni cinque minuti: quello dell'hosting, o uno sul web.",
     "install.start": "Inizia",
     "install.code.text":
-      "Apri il file var/install-code dello spazio web via FTP e digita il codice della sua prima riga. Solo chi può leggere i file del server può installarlo.",
+      "Apri via FTP il file nella cartella var/ dello spazio web il cui nome inizia con install-code-, e digita il codice della sua prima riga. Solo chi può leggere i file del server può installarlo.",
     "install.check.text":
       "Cosa offre questo spazio web. Il rosso impedisce a Sodeli di funzionare; l'arancione: funziona, senza quanto indicato.",
     "install.check.again": "Verifica di nuovo",

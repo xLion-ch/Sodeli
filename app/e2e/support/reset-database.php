@@ -5,7 +5,8 @@ declare(strict_types=1);
 // Empties the end-to-end tests' database and migrates it from scratch: app/e2e/support/helpers.ts runs it before
 // every test, with SODELI_CONFIG naming the tests' config.php, so it never touches the database of config.php. The
 // files of its spaces go too, from server/var/files/, which development's server shares: only those of its spaces.
-// And it puts SODELI_INSTALL_CODE where the server keeps its install code, server/var/install-code, for the setup.
+// And it puts SODELI_INSTALL_CODE where the server keeps its install code, a file of server/var/ named install-code-…,
+// for the setup.
 
 use Sodeli\Config;
 use Sodeli\Database\ConnectionFactory;
@@ -43,6 +44,9 @@ $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 
 $code = getenv('SODELI_INSTALL_CODE');
 if (is_string($code) && $code !== '') {
-    file_put_contents($server . '/var/install-code', $code . "\n");
+    foreach (glob($server . '/var/install-code*') ?: [] as $file) {
+        unlink($file);
+    }
+    file_put_contents($server . '/var/install-code-of-the-end-to-end-tests', $code . "\n");
     @unlink($server . '/var/install-failures.json');
 }

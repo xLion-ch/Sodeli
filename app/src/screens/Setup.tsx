@@ -32,7 +32,7 @@ const CONFIGURED: Step[] = ["code", "admin"];
 
 /**
  * "/setup": the installer, step by step, while the server has no config.php (Install\*): the install code from
- * var/install-code, what the webspace offers, the database, emails, the cron and updates; the server then writes
+ * var/install-code-…, what the webspace offers, the database, emails, the cron and updates; the server then writes
  * config.php. And, once it's configured, the first account, the admin, or, moving a server, its backup restored
  * instead. The desktop app makes the admin, but leaves the rest to a browser.
  */
