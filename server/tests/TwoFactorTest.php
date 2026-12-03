@@ -6,15 +6,32 @@ namespace Sodeli\Tests;
 
 use Psr\Http\Message\ResponseInterface;
 use Sodeli\Account\Totp;
+use Sodeli\Config;
+use Sodeli\DatabaseConfig;
+use Sodeli\Http\Action\LoginCodeAction;
+use Sodeli\Mail\MailTransport;
+use Sodeli\MailConfig;
 
 final class TwoFactorTest extends DatabaseTestCase
 {
     private string $token;
+    private FakeMailTransport $mail;
 
     protected function setUp(): void
     {
+        $this->mail = new FakeMailTransport();
         parent::setUp();
         $this->token = $this->setUpAdmin();
+    }
+
+    protected function config(): Config
+    {
+        return new Config(false, new DatabaseConfig('127.0.0.1', 1, 'none', 'none', 'none'), mail: new MailConfig('sodeli@example.com'));
+    }
+
+    protected function definitions(): array
+    {
+        return [...parent::definitions(), MailTransport::class => $this->mail];
     }
 
     public function testTurnsOnWithACodeFromTheApp(): void
@@ -105,6 +122,33 @@ final class TwoFactorTest extends DatabaseTestCase
         self::assertSame(429, $response->getStatusCode());
     }
 
+    public function testWrongCodesCountByAccountForADayToo(): void
+    {
+        $secret = $this->enable();
+        $key = hash('sha256', 'login-code:' . $this->adminId());
+        $insert = $this->pdo->prepare('INSERT INTO throttle (key_hash, attempted_at) VALUES (?, UTC_TIMESTAMP() - INTERVAL 2 HOUR)');
+        for ($i = 0; $i < LoginCodeAction::MAX_FAILURES_PER_ACCOUNT_PER_DAY; ++$i) {
+            $insert->execute([$key]);
+        }
+
+        $response = $this->code($this->ticket(), Totp::code($secret, Totp::step(time()) + 1));
+
+        self::assertSame(429, $response->getStatusCode());
+    }
+
+    public function testAWrongCodeAfterTheRightPasswordTellsTheOwnerOnceAnHour(): void
+    {
+        $this->enable();
+
+        $this->code($this->ticket(), '000000');
+        $this->code($this->ticket(), '000001');
+
+        self::assertCount(1, $this->mail->sent);
+        self::assertSame('admin@example.com', $this->mail->sent[0]->to);
+        self::assertStringContainsString('password', $this->mail->sent[0]->subject);
+        self::assertStringNotContainsString('http', $this->mail->sent[0]->body);
+    }
+
     public function testTurnsOffWithThePassword(): void
     {
         $this->enable();
@@ -124,6 +168,14 @@ final class TwoFactorTest extends DatabaseTestCase
         self::assertSame(200, $this->post('enable', ['code' => Totp::code($secret, Totp::step(time()))])->getStatusCode());
 
         return $secret;
+    }
+
+    private function adminId(): int
+    {
+        $id = $this->column("SELECT id FROM users WHERE email = 'admin@example.com'")[0];
+        self::assertIsNumeric($id);
+
+        return (int) $id;
     }
 
     private function ticket(): string
