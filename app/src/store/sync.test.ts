@@ -57,6 +57,25 @@ describe("push", () => {
     expect(await store.pending()).toBe(0);
   });
 
+  it("stamps changes again that it made while its clock was days ahead, which the server refuses", async () => {
+    const ahead = await LocalStore.openNamed(`${NAME}-ahead`, () => server.time + 3 * 24 * 60 * 60 * 1000);
+    try {
+      const change = await ahead.write("a", "r1", "block", { text: "1" });
+
+      expect(await push(ahead, server)).toEqual({ pushed: 1, refused: false, locked: 0 });
+
+      const stored = server.log[0]!.change;
+      expect(stored.id).toBe(change.id);
+      expect(stored.hlc).not.toBe(change.hlc);
+      expect(Number(stored.hlc.slice(0, 15))).toBeLessThanOrEqual(server.time + 1000);
+      expect((await ahead.get("a", "r1"))?.stamps.text).toBe(stored.hlc);
+      expect(await ahead.pending()).toBe(0);
+    } finally {
+      ahead.close();
+      await deleteDatabase(`${NAME}-ahead`);
+    }
+  });
+
   it("pushes a long outbox in several requests, in order", async () => {
     const ids: string[] = [];
     for (let i = 0; i < PUSH_LIMIT + 3; i++) ids.push((await store.write("a", `r${i}`, "block", { n: i })).id);
@@ -276,6 +295,29 @@ describe("a space left, or taken away", () => {
 });
 
 describe("pull", () => {
+  it("doesn't let a stamp from far ahead stop this device's changes", async () => {
+    await store.write("a", "r1", "block", { text: "1" });
+    await push(store, server);
+    // What an older server let through: the last possible stamp, which no change could come after.
+    server.log.push({
+      seq: server.log.length + 1,
+      space: "a",
+      change: {
+        id: "x".repeat(22),
+        record: "r1",
+        type: "block",
+        set: { text: "pinned" },
+        hlc: `999999999999999-zzzz-${"f".repeat(16)}`,
+      },
+    });
+    await pull(store, server);
+
+    const mine = await store.write("a", "r2", "block", { text: "2" });
+
+    expect(Number(mine.hlc.slice(0, 15))).toBeLessThan(server.time + 60_000);
+    expect(await push(store, server)).toEqual({ pushed: 1, refused: false, locked: 0 });
+  });
+
   const OTHER = "sodeli-sync-test-other";
 
   it("brings another device's changes, and only new ones after that", async () => {

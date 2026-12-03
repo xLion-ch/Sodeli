@@ -9,7 +9,11 @@ use Sodeli\Http\ClientError;
 use Sodeli\Sync\Change;
 use Sodeli\Sync\Changes;
 
-/** Pushed changes, {changes: [{id, record, type, set, hlc}]}, validated: for a device's push and an editable link's. */
+/**
+ * Pushed changes, {changes: [{id, record, type, set, hlc}]}, validated: for a device's push and an editable link's.
+ * A stamp more than Change::MAX_AHEAD_MS past the server's time is 409 "stamp-ahead", with the server's time as
+ * `now`, which the device stamps its changes again by.
+ */
 final class ChangesInput
 {
     private const int MAX_CHANGE_BYTES = 256 * 1024;
@@ -30,9 +34,14 @@ final class ChangesInput
         if (!is_array($list) || !array_is_list($list) || $list === [] || count($list) > Changes::PAGE) {
             throw new ClientError($request, 422, 'invalid', 'changes');
         }
+        $now = (int) floor(microtime(true) * 1000);
         $changes = [];
         foreach ($list as $index => $item) {
-            $changes[] = self::change($request, $item) ?? throw new ClientError($request, 422, 'invalid', "changes.{$index}");
+            $change = self::change($request, $item) ?? throw new ClientError($request, 422, 'invalid', "changes.{$index}");
+            if ((int) substr($change->hlc, 0, 15) > $now + Change::MAX_AHEAD_MS) {
+                throw new ClientError($request, 409, 'stamp-ahead', "changes.{$index}", ['now' => $now]);
+            }
+            $changes[] = $change;
         }
 
         return $changes;

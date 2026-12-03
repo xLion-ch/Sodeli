@@ -17,6 +17,13 @@ final readonly class Change
     public const string STAMP = '/^\d{15}-[0-9a-z]{4}-[0-9a-f]{16}$/';
     public const string FIELD = '/^[A-Za-z][A-Za-z0-9_-]{0,63}$/';
 
+    /**
+     * How far a stamp's wall time may be past the server's, in milliseconds: a day, for a device's clock that's off.
+     * Any later, and the stamp would win over every change for as long, or for good: no stamp comes after the last
+     * possible one, and a device that took it would have no stamp left for its next change (app/src/store/hlc.ts).
+     */
+    public const int MAX_AHEAD_MS = 86_400_000;
+
     /** @param array<string, mixed> $set */
     public function __construct(
         public string $id,

@@ -18,6 +18,8 @@ final class ClientError extends HttpException
         int $status,
         public readonly string $error,
         public readonly ?string $field = null,
+        /** @var array<string, mixed> more of the answer's JSON, beside "error" and "field" */
+        public readonly array $extra = [],
     ) {
         parent::__construct($request, $error, $status);
         $this->title = $field === null ? $error : "{$error}: {$field}";

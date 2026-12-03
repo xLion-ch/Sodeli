@@ -21,6 +21,7 @@ final class JsonErrorRenderer extends SlimJsonErrorRenderer
         if (!is_array($error)) {
             return $json;
         }
+        $error = [...$error, ...$exception->extra];
         $error['error'] = $exception->error;
         if ($exception->field !== null) {
             $error['field'] = $exception->field;

@@ -4,6 +4,7 @@ import { isSealed } from "../crypto/cipher";
 import { isSealedField } from "../crypto/records";
 import type { FileBody } from "../crypto/files";
 import type { RewriteServer } from "../crypto/rewrite";
+import { MAX_AHEAD_MS, parse } from "./hlc";
 import { apply } from "./merge";
 import type { StoredRecord } from "./db";
 import type { RecordsPage, SyncServer } from "./sync";
@@ -144,6 +145,8 @@ export class FakeServer implements SyncServer, RewriteServer {
   push(space: string, changes: WireChange[]): Promise<{ stored: number; now: number }> {
     if (this.offline) return Promise.reject(new OfflineError("offline"));
     this.pushes++;
+    const ahead = changes.findIndex((change) => parse(change.hlc).wall > this.time + MAX_AHEAD_MS);
+    if (ahead >= 0) return Promise.reject(new ApiError(409, "stamp-ahead", `changes.${ahead}`, this.time));
     const member = this.members.get(space);
     if (!member && this.others.has(space)) return Promise.reject(new ApiError(404, "not-found"));
     if (member?.role === "reader") return Promise.reject(new ApiError(403, "read-only"));

@@ -6,6 +6,13 @@
  *
  * A clock never goes back: each stamp is later than the clock's last one and than every stamp it received, so a
  * change made after seeing another always wins over it, even if this device's clock is behind.
+ *
+ * Except from a time no honest clock is at: a stamp more than MAX_AHEAD_MS past the wall time. A clock that took one
+ * would stamp in that future from then on, and one at the last possible stamp would have none left: every later
+ * change would fail, on every device that synced it. So a clock doesn't take such a stamp from elsewhere, and one
+ * that holds it already starts again from the wall time. Only once the device knows the server's time, though: before,
+ * its own clock may be the one that's off. The server refuses such stamps too (ChangesInput.php); this is for what an
+ * older one let through.
  */
 
 const WALL_DIGITS = 15;
@@ -13,6 +20,9 @@ const COUNTER_DIGITS = 4;
 const COUNTER_MAX = 36 ** COUNTER_DIGITS - 1;
 
 export const STAMP = /^\d{15}-[0-9a-z]{4}-[0-9a-f]{16}$/;
+
+/** How far a stamp may be past the wall time: a day, for a clock that's off. */
+export const MAX_AHEAD_MS = 24 * 60 * 60 * 1000;
 
 export interface Stamp {
   wall: number;
@@ -30,16 +40,23 @@ export function parse(stamp: string): Stamp {
   return { wall: Number(wall), counter: parseInt(counter, 36), node };
 }
 
-/** The next stamp of `node`, after its clock's `last` (null for a new one), at wall time `now`. */
-export function tick(last: string | null, node: string, now: number): string {
+/**
+ * The next stamp of `node`, after its clock's `last` (null for a new one), at wall time `now`, which is `known` once
+ * the server's time corrects it: then a `last` too far ahead of it is let go.
+ */
+export function tick(last: string | null, node: string, now: number, known = true): string {
   const previous = last === null ? null : parse(last);
-  if (previous === null || now > previous.wall) return format({ wall: now, counter: 0, node });
+  if (previous === null || now > previous.wall || (known && previous.wall > now + MAX_AHEAD_MS)) return format({ wall: now, counter: 0, node });
   return next(previous.wall, previous.counter, node);
 }
 
-/** The clock after receiving `stamp` from elsewhere: the later of the two. */
-export function receive(last: string | null, stamp: string, node: string): string {
+/**
+ * The clock after receiving `stamp` from elsewhere, at wall time `now`: the later of the two, unless the stamp is
+ * too far ahead to take (MAX_AHEAD_MS). `now` is null while the server's time isn't known: then any stamp is taken.
+ */
+export function receive(last: string | null, stamp: string, node: string, now: number | null): string | null {
   const received = parse(stamp);
+  if (now !== null && received.wall > now + MAX_AHEAD_MS) return last;
   if (last !== null && last >= format({ ...received, node: "f".repeat(16) })) return last;
   return format({ wall: received.wall, counter: received.counter, node });
 }

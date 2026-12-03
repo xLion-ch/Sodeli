@@ -58,13 +58,14 @@ export const VERSIONS_LIMIT = 20;
  *
  * An encrypted space's changes go sealed (crypto/sealer.ts). Without the key on this device they wait: `locked`
  * counts those spaces. When the server says the space is encrypted (or its page shared) unlike this device thought
- * ("key-required", "encrypted"), the device takes in the spaces and the space's changes, and tries once more.
+ * ("key-required", "encrypted"), the device takes in the spaces and the space's changes, and tries once more; when it
+ * says their stamps are too far ahead of its time ("stamp-ahead"), the device learns its time and stamps them again.
  * Throws when the server can't be reached or fails, with the rest still waiting.
  */
 export async function push(
   store: LocalStore,
   server: SyncServer,
-  now: () => number = Date.now,
+  now: () => number = store.now,
 ): Promise<{ pushed: number; refused: boolean; locked: number }> {
   let pushed = 0;
   let wasRefused = false;
@@ -112,6 +113,14 @@ export async function push(
         await takeSpaces(store, server);
         await pullSpace(store, server, next.space, now);
         keys = await loadKeys(store);
+        continue;
+      }
+      if (error instanceof ApiError && error.status === 409 && error.code === "stamp-ahead") {
+        // Stamped while this device's clock was far ahead: with the server's time, stamped again.
+        if (retried.has(next.space) || error.now === null) throw error;
+        retried.add(next.space);
+        await store.setServerTime(error.now, Math.round((sent + now()) / 2));
+        if ((await store.restamp(next.space)) === 0) throw error;
         continue;
       }
       if (!(await refused(store, next.space, error))) throw error;
@@ -294,7 +303,7 @@ export async function fetchImages(
  * its encryption, then each space's changes after its cursor (pullSpace()). An encrypted space waits while this
  * device has no key: it couldn't read it.
  */
-export async function pull(store: LocalStore, server: SyncServer, now: () => number = Date.now): Promise<number> {
+export async function pull(store: LocalStore, server: SyncServer, now: () => number = store.now): Promise<number> {
   await keepServerConfig(store, await server.config());
   await takeSpaces(store, server);
   const keys = await loadKeys(store);
@@ -331,7 +340,7 @@ async function pullSpace(store: LocalStore, server: SyncServer, id: string, now:
   let cursor = (await spaceOf(store, id)).cursor;
   for (let restarts = 0; ;) {
     if (cursor === null) {
-      const start = await startFromRecords(store, server, id, keys);
+      const start = await startFromRecords(store, server, id, keys, now);
       if (start === null) return pulled;
       pulled += start.records;
       cursor = start.cursor;
@@ -375,18 +384,22 @@ async function startFromRecords(
   server: SyncServer,
   space: string,
   keys: Keys | null,
+  now: () => number,
 ): Promise<{ cursor: number; records: number } | null> {
   let after: string | null = null;
   let cursor: number | null = null;
   let records = 0;
   for (;;) {
     let page: RecordsPage;
+    const sent = now();
     try {
       page = await server.records(space, after);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     }
+    // The server's time first, which tells the records' stamps that are too far ahead (hlc.ts).
+    await store.setServerTime(page.now, Math.round((sent + now()) / 2));
     cursor ??= page.cursor ?? 0;
     const opened = await Promise.all(
       page.records.map(async (record) => ({

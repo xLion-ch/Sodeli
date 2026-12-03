@@ -188,6 +188,29 @@ final class ChangesTest extends DatabaseTestCase
         self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
     }
 
+    public function testRefusesStampsFromTooFarAhead(): void
+    {
+        $now = (int) floor(microtime(true) * 1000);
+        $soon = $now + \Sodeli\Sync\Change::MAX_AHEAD_MS - 60_000;
+        self::assertSame(200, $this->push($this->space, [self::change('c1', 'r1', $soon, '{"a":1}')])->getStatusCode());
+
+        foreach ([$now + \Sodeli\Sync\Change::MAX_AHEAD_MS + 60_000, 999_999_999_999_999] as $wall) {
+            $response = $this->push($this->space, [self::change('c2', 'r1', 1, '{"a":2}'), self::change('c3', 'r1', $wall, '{"a":3}')]);
+            self::assertSame(409, $response->getStatusCode());
+            $body = json_decode((string) $response->getBody(), true);
+            self::assertIsArray($body);
+            self::assertSame('stamp-ahead', $body['error']);
+            self::assertSame('changes.1', $body['field']);
+            self::assertIsInt($body['now']);
+            self::assertEqualsWithDelta($now, $body['now'], 60_000);
+        }
+        // Nothing of a push refused is stored.
+        $changes = json_decode((string) $this->request('GET', "/api/spaces/{$this->space}/changes", $this->auth())->getBody(), true);
+        self::assertIsArray($changes);
+        self::assertIsArray($changes['changes']);
+        self::assertCount(1, $changes['changes']);
+    }
+
     public function testRefusesMalformedChanges(): void
     {
         $bad = [

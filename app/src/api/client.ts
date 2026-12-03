@@ -13,12 +13,15 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string | null;
   readonly field: string | null;
+  /** The server's time, where its answer says it, as for 409 "stamp-ahead". */
+  readonly now: number | null;
 
-  constructor(status: number, code: string | null = null, field: string | null = null) {
+  constructor(status: number, code: string | null = null, field: string | null = null, now: number | null = null) {
     super(`API answered ${status}${code ? ` (${code})` : ""}`);
     this.status = status;
     this.code = code;
     this.field = field;
+    this.now = now;
   }
 }
 
@@ -65,11 +68,13 @@ async function send(
     const json = (await response.json().catch(() => null)) as {
       error?: unknown;
       field?: unknown;
+      now?: unknown;
     } | null;
     throw new ApiError(
       response.status,
       typeof json?.error === "string" ? json.error : null,
       typeof json?.field === "string" ? json.field : null,
+      typeof json?.now === "number" ? json.now : null,
     );
   }
   return response;

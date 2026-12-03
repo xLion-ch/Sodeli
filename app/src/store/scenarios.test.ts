@@ -163,8 +163,9 @@ describe("a device offline for weeks", () => {
     // B goes offline and edits the title and the icon.
     clock.b += DAY;
     await b.write(SPACE, "note", "page", { title: "Notes (B, offline)", icon: "📓" });
-    // Weeks pass. A renames the page, and writes much else.
+    // Weeks pass, for the server too. A renames the page, and writes much else.
     clock.a += 21 * DAY;
+    server.time = clock.a;
     await a.write(SPACE, "note", "page", { title: "Notes (A, weeks later)" });
     for (let i = 0; i < 300; i++) await a.write(SPACE, `b${i}`, "block", { page: "note", n: i });
     await push(a, server);

@@ -8,7 +8,7 @@ import {
   transact,
 } from "./db";
 import { derivedFields, isPlainValue } from "./derived";
-import { newNode, receive, tick } from "./hlc";
+import { MAX_AHEAD_MS, newNode, parse, receive, tick } from "./hlc";
 import { newId } from "./ids";
 import { apply, type Change, mergeRecord } from "./merge";
 
@@ -129,7 +129,7 @@ export class LocalStore {
       let clock = last ?? null;
       const changes: Change[] = [];
       for (const { record, type, set } of writes) {
-        clock = tick(clock, node, this.now() + (offset ?? 0));
+        clock = tick(clock, node, this.now() + (offset ?? 0), offset !== undefined);
         const existing = await result(records.get([space, record]) as IDBRequest<StoredRecord | undefined>);
         const fields = { ...existing?.fields, ...set };
         const parent = type === "page" && typeof fields.parent === "string" ? fields.parent : null;
@@ -342,6 +342,39 @@ export class LocalStore {
   }
 
   /**
+   * Stamps again the space's changes waiting to be pushed whose stamps are too far ahead of the server's time, which
+   * the server refuses (409 "stamp-ahead"): made while this device's clock was off by more than hlc.ts's MAX_AHEAD_MS,
+   * before it learned the server's. Each gets a new stamp, and the fields of its record that it stamped, so that the
+   * record here and the server's agree. Answers how many it stamped again.
+   */
+  async restamp(space: string): Promise<number> {
+    return transact(this.db, ["records", "outbox", "meta"], "readwrite", async (transaction) => {
+      const meta = transaction.objectStore("meta");
+      const records = transaction.objectStore("records");
+      const outbox = transaction.objectStore("outbox");
+      const node = (await result(meta.get("node"))) as string;
+      let clock = ((await result(meta.get("clock"))) as string | undefined) ?? null;
+      const now = await this.serverNow(meta);
+      if (now === null) return 0;
+      let count = 0;
+      for (const entry of (await result(outbox.index("space").getAll(space))) as OutboxEntry[]) {
+        if (parse(entry.hlc).wall <= now + MAX_AHEAD_MS) continue;
+        clock = tick(clock, node, now);
+        const record = (await result(records.get([space, entry.record]))) as StoredRecord | undefined;
+        if (record) {
+          const stamps = { ...record.stamps };
+          for (const field of Object.keys(entry.set)) if (stamps[field] === entry.hlc) stamps[field] = clock;
+          records.put({ ...record, stamps });
+        }
+        outbox.put({ ...entry, hlc: clock } satisfies OutboxEntry);
+        count++;
+      }
+      if (clock !== null) meta.put(clock, "clock");
+      return count;
+    });
+  }
+
+  /**
    * Starts the space over from the server's records with its next pull, keeping what's here, which merges with them:
    * the server compacted its changes (Changes::compact()), so those after this device's cursor are gone.
    */
@@ -416,9 +449,10 @@ export class LocalStore {
       const meta = transaction.objectStore("meta");
       const node = (await result(meta.get("node"))) as string;
       let clock = ((await result(meta.get("clock"))) as string | undefined) ?? null;
+      const now = await this.serverNow(meta);
       let changed = false;
       for (const change of changes) {
-        clock = receive(clock, change.hlc, node);
+        clock = receive(clock, change.hlc, node, now);
         const record = (await result(records.get([space, change.record]))) as StoredRecord | undefined;
         const updated = apply(record, { ...change, space });
         if (updated) {
@@ -443,9 +477,10 @@ export class LocalStore {
       const meta = transaction.objectStore("meta");
       const node = (await result(meta.get("node"))) as string;
       let clock = ((await result(meta.get("clock"))) as string | undefined) ?? null;
+      const now = await this.serverNow(meta);
       let changed = false;
       for (const record of theirs) {
-        for (const stamp of Object.values(record.stamps)) clock = receive(clock, stamp, node);
+        for (const stamp of Object.values(record.stamps)) clock = receive(clock, stamp, node, now);
         const mine = (await result(records.get([space, record.id]))) as StoredRecord | undefined;
         const merged = mergeRecord(mine, { ...record, space });
         if (merged) {
@@ -457,6 +492,12 @@ export class LocalStore {
       return changed;
     });
     if (changed) this.changed();
+  }
+
+  /** The wall time as the server's corrects it, or null while this device hasn't learned the server's time. */
+  private async serverNow(meta: IDBObjectStore): Promise<number | null> {
+    const offset = (await result(meta.get("clockOffset"))) as number | undefined;
+    return offset === undefined ? null : this.now() + offset;
   }
 
   /** Corrects the clock by the server's: its time `serverNow`, as this device's clock read `localNow`. */
