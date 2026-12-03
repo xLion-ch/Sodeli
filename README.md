@@ -175,6 +175,7 @@ The app is built on:
 - [Day.js](https://day.js.org) by iamkun, for the date pickers (MIT)
 - [pdfmake](https://github.com/bpampuch/pdfmake) by Bartek Pampuch, which makes the PDF export (MIT)
 - [Temml](https://temml.org) by Ron Kok, which draws formulas (MIT)
+- [Shiki](https://shiki.style) by Pine Wu and Anthony Fu, which colours code blocks (MIT)
 - [uqr](https://github.com/unjs/uqr) by Anthony Fu, the QR codes that set up two-factor login and show the encryption key (MIT)
 - [jsQR](https://github.com/cozmo/jsQR) by Cosmo Wolfe, which reads the encryption key's QR code from the camera (Apache-2.0)
 - [Electron](https://www.electronjs.org) (MIT)
@@ -207,6 +208,11 @@ The app's libraries include:
 - [klona](https://github.com/lukeed/klona) by Luke Edwards (MIT)
 - [tslib](https://github.com/microsoft/tslib) by Microsoft (0BSD)
 - [fast-deep-equal](https://github.com/epoberezkin/fast-deep-equal) by Evgeny Poberezkin (MIT)
+- [vscode-textmate](https://github.com/shikijs/vscode-textmate) by Microsoft, Shiki's (MIT)
+- [TextMate grammars](https://github.com/shikijs/textmate-grammars-themes), as tm-grammars collects them for Shiki, each under its own licence
+- [GitHub's themes for VS Code](https://github.com/primer/github-vscode-theme) by GitHub, the code blocks' colours (MIT)
+- [oniguruma-to-es, oniguruma-parser, regex, regex-recursion and regex-utilities](https://github.com/slevithan/oniguruma-to-es) by Steven Levithan, which run the grammars (MIT)
+- [hast-util-to-html, hast-util-whitespace, html-void-elements, property-information, stringify-entities, character-entities-html4, ccount, comma-separated-tokens, space-separated-tokens and zwitch](https://github.com/syntax-tree/hast-util-to-html) by Titus Wormer, Shiki's (MIT)
 - [QR Code generator](https://github.com/nayuki/QR-Code-generator) by Project Nayuki, which uqr's code is modified from (MIT)
 
 pdfmake includes:

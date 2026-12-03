@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useFileServer } from "../store/viewing";
 import type { EditorBlock } from "../store/blocks";
 import { useStore } from "../store/useStore";
+import { codeHighlighting } from "./codeBlocks";
 import { EditorFiles } from "./files";
 import { DICTIONARY, THEMES } from "./look";
 import { PageTitles, setLinkContext } from "./pageTitles";
@@ -32,6 +33,7 @@ export function ReadOnlyBlocks({
     schema,
     dictionary: DICTIONARY,
     resolveFileUrl: files.resolve,
+    extensions: [codeHighlighting],
     initialContent: blocks.length > 0 ? (blocks as unknown as Schema["PartialBlock"][]) : undefined,
   });
   const [titles] = useState(() => new PageTitles(store, space));

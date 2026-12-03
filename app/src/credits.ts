@@ -39,6 +39,8 @@ export const CREDITS: CreditsGroup[] = [
       { name: "pdfmake", by: "Bartek Pampuch", license: "MIT", url: "https://github.com/bpampuch/pdfmake" },
       // Formulas (editor/math.ts), and their styles in editor/temml.css.
       { name: "Temml", by: "Ron Kok", license: "MIT", url: "https://temml.org" },
+      // Code blocks' colours (editor/codeBlocks.ts).
+      { name: "Shiki", by: "Pine Wu and Anthony Fu", license: "MIT", url: "https://shiki.style" },
       // The QR code of two-factor login's setup (components/QrCode.tsx).
       { name: "uqr", by: "Anthony Fu", license: "MIT", url: "https://github.com/unjs/uqr" },
       // Reads the encryption key's QR code from the camera (components/encryption/QrScanner.tsx).
@@ -108,6 +110,35 @@ export const CREDITS: CreditsGroup[] = [
         by: "Evgeny Poberezkin",
         license: "MIT",
         url: "https://github.com/epoberezkin/fast-deep-equal",
+      },
+      // Shiki's, with the grammars and the theme editor/codeBlocks.ts takes.
+      {
+        name: "vscode-textmate",
+        by: "Microsoft",
+        license: "MIT",
+        url: "https://github.com/shikijs/vscode-textmate",
+      },
+      {
+        name: "TextMate grammars, as tm-grammars collects them, each under its own licence",
+        url: "https://github.com/shikijs/textmate-grammars-themes",
+      },
+      {
+        name: "GitHub's themes for VS Code",
+        by: "GitHub",
+        license: "MIT",
+        url: "https://github.com/primer/github-vscode-theme",
+      },
+      {
+        name: "oniguruma-to-es, oniguruma-parser, regex, regex-recursion and regex-utilities",
+        by: "Steven Levithan",
+        license: "MIT",
+        url: "https://github.com/slevithan/oniguruma-to-es",
+      },
+      {
+        name: "hast-util-to-html, hast-util-whitespace, html-void-elements, property-information, stringify-entities, character-entities-html4, ccount, comma-separated-tokens, space-separated-tokens and zwitch",
+        by: "Titus Wormer",
+        license: "MIT",
+        url: "https://github.com/syntax-tree/hast-util-to-html",
       },
       // uqr's QR codes are made by its code, modified.
       {

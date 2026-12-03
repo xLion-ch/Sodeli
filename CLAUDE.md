@@ -50,6 +50,7 @@ Run the checks of every side you changed before calling work done.
 - Sync: Sodeli's own operation log of records, a hybrid logical clock, latest stamp wins per field, fractional positions. Spaces are the unit of sync and sharing.
 - Editor: BlockNote's MPL packages only, never `@blocknote/xl-*`. One record per block. Databases are pages, rows are pages.
 - Icons: a Tabler icon in a theme colour. No covers.
+- Code blocks: Shiki on its JavaScript engine (no WebAssembly in the CSP), with a fixed set of grammars in the build (`editor/codeBlocks.ts`).
 - Outline: a rail of marks at a page's right edge that opens on hover or click, pinned open per device; a drawer on narrow screens. Depth counts levels from the page's shallowest heading.
 - Reminders by hand-written Web Push and by email (PHPMailer), sent when an outside cron calls the server. Calendars by hand-written CalDAV, for any client.
 - Servers update themselves from GitHub releases signed by the approved release job; every push to `main` waits for approval to become a release.

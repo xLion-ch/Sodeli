@@ -1085,6 +1085,7 @@ const en = {
   "toc.pdfSubpagesHint": "When the PDF has the page's subpages: their titles and headings.",
   "pages.options": "Page options",
   "pages.numberHeadings": "Number headings",
+  "editor.plainText": "Plain text",
 };
 
 export type TextId = keyof typeof en;
@@ -2212,6 +2213,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "toc.pdfSubpagesHint": "Wenn das PDF die Unterseiten enthält: ihre Titel und Überschriften.",
     "pages.options": "Seitenoptionen",
     "pages.numberHeadings": "Überschriften nummerieren",
+    "editor.plainText": "Nur Text",
   },
   fr: {
     "app.tagline": "Pages, notes et bases de données sur votre propre serveur.",
@@ -3333,6 +3335,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "toc.pdfSubpagesHint": "Quand le PDF contient les sous-pages : leurs titres et leurs titres de section.",
     "pages.options": "Options de la page",
     "pages.numberHeadings": "Numéroter les titres",
+    "editor.plainText": "Texte brut",
   },
   it: {
     "app.tagline": "Pagine, note e database sul proprio server.",
@@ -4445,6 +4448,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "toc.pdfSubpagesHint": "Quando il PDF contiene le sottopagine: i loro titoli e intestazioni.",
     "pages.options": "Opzioni della pagina",
     "pages.numberHeadings": "Numerare i titoli",
+    "editor.plainText": "Testo semplice",
   },
 };
 

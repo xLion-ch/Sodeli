@@ -5,6 +5,7 @@ import {
   defaultInlineContentSpecs,
 } from "@blocknote/core";
 import { createCallout } from "./Callout";
+import { createCodeBlock } from "./codeBlocks";
 import { DueDate } from "./DueDate";
 import { createInlineDatabase } from "./InlineDatabase";
 import { InlineMath } from "./InlineMath";
@@ -28,7 +29,7 @@ export const schema = BlockNoteSchema.create({
     checkListItem: defaultBlockSpecs.checkListItem,
     toggleListItem: defaultBlockSpecs.toggleListItem,
     quote: defaultBlockSpecs.quote,
-    codeBlock: defaultBlockSpecs.codeBlock,
+    codeBlock: createCodeBlock(),
     divider: defaultBlockSpecs.divider,
     pageBreak: createPageBreakBlockSpec(),
     table: defaultBlockSpecs.table,

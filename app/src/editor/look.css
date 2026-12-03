@@ -62,3 +62,17 @@
 [data-toc] .sodeli-toc-settings:focus-visible {
   opacity: 1;
 }
+
+/* A code block's language: its menu at the block's top right, faint until the pointer is over the block. */
+.bn-container .bn-block-content[data-content-type="codeBlock"] > div > select {
+  left: auto;
+  right: 12px;
+  opacity: 0.45;
+  transition: opacity 0.15s;
+  text-align: right;
+  font-family: var(--mantine-font-family);
+}
+.bn-container .bn-block-content[data-content-type="codeBlock"]:hover > div > select,
+.bn-container .bn-block-content[data-content-type="codeBlock"] > div > select:focus-visible {
+  opacity: 0.85;
+}

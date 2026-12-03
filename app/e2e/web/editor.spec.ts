@@ -11,13 +11,18 @@ async function newPage(page: Page, title: string): Promise<void> {
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 }
 
-/** The editor's blocks, as their type and text. */
+/** The editor's blocks, as their type and text: a code block's, not its language menu's. */
 async function blocks(page: Page): Promise<string[]> {
   const rows = await page.locator(".bn-editor [data-content-type]").all();
   return Promise.all(
-    rows.map(
-      async (row) => `${await row.getAttribute("data-content-type")}: ${(await row.textContent())?.trim() ?? ""}`,
-    ),
+    rows.map(async (row) => {
+      const text = await row.evaluate((element) => {
+        const copy = element.cloneNode(true) as typeof element;
+        for (const select of copy.querySelectorAll("select")) select.remove();
+        return copy.textContent ?? "";
+      });
+      return `${await row.getAttribute("data-content-type")}: ${text.trim()}`;
+    }),
   );
 }
 
