@@ -18,13 +18,15 @@ import {
   type RowRef,
   type TreeContext,
   useAddPage,
+  useTreeOpen,
 } from "./pageTrees";
-import { TreeRow } from "./TreeRow";
+import { TreeHeading, TreeRow } from "./TreeRow";
 
 /**
  * The space's pages in the sidebar, as a tree of TreeRows, which the favourites' tree shares: open one with a click,
  * create pages and subpages, rename them, move them by dragging, and move them into the trash. A reader of the space
- * only opens them, and stars them: favourites are the account's. Which pages are expanded is remembered on the device.
+ * only opens them, and stars them: favourites are the account's. Which pages are expanded, and whether its heading
+ * folded it away, is remembered on the device.
  */
 export function PageTree({ space }: { space: string }) {
   const store = useStore();
@@ -46,6 +48,7 @@ export function PageTree({ space }: { space: string }) {
       return next ? [...list, row.id] : list.filter((item) => item !== row.id);
     });
   const add = useAddPage(toggle);
+  const [shown, toggleShown] = useTreeOpen("pages");
 
   if (!pages) return null;
   const tree = withoutRows(pageTree(pages));
@@ -75,10 +78,8 @@ export function PageTree({ space }: { space: string }) {
 
   return (
     <Box>
-      <Group justify="space-between" px="xs" mb={4} wrap="nowrap">
-        <Text size="xs" fw={600} c="dimmed">
-          {t("shell.pages")}
-        </Text>
+      <Group justify="space-between" pr="xs" mb={4} wrap="nowrap">
+        <TreeHeading label={t("shell.pages")} open={shown} onToggle={toggleShown} />
         <Group gap={2} wrap="nowrap" display={editable ? undefined : "none"}>
           <ImportButton space={space} />
           <Tooltip label={t("database.create")} withArrow>
@@ -105,7 +106,7 @@ export function PageTree({ space }: { space: string }) {
           </Tooltip>
         </Group>
       </Group>
-      {tree.length === 0 ? (
+      {!shown ? null : tree.length === 0 ? (
         <Text size="sm" c="dimmed" px="xs">
           {t("shell.noPages")}
         </Text>
@@ -116,7 +117,7 @@ export function PageTree({ space }: { space: string }) {
           ))}
         </Box>
       )}
-      <Box mt="xs">
+      <Box mt="xs" display={shown ? undefined : "none"}>
         <TrashButton space={space} pages={pages} editable={editable} />
       </Box>
     </Box>

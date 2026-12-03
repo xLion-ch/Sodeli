@@ -1,3 +1,4 @@
+import { useLocalStorage } from "@mantine/hooks";
 import { useNavigate } from "@tanstack/react-router";
 import { createDatabase } from "../store/databases";
 import { createPage, findNode, isWithin, movePage, type Page, type PageNode } from "../store/pages";
@@ -122,4 +123,13 @@ function siblingsOf(
     if (found.siblings.length) return found;
   }
   return { parent, siblings: [] };
+}
+
+/**
+ * A tree's heading in the sidebar, Favourites or Pages: clicking it folds the tree away, or shows it again, as
+ * remembered on the device (TreeHeading): whether it's open, and a function to flip it.
+ */
+export function useTreeOpen(name: "favorites" | "pages"): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useLocalStorage({ key: `sodeli.treeCollapsed.${name}`, defaultValue: false });
+  return [!collapsed, () => setCollapsed((collapsed) => !collapsed)];
 }

@@ -25,6 +25,28 @@ import { pageTitle } from "./pageTitle";
 import { type Drop, type RowRef, sameRow, type TreeContext } from "./pageTrees";
 import { OpenInTab } from "./useTabs";
 
+/** A tree's heading in the sidebar, Favourites or Pages, which folds the tree away (useTreeOpen). */
+export function TreeHeading({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
+  return (
+    <UnstyledButton
+      onClick={onToggle}
+      aria-expanded={open}
+      data-tree-heading
+      px="xs"
+      style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0, borderRadius: "var(--mantine-radius-sm)" }}
+    >
+      <Text size="xs" fw={600} c="dimmed" truncate>
+        {label}
+      </Text>
+      {open ? (
+        <IconChevronDown size={12} color="var(--mantine-color-dimmed)" />
+      ) : (
+        <IconChevronRight size={12} color="var(--mantine-color-dimmed)" />
+      )}
+    </UnstyledButton>
+  );
+}
+
 /**
  * A page in a tree of the sidebar, with its subpages below it while it's expanded: open it with a click, and, where
  * its space may be changed, create subpages in it, rename it, move it by dragging (onto the upper or lower edge of a

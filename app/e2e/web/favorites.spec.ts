@@ -124,3 +124,28 @@ test("moves pages inside the favourites as in the page tree: into a page, and be
   await rows.filter({ hasText: "Paris" }).dragTo(rows.filter({ hasText: "Rome" }), { targetPosition: { x: 60, y: 2 } });
   await expect(favorites.getByRole("link")).toHaveText(["Trips", "Paris", "Rome"]);
 });
+
+test("folds the favourites and the pages away by their headings, until shown again", async ({ page }) => {
+  await setUpAdmin(page);
+  await newPage(page, "Ideas");
+  await page.getByRole("button", { name: "Add to favourites" }).click();
+  const favorites = page.getByRole("tree", { name: "Favourites" });
+  const pages = page.getByRole("tree", { name: "Pages" });
+  await expect(favorites.getByRole("link", { name: "Ideas" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Favourites", exact: true }).click();
+  await expect(favorites).toHaveCount(0);
+  await expect(pages.getByRole("link", { name: "Ideas" })).toBeVisible();
+  await page.getByRole("button", { name: "Pages", exact: true }).click();
+  await expect(pages).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Pages", exact: true })).toHaveAttribute("aria-expanded", "false");
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Pages", exact: true })).toBeVisible();
+  await expect(favorites).toHaveCount(0);
+  await expect(pages).toHaveCount(0);
+  await page.getByRole("button", { name: "Favourites", exact: true }).click();
+  await page.getByRole("button", { name: "Pages", exact: true }).click();
+  await expect(favorites.getByRole("link", { name: "Ideas" })).toBeVisible();
+  await expect(pages.getByRole("link", { name: "Ideas" })).toBeVisible();
+});

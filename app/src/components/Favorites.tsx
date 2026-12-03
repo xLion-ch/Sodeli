@@ -1,4 +1,4 @@
-import { Box, Text } from "@mantine/core";
+import { Box } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
@@ -15,8 +15,9 @@ import {
   type RowRef,
   type TreeContext,
   useAddPage,
+  useTreeOpen,
 } from "./pageTrees";
-import { TreeRow } from "./TreeRow";
+import { TreeHeading, TreeRow } from "./TreeRow";
 
 /** The favourites, and for each space they're in, its pages and whether the account may change them. */
 interface FavoritesData {
@@ -43,7 +44,7 @@ const PAGE_PATH = /^\/spaces\/([^/]+)\/pages\/([^/]+)$/;
  * the page tree does (the same TreeRow): its pages open, move, are renamed and go into the trash the same way. Which
  * are expanded is remembered on the device, apart from the page tree. Favourites are ordered by dragging them onto the
  * upper or lower edge of another, or from their menus; dropped onto the middle of a page, a page goes inside it, and a
- * subpage dropped beside another moves beside it. Nothing while there are none.
+ * subpage dropped beside another moves beside it. Its heading folds it away. Nothing while there are none.
  */
 export function Favorites() {
   const store = useStore();
@@ -64,6 +65,7 @@ export function Favorites() {
       return next ? [...list, key] : list.filter((item) => item !== key);
     });
   const add = useAddPage(toggle);
+  const [shown, toggleShown] = useTreeOpen("favorites");
 
   const pages = data?.favorites ?? [];
   if (!data || pages.length === 0) return null;
@@ -121,14 +123,16 @@ export function Favorites() {
 
   return (
     <Box mb="md" data-favorites>
-      <Text size="xs" fw={600} c="dimmed" px="xs" mb={4}>
-        {t("shell.favorites")}
-      </Text>
-      <Box role="tree" aria-label={t("shell.favorites")}>
-        {pages.map((page) => (
-          <TreeRow key={`${page.space}/${page.id}`} node={page} depth={0} context={context} favorite />
-        ))}
+      <Box mb={4}>
+        <TreeHeading label={t("shell.favorites")} open={shown} onToggle={toggleShown} />
       </Box>
+      {shown && (
+        <Box role="tree" aria-label={t("shell.favorites")}>
+          {pages.map((page) => (
+            <TreeRow key={`${page.space}/${page.id}`} node={page} depth={0} context={context} favorite />
+          ))}
+        </Box>
+      )}
     </Box>
   );
 }
