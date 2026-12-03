@@ -49,6 +49,7 @@ use Sodeli\Http\Action\LogoutAction;
 use Sodeli\Http\Action\MeAction;
 use Sodeli\Http\Action\PasskeyLoginAction;
 use Sodeli\Http\Action\PasskeysAction;
+use Sodeli\Http\Action\PasswordAction;
 use Sodeli\Http\Action\PushSubscriptionAction;
 use Sodeli\Http\Action\RecordsAction;
 use Sodeli\Http\Action\RestoreAction;
@@ -145,6 +146,7 @@ final class Kernel
                 $authenticated->get('/auth/me', MeAction::class);
                 $authenticated->get('/config', ConfigAction::class);
                 $authenticated->post('/auth/logout', LogoutAction::class);
+                $authenticated->post('/auth/password', PasswordAction::class);
                 $authenticated->get('/auth/two-factor', TwoFactorAction::class);
                 $authenticated->post('/auth/two-factor/{step:setup|enable|disable|recovery-codes}', TwoFactorAction::class);
                 $authenticated->post('/auth/confirm[/{step:options}]', ConfirmAction::class);

@@ -8,6 +8,7 @@ import { EncryptionSection } from "./EncryptionSection";
 import { FileTrashSection } from "./FileTrashSection";
 import { InvitationsSection } from "./InvitationsSection";
 import { PasskeysSection } from "./PasskeysSection";
+import { PasswordSection } from "./PasswordSection";
 import { PreferencesSection } from "./PreferencesSection";
 import { RemindersSection } from "./RemindersSection";
 import { ServerSection } from "./ServerSection";
@@ -22,6 +23,7 @@ export function Settings() {
       <Stack gap="xl">
         <Title order={2}>{t("settings.title")}</Title>
         <PreferencesSection />
+        <PasswordSection />
         <PasskeysSection />
         <TwoFactorSection />
         <EncryptionSection />

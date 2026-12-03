@@ -94,6 +94,8 @@ Once, by FTP: back up the server (settings › Backup) and its `var/`; upload a 
 
 The admin invites everyone else, by a link that makes one account within a week. An account logs in by its password, with an OTP or a passkey as a second step where it turns that on, or by a passkey alone.
 
+Settings › Password changes the password, with the current one, and logs out the account's other devices; its calendar passwords stay.
+
 Wrong passwords count, for 15 minutes, by the address they come from (20), by the account from that address (10), and by the account from all addresses together (200); past any of them, logins wait. So a stranger who knows someone's email address only holds up their own address, not its owner. Calendar passwords count by address alone (20), since they're random and too many to guess.
 
 Owners and editors share a page by link: whoever has it sees the page and its subpages without an account, and edits them where the link is editable. A link shows them as they are now, never what they said before, nor what blocks moved in from other pages held. It lasts until it's revoked, or until its maker leaves the space or is taken out of it.

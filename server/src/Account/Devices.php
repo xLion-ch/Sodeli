@@ -77,6 +77,18 @@ final readonly class Devices
         return $statement->rowCount() === 1;
     }
 
+    /**
+     * Logs out the user's devices, all of them or all but one, and ends the logins under way with their password:
+     * their tickets for a second step. Calendar passwords stay.
+     */
+    public function logOut(int $userId, ?int $except = null): void
+    {
+        $this->pdo
+            ->prepare("DELETE FROM devices WHERE user_id = ? AND kind = 'app' AND id <> ?")
+            ->execute([$userId, $except ?? 0]);
+        $this->pdo->prepare('DELETE FROM login_tickets WHERE user_id = ?')->execute([$userId]);
+    }
+
     public function delete(int $deviceId): void
     {
         $this->pdo->prepare('DELETE FROM devices WHERE id = ?')->execute([$deviceId]);

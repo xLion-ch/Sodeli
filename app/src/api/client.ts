@@ -336,6 +336,8 @@ export const api = {
   recoveryCodes: (password: string) =>
     request<{ recoveryCodes: string[] }>("POST", "auth/two-factor/recovery-codes", { password }),
   logout: () => request<void>("POST", "auth/logout"),
+  changePassword: (password: string, newPassword: string) =>
+    request<void>("POST", "auth/password", { password, newPassword }),
   me: (signal?: AbortSignal) => request<{ user: User }>("GET", "auth/me", undefined, signal),
   devices: (signal?: AbortSignal) => request<{ devices: Device[] }>("GET", "devices", undefined, signal),
   deleteDevice: (id: number) => request<void>("DELETE", `devices/${id}`),
