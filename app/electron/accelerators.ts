@@ -12,7 +12,7 @@ export const ACCELERATORS = {
   newPage: "CmdOrCtrl+N",
   newSubpage: "CmdOrCtrl+Shift+N",
   exportMarkdown: "CmdOrCtrl+Shift+E",
-  exportPdf: "CmdOrCtrl+Shift+P",
+  exportPdf: "CmdOrCtrl+P",
   newTab: "CmdOrCtrl+T",
   closeTab: "CmdOrCtrl+W",
   reopenTab: "CmdOrCtrl+Shift+T",

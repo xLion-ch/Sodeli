@@ -95,7 +95,8 @@ export const SHORTCUTS: Shortcut[] = [
     desktop: ["Mod+Shift+E"],
     menu: true,
   },
-  { action: "exportPdf", group: "pages", label: "shortcuts.exportPdf", desktop: ["Mod+Shift+P"], menu: true },
+  // Browsers print with Mod+P, and let a page take it: a page's PDF is what printing it would be.
+  { action: "exportPdf", group: "pages", label: "shortcuts.exportPdf", desktop: ["Mod+P"], menu: true },
 
   { action: "newTab", group: "tabs", label: "shortcuts.newTab", desktop: ["Mod+T"], web: ["Mod+Alt+T"], menu: true },
   {

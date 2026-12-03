@@ -257,8 +257,10 @@ test("exports a PDF laid out as its dialog says, which keeps the choices for the
   expect(sheets(letter)).toBe(1);
   expect(letter).toContain("/MediaBox [0 0 792 612]");
 
-  // Kept for the next time; without the subpages, the switch for sheets goes.
-  await openDialog();
+  // Kept for the next time, opened by Mod+P, which browsers print with; without the subpages, the switch for sheets
+  // goes.
+  await page.keyboard.press("ControlOrMeta+p");
+  await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("combobox", { name: "Paper size" })).toHaveValue("Letter");
   await expect(dialog.locator("[data-pdf-scale]")).toHaveText("120 %");
   await dialog.getByRole("switch", { name: "Include subpages" }).click();

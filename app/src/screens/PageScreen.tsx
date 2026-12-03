@@ -65,7 +65,7 @@ export function PageScreen() {
   const [linksOpened, { open: openLinks, close: closeLinks }] = useDisclosure();
   const exporter = useExport();
   const [pdfOpened, { open: openPdf, close: closePdf }] = useDisclosure();
-  // The desktop menu's File › Export as PDF…, or Mod+Shift+P: the PDF's dialog, for this page.
+  // The desktop menu's File › Export as PDF…, or Mod+P: the PDF's dialog, for this page.
   useEffect(() => desktop?.onExport((format) => format === "pdf" && openPdf()), [openPdf]);
   useShortcut("exportPdf", openPdf);
   useShortcut("history", openHistory);
