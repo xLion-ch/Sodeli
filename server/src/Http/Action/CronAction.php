@@ -6,6 +6,7 @@ namespace Sodeli\Http\Action;
 
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Sodeli\Account\Devices;
 use Sodeli\Config;
 use Sodeli\Http\ClientError;
 use Sodeli\Http\Json;
@@ -16,9 +17,9 @@ use Sodeli\Update\UpdateCron;
 
 /**
  * GET or POST /api/cron, for an outside cron every few minutes, also as /api/reminders/run, its name from before it
- * updated the server. It sends the tasks' reminders that are due, then, in the time left, does what the update setting
- * says (Update\UpdateCron), and notes when it ran, for the admin's settings. It answers {reminders, sent, failed,
- * emailed, update}.
+ * updated the server. It deletes devices that expired (Account\Devices), sends the tasks' reminders that are due,
+ * then, in the time left, does what the update setting says (Update\UpdateCron), and notes when it ran, for the
+ * admin's settings. It answers {reminders, sent, failed, emailed, update}.
  *
  * It takes config.php's cron_token as "Authorization: Bearer <token>" alone, never in the address, which ends up in
  * logs and in cron services' lists. 404 while config.php sets none, 401 "invalid-token" for another or for none. A call
@@ -35,6 +36,7 @@ final readonly class CronAction
         private Paths $paths,
         private ReminderSender $sender,
         private UpdateCron $updates,
+        private Devices $devices,
     ) {}
 
     public function __invoke(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -54,6 +56,8 @@ final readonly class CronAction
             throw new ClientError($request, 401, 'invalid-token');
         }
         @file_put_contents($this->paths->cronLastRun(), (string) time());
+        // Forgotten devices go, so that their reminders do too.
+        $this->devices->deleteExpired();
         $uri = $request->getUri();
         $origin = "{$uri->getScheme()}://{$uri->getAuthority()}";
         $result = $this->sender->run((int) floor(microtime(true) * 1000), $origin);

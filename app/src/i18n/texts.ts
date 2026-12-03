@@ -412,7 +412,8 @@ const en = {
   "common.cancel": "Cancel",
   "settings.title": "Settings",
   "devices.title": "Devices",
-  "devices.text": "Every browser and app logged in to your account. Log out a device you no longer use or have lost.",
+  "devices.text":
+    "Every browser and app logged in to your account. Log out a device you no longer use or have lost. One that hasn't been online for 90 days is logged out by itself.",
   "devices.current": "This device",
   "devices.lastSeen": "Last active {time}",
   "devices.revokeTitle": "Log out the device?",
@@ -1455,7 +1456,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "settings.title": "Einstellungen",
     "devices.title": "Geräte",
     "devices.text":
-      "Jeder Browser und jede App, die bei deinem Konto angemeldet ist. Melde ein Gerät ab, das du nicht mehr brauchst oder verloren hast.",
+      "Jeder Browser und jede App, die bei deinem Konto angemeldet ist. Melde ein Gerät ab, das du nicht mehr brauchst oder verloren hast. Eines, das 90 Tage nicht online war, wird von selbst abgemeldet.",
     "devices.current": "Dieses Gerät",
     "devices.lastSeen": "Zuletzt aktiv {time}",
     "devices.revokeTitle": "Gerät abmelden?",
@@ -2521,7 +2522,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "settings.title": "Réglages",
     "devices.title": "Appareils",
     "devices.text":
-      "Chaque navigateur et application connectés à votre compte. Déconnectez un appareil que vous n'utilisez plus ou que vous avez perdu.",
+      "Chaque navigateur et application connectés à votre compte. Déconnectez un appareil que vous n'utilisez plus ou que vous avez perdu. Celui qui n'a pas été en ligne depuis 90 jours est déconnecté de lui-même.",
     "devices.current": "Cet appareil",
     "devices.lastSeen": "Dernière activité {time}",
     "devices.revokeTitle": "Déconnecter l'appareil ?",
@@ -3584,7 +3585,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "settings.title": "Impostazioni",
     "devices.title": "Dispositivi",
     "devices.text":
-      "Ogni browser e app connessi al tuo account. Disconnetti un dispositivo che non usi più o che hai perso.",
+      "Ogni browser e app connessi al tuo account. Disconnetti un dispositivo che non usi più o che hai perso. Uno che non è stato online per 90 giorni viene disconnesso da sé.",
     "devices.current": "Questo dispositivo",
     "devices.lastSeen": "Ultima attività {time}",
     "devices.revokeTitle": "Disconnettere il dispositivo?",

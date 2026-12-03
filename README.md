@@ -94,6 +94,8 @@ Once, by FTP: back up the server (settings › Backup) and its `var/`; upload a 
 
 The admin invites everyone else, by a link that makes one account within a week. An account logs in by its password, with an OTP or a passkey as a second step where it turns that on, or by a passkey alone.
 
+Each device logged in has its own token, which works until it's logged out there, logged out from Settings › Devices, or hasn't reached the server for 90 days; a device that comes back after that asks for the login again, and then sends what it changed offline. Calendar passwords don't expire this way.
+
 Settings › Password changes the password, with the current one, and logs out the account's other devices; its calendar passwords stay.
 
 A forgotten password is reset two ways, each of which logs out every device of the account; a second step stays as it was. Where the server sends emails, Forgot your password? on the login screen emails the account a code, valid for an hour and five tries, to type there with the new password. The email holds no link, since it would name the server by the request's address, which whoever asks chooses. Everywhere, the admin makes a reset link for an account in the settings (Accounts), valid for a day and once, and hands it over; it lets whoever has it into the account, so it asks for the admin's password or a passkey first. The admin can't read encrypted pages either way: a reset gives the account, not its key.

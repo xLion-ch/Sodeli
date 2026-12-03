@@ -47,7 +47,7 @@ Run the checks of every side you changed before calling work done.
 ## Decisions
 
 - TypeScript, not JSDoc. Config in `config.php`; migrations as PHP files returning SQL.
-- Accounts by invitation; the first admin needs the install code. Login by password, with optional OTP or passkeys. Bearer tokens per device, stored as SHA-256.
+- Accounts by invitation; the first admin needs the install code. Login by password, with optional OTP or passkeys. Bearer tokens per device, stored as SHA-256, which expire after 90 days unused.
 - The admin's backup, reset links and removing accounts need a fresh confirmation, by password or passkey, which lasts 15 minutes past its last use on that device.
 - Removing an account deletes the spaces no one else is a member of; in shared ones, where it was the last owner, the member there longest becomes owner.
 - Forgotten passwords: the admin's reset link (a day, once), or where the server sends emails a code by email (an hour, five tries), never a link, which would name the server by the request's Host.

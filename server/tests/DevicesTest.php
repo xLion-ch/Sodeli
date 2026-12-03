@@ -52,6 +52,32 @@ final class DevicesTest extends DatabaseTestCase
         self::assertSame(['Theirs'], $this->column('SELECT name FROM devices WHERE user_id = 2'));
     }
 
+    public function testForgetsADeviceUnusedFor90Days(): void
+    {
+        $first = $this->setUpAdmin();
+        $second = $this->login('admin@example.com');
+        $this->pdo->exec("UPDATE devices SET last_seen_at = UTC_TIMESTAMP() - INTERVAL 91 DAY WHERE name = 'Phone'");
+
+        self::assertSame(401, $this->request('GET', '/api/auth/me', ['Authorization' => "Bearer {$second}"])->getStatusCode());
+        // Gone at the next list, so it isn't shown as logged in.
+        $devices = self::json($this->request('GET', '/api/devices', ['Authorization' => "Bearer {$first}"]))['devices'];
+        self::assertIsArray($devices);
+        self::assertSame(['Test'], array_column($devices, 'name'));
+        self::assertSame(['Test'], $this->column("SELECT name FROM devices WHERE kind = 'app'"));
+    }
+
+    public function testKeepsADeviceInUse(): void
+    {
+        $first = $this->setUpAdmin();
+        $this->pdo->exec('UPDATE devices SET last_seen_at = UTC_TIMESTAMP() - INTERVAL 89 DAY');
+
+        // Seen just now, so its 90 days start again.
+        foreach (['after 89 days', 'and 2 days later'] as $when) {
+            self::assertSame(200, $this->request('GET', '/api/auth/me', ['Authorization' => "Bearer {$first}"])->getStatusCode(), $when);
+            $this->pdo->exec('UPDATE devices SET last_seen_at = last_seen_at - INTERVAL 2 DAY');
+        }
+    }
+
     private function login(string $email): string
     {
         $token = self::json($this->request('POST', '/api/auth/login', json: ['email' => $email, 'password' => 'a long password', 'deviceName' => 'Phone']))['token'];

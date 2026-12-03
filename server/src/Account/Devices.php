@@ -6,17 +6,21 @@ namespace Sodeli\Account;
 
 /**
  * A device is one login: a browser or a desktop app. It holds a bearer token, of which the server keeps only the
- * SHA-256, and lasts until it's logged out or revoked, so a device can stay offline for as long as it likes. These are
- * the app's devices, of kind "app"; calendar passwords are rows of kind "caldav" (CalendarPasswords), which nothing
- * here finds, lists or deletes.
+ * SHA-256, and lasts until it's logged out or revoked, or until it hasn't reached the server for EXPIRES_DAYS: a
+ * forgotten device, whose token then works no more. The device keeps what it has, changes not pushed yet among them,
+ * and pushes them once its user logs in again. These are the app's devices, of kind "app"; calendar passwords are rows
+ * of kind "caldav" (CalendarPasswords), which nothing here finds, lists or deletes.
  */
 final readonly class Devices
 {
+    public const int EXPIRES_DAYS = 90;
+
     public function __construct(private \PDO $pdo) {}
 
     /** @return array{id: int, token: string} the new device, and its token, which is shown this once */
     public function create(int $userId, string $name): array
     {
+        $this->deleteExpired();
         $token = Tokens::create();
         $this->pdo
             ->prepare("INSERT INTO devices (user_id, kind, name, token_hash, created_at, last_seen_at) VALUES (?, 'app', ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())")
@@ -31,8 +35,10 @@ final readonly class Devices
         if ($token === '' || strlen($token) > 100) {
             return null;
         }
-        $statement = $this->pdo->prepare("SELECT id, user_id FROM devices WHERE token_hash = ? AND kind = 'app'");
-        $statement->execute([Tokens::hash($token)]);
+        $statement = $this->pdo->prepare(
+            "SELECT id, user_id FROM devices WHERE token_hash = ? AND kind = 'app' AND last_seen_at > UTC_TIMESTAMP() - INTERVAL ? DAY",
+        );
+        $statement->execute([Tokens::hash($token), self::EXPIRES_DAYS]);
         $row = $statement->fetch();
         if (!is_array($row)) {
             return null;
@@ -52,6 +58,7 @@ final readonly class Devices
     /** @return list<array{id: int, name: string, createdAt: string, lastSeenAt: string}> newest first */
     public function listForUser(int $userId): array
     {
+        $this->deleteExpired();
         $statement = $this->pdo->prepare("SELECT id, name, created_at, last_seen_at FROM devices WHERE user_id = ? AND kind = 'app' ORDER BY last_seen_at DESC, id DESC");
         $statement->execute([$userId]);
         $devices = [];
@@ -87,6 +94,14 @@ final readonly class Devices
             ->prepare("DELETE FROM devices WHERE user_id = ? AND kind = 'app' AND id <> ?")
             ->execute([$userId, $except ?? 0]);
         $this->pdo->prepare('DELETE FROM login_tickets WHERE user_id = ?')->execute([$userId]);
+    }
+
+    /** Deletes the app's devices that haven't reached the server for EXPIRES_DAYS, with their push subscriptions. */
+    public function deleteExpired(): void
+    {
+        $this->pdo
+            ->prepare("DELETE FROM devices WHERE kind = 'app' AND last_seen_at < UTC_TIMESTAMP() - INTERVAL ? DAY")
+            ->execute([self::EXPIRES_DAYS]);
     }
 
     public function delete(int $deviceId): void
