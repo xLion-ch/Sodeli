@@ -129,7 +129,7 @@ final class MailingTest extends DatabaseTestCase
             'remindAt' => $now - 1000,
         ]);
 
-        $run = self::json($this->request('GET', '/api/reminders/run?token=' . self::TOKEN));
+        $run = self::json($this->request('GET', '/api/reminders/run', ['Authorization' => 'Bearer ' . self::TOKEN]));
 
         self::assertSame(['reminders' => 1, 'sent' => 0, 'failed' => 0, 'emailed' => 1, 'update' => 'none'], $run);
         self::assertCount(1, $this->mail->sent);

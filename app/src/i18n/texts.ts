@@ -797,9 +797,11 @@ const en = {
   "install.mail.sent": "Sent. Check that it arrived.",
   "install.mail.failed": "Not sent: {detail}",
   "install.cron.text":
-    "The webspace runs nothing by itself. Have a cron service, the host's own or one on the web, call this address every five minutes: it sends the tasks' reminders and, as you choose below, updates Sodeli.",
+    "The webspace runs nothing by itself. Have a cron service, the host's own or one on the web, call this address every five minutes with the header below: it sends the tasks' reminders and, as you choose below, updates Sodeli.",
   "install.cron.url": "Cron address",
-  "install.cron.hint": "It holds a secret token: give it to the cron service alone.",
+  "install.cron.header": "Header",
+  "install.cron.headerHint":
+    "It holds a secret token: give it to the cron service alone. The token never goes into the address.",
   "install.cron.save": "Save and continue",
   "install.config.manual":
     "PHP may not write config.php here. Download it, upload it by FTP into the folder that holds versions/ and var/, then continue.",
@@ -847,6 +849,8 @@ const en = {
   "serverSettings.cron": "Last cron call {time}.",
   "serverSettings.cronNever": "The cron hasn't called yet: reminders and updates by themselves wait for it.",
   "serverSettings.cronOff": "config.php has no cron_token: no reminders, and updates only from here.",
+  "serverSettings.cronTokenInAddress":
+    'The cron called {time} with its token in the address, which Sodeli no longer takes: no reminders, and no updates by themselves. Have it send the token as the header "Authorization: Bearer <token>" instead.',
   "serverSettings.log": "Log",
   "serverSettings.requirements": "Requirements",
   "updateLog.available": "{version} found",
@@ -1806,9 +1810,11 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "install.mail.sent": "Gesendet. Prüfe, ob sie angekommen ist.",
     "install.mail.failed": "Nicht gesendet: {detail}",
     "install.cron.text":
-      "Der Webspace führt nichts von selbst aus. Lass einen Cron-Dienst, den des Hosters oder einen im Web, diese Adresse alle fünf Minuten aufrufen: Er verschickt die Erinnerungen der Aufgaben und aktualisiert Sodeli, wie du unten wählst.",
+      "Der Webspace führt nichts von selbst aus. Lass einen Cron-Dienst, den des Hosters oder einen im Web, diese Adresse alle fünf Minuten mit dem Header unten aufrufen: Er verschickt die Erinnerungen der Aufgaben und aktualisiert Sodeli, wie du unten wählst.",
     "install.cron.url": "Cron-Adresse",
-    "install.cron.hint": "Sie enthält ein geheimes Token: Gib sie nur dem Cron-Dienst.",
+    "install.cron.header": "Header",
+    "install.cron.headerHint":
+      "Er enthält ein geheimes Token: Gib es nur dem Cron-Dienst. Das Token gehört nie in die Adresse.",
     "install.cron.save": "Speichern und weiter",
     "install.config.manual":
       "PHP darf config.php hier nicht schreiben. Lade sie herunter, lade sie per FTP in den Ordner mit versions/ und var/ hoch und fahre dann fort.",
@@ -1858,6 +1864,8 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "serverSettings.cronNever":
       "Der Cron hat noch nicht aufgerufen: Erinnerungen und Updates von selbst warten darauf.",
     "serverSettings.cronOff": "config.php hat kein cron_token: keine Erinnerungen und Updates nur von hier.",
+    "serverSettings.cronTokenInAddress":
+      "Der Cron hat {time} mit seinem Token in der Adresse aufgerufen, was Sodeli nicht mehr annimmt: keine Erinnerungen und keine Updates von selbst. Lass ihn das Token stattdessen als Header «Authorization: Bearer <token>» senden.",
     "serverSettings.log": "Protokoll",
     "serverSettings.requirements": "Voraussetzungen",
     "updateLog.available": "{version} gefunden",
@@ -2819,9 +2827,11 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "install.mail.sent": "Envoyé. Vérifiez qu'il est arrivé.",
     "install.mail.failed": "Pas envoyé : {detail}",
     "install.cron.text":
-      "L'hébergement n'exécute rien de lui-même. Faites appeler cette adresse toutes les cinq minutes par un service cron, celui de l'hébergeur ou un service en ligne : il envoie les rappels des tâches et, selon votre choix ci-dessous, met Sodeli à jour.",
+      "L'hébergement n'exécute rien de lui-même. Faites appeler cette adresse toutes les cinq minutes, avec l'en-tête ci-dessous, par un service cron, celui de l'hébergeur ou un service en ligne : il envoie les rappels des tâches et, selon votre choix ci-dessous, met Sodeli à jour.",
     "install.cron.url": "Adresse du cron",
-    "install.cron.hint": "Elle contient un jeton secret : ne la donnez qu'au service cron.",
+    "install.cron.header": "En-tête",
+    "install.cron.headerHint":
+      "Il contient un jeton secret : ne le donnez qu'au service cron. Le jeton ne va jamais dans l'adresse.",
     "install.cron.save": "Enregistrer et continuer",
     "install.config.manual":
       "PHP ne peut pas écrire config.php ici. Téléchargez-le, téléversez-le par FTP dans le dossier qui contient versions/ et var/, puis continuez.",
@@ -2873,6 +2883,8 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "serverSettings.cronNever":
       "Le cron n'a pas encore appelé : les rappels et les mises à jour automatiques l'attendent.",
     "serverSettings.cronOff": "config.php n'a pas de cron_token : pas de rappels, et des mises à jour seulement d'ici.",
+    "serverSettings.cronTokenInAddress":
+      "Le cron a appelé {time} avec son jeton dans l'adresse, ce que Sodeli n'accepte plus : pas de rappels, ni de mises à jour automatiques. Faites-lui plutôt envoyer le jeton dans l'en-tête « Authorization: Bearer <token> ».",
     "serverSettings.log": "Journal",
     "serverSettings.requirements": "Prérequis",
     "updateLog.available": "{version} trouvée",
@@ -3829,9 +3841,11 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "install.mail.sent": "Inviata. Controlla che sia arrivata.",
     "install.mail.failed": "Non inviata: {detail}",
     "install.cron.text":
-      "Lo spazio web non esegue nulla da sé. Fai richiamare questo indirizzo ogni cinque minuti da un servizio cron, quello dell'hosting o uno sul web: invia i promemoria delle attività e, come scegli sotto, aggiorna Sodeli.",
+      "Lo spazio web non esegue nulla da sé. Fai richiamare questo indirizzo ogni cinque minuti, con l'header qui sotto, da un servizio cron, quello dell'hosting o uno sul web: invia i promemoria delle attività e, come scegli sotto, aggiorna Sodeli.",
     "install.cron.url": "Indirizzo del cron",
-    "install.cron.hint": "Contiene un token segreto: dallo solo al servizio cron.",
+    "install.cron.header": "Header",
+    "install.cron.headerHint":
+      "Contiene un token segreto: dallo solo al servizio cron. Il token non va mai nell'indirizzo.",
     "install.cron.save": "Salva e continua",
     "install.config.manual":
       "PHP non può scrivere config.php qui. Scaricalo, caricalo via FTP nella cartella che contiene versions/ e var/, poi continua.",
@@ -3881,6 +3895,8 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "serverSettings.cron": "Ultima chiamata del cron {time}.",
     "serverSettings.cronNever": "Il cron non ha ancora chiamato: promemoria e aggiornamenti automatici lo aspettano.",
     "serverSettings.cronOff": "config.php non ha un cron_token: niente promemoria, e aggiornamenti solo da qui.",
+    "serverSettings.cronTokenInAddress":
+      "Il cron ha chiamato {time} con il suo token nell'indirizzo, che Sodeli non accetta più: niente promemoria e niente aggiornamenti automatici. Fagli invece inviare il token come header «Authorization: Bearer <token>».",
     "serverSettings.log": "Registro",
     "serverSettings.requirements": "Requisiti",
     "updateLog.available": "{version} trovata",

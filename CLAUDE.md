@@ -52,6 +52,7 @@ Run the checks of every side you changed before calling work done.
 - Editor: BlockNote's MPL packages only, never `@blocknote/xl-*`. One record per block. Databases are pages, rows are pages.
 - Icons: a Tabler icon in a theme colour. No covers.
 - Reminders by hand-written Web Push and by email (PHPMailer), sent when an outside cron calls the server.
+- The cron sends its token as `Authorization: Bearer` alone; one in the address is refused, and the admin's server settings say so.
 - Calendars by CalDAV, hand-written, for any client, through calendar passwords.
 - Servers are installed once and update themselves from GitHub releases signed by the approved release job. Every push to `main` waits for approval to become a release.
 - The web app opens from its service worker's copy; a newer build waits for a reload.

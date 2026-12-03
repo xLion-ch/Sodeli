@@ -170,7 +170,7 @@ export interface ServerStatus {
   previous: string | null;
   /** A newer version uploaded by FTP into versions/. */
   uploaded: string | null;
-  cron: { configured: boolean; lastRunAt: string | null };
+  cron: { configured: boolean; lastRunAt: string | null; tokenInAddressAt?: string | null };
   log: { at: string; level: "info" | "error"; event: string; version: string; detail: string }[];
   requirements: Requirement[];
 }

@@ -28,6 +28,7 @@ final readonly class ServerStatus
         $state = $this->updater->state();
         $lastCheck = $this->updater->lastCheck();
         $cron = is_file($this->paths->cronLastRun()) ? (int) file_get_contents($this->paths->cronLastRun()) : null;
+        $inAddress = is_file($this->paths->cronTokenInAddress()) ? (int) file_get_contents($this->paths->cronTokenInAddress()) : null;
         $step = $state === null ? null : ['step' => $state['step'], 'version' => $state['version'], 'error' => $state['error'] ?? null];
         $iso = static fn(?int $at): ?string => $at === null || $at <= 0 ? null : gmdate('Y-m-d\TH:i:s\Z', $at);
 
@@ -45,7 +46,12 @@ final readonly class ServerStatus
             'state' => $step,
             'previous' => $this->updater->previous(),
             'uploaded' => $this->updater->uploadedFolder(),
-            'cron' => ['configured' => $this->config->cronToken !== null, 'lastRunAt' => $iso($cron)],
+            // tokenInAddressAt: the last call refused for its token in the address, unless the cron called rightly since.
+            'cron' => [
+                'configured' => $this->config->cronToken !== null,
+                'lastRunAt' => $iso($cron),
+                'tokenInAddressAt' => $inAddress !== null && $inAddress > ($cron ?? 0) ? $iso($inAddress) : null,
+            ],
             'log' => $this->log->recent(),
             'requirements' => $this->requirements->check($request, false),
         ];

@@ -218,6 +218,11 @@ export function ServerSection() {
                 ? t("serverSettings.cron", { time: timeAgo(status.cron.lastRunAt) })
                 : t("serverSettings.cronNever")}
           </Text>
+          {status.cron.tokenInAddressAt && (
+            <Alert color="orange" icon={<IconAlertCircle />}>
+              {t("serverSettings.cronTokenInAddress", { time: timeAgo(status.cron.tokenInAddressAt) })}
+            </Alert>
+          )}
         </>
       )}
 

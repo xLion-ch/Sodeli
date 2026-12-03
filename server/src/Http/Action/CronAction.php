@@ -20,8 +20,10 @@ use Sodeli\Update\UpdateCron;
  * says (Update\UpdateCron), and notes when it ran, for the admin's settings. It answers {reminders, sent, failed,
  * emailed, update}.
  *
- * It takes config.php's cron_token as "Authorization: Bearer <token>" or as ?token=<token>, since some cron services
- * only call a URL. 404 while config.php sets none, 401 "invalid-token" for another.
+ * It takes config.php's cron_token as "Authorization: Bearer <token>" alone, never in the address, which ends up in
+ * logs and in cron services' lists. 404 while config.php sets none, 401 "invalid-token" for another or for none. A call
+ * with the right token as ?token=<token>, as servers took it before, is refused too, and noted, for the admin's
+ * settings to say why the cron does nothing (Update\ServerStatus).
  */
 final readonly class CronAction
 {
@@ -43,8 +45,12 @@ final readonly class CronAction
             throw new ClientError($request, 404, 'not-found');
         }
         $header = $request->getHeaderLine('Authorization');
-        $token = str_starts_with($header, 'Bearer ') ? substr($header, 7) : ($request->getQueryParams()['token'] ?? '');
-        if (!is_string($token) || !hash_equals($expected, $token)) {
+        if (!str_starts_with($header, 'Bearer ') || !hash_equals($expected, substr($header, 7))) {
+            $inAddress = $request->getQueryParams()['token'] ?? null;
+            if (is_string($inAddress) && hash_equals($expected, $inAddress)) {
+                @file_put_contents($this->paths->cronTokenInAddress(), (string) time());
+            }
+
             throw new ClientError($request, 401, 'invalid-token');
         }
         @file_put_contents($this->paths->cronLastRun(), (string) time());

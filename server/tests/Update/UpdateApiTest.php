@@ -75,8 +75,26 @@ final class UpdateApiTest extends DatabaseTestCase
         self::assertNull($status['obstacle']);
         self::assertSame('notify', $status['policy']);
         self::assertNull($status['available']);
-        self::assertSame(['configured' => true, 'lastRunAt' => null], $status['cron']);
+        self::assertSame(['configured' => true, 'lastRunAt' => null, 'tokenInAddressAt' => null], $status['cron']);
         self::assertIsArray($status['requirements']);
+    }
+
+    public function testRefusesTheTokenInTheAddressAndTellsTheAdmin(): void
+    {
+        self::assertSame(401, $this->request('GET', '/api/cron?token=' . self::TOKEN)->getStatusCode());
+        self::assertSame(401, $this->request('GET', '/api/cron?token=wrong-but-long-enough')->getStatusCode());
+
+        $cron = $this->admin('GET', '/api/admin/server')['cron'];
+        self::assertIsArray($cron);
+        self::assertNull($cron['lastRunAt']);
+        self::assertIsString($cron['tokenInAddressAt']);
+
+        // Once the cron calls rightly, that's over.
+        $this->request('GET', '/api/cron', ['Authorization' => 'Bearer ' . self::TOKEN]);
+        $cron = $this->admin('GET', '/api/admin/server')['cron'];
+        self::assertIsArray($cron);
+        self::assertIsString($cron['lastRunAt']);
+        self::assertNull($cron['tokenInAddressAt']);
     }
 
     public function testIsTheAdminsAlone(): void
@@ -112,7 +130,7 @@ final class UpdateApiTest extends DatabaseTestCase
         $this->releases->publish('1.0.2');
         self::assertSame('automatic', $this->admin('PUT', '/api/admin/update/setting', ['policy' => 'automatic'])['policy']);
 
-        $run = self::json($this->request('GET', '/api/cron?token=' . self::TOKEN));
+        $run = self::json($this->request('GET', '/api/cron', ['Authorization' => 'Bearer ' . self::TOKEN]));
 
         self::assertSame('updated', $run['update']);
         self::assertSame("1.0.2\n", file_get_contents($this->installation . '/var/current'));
@@ -126,13 +144,13 @@ final class UpdateApiTest extends DatabaseTestCase
     {
         $this->releases->publish('1.0.2');
 
-        self::assertSame('checked', self::json($this->request('GET', '/api/reminders/run?token=' . self::TOKEN))['update']);
+        self::assertSame('checked', self::json($this->request('GET', '/api/reminders/run', ['Authorization' => 'Bearer ' . self::TOKEN]))['update']);
         self::assertCount(1, $this->mail->sent);
         self::assertSame('Sodeli 1.0.2 is out', $this->mail->sent[0]->subject);
         self::assertStringContainsString('https://sodeli.test/settings#server', $this->mail->sent[0]->body);
         self::assertFileDoesNotExist($this->installation . '/var/current');
         // Once: the cron checks again only hours later, and the admins heard of it.
-        $this->request('GET', '/api/cron?token=' . self::TOKEN);
+        $this->request('GET', '/api/cron', ['Authorization' => 'Bearer ' . self::TOKEN]);
         self::assertCount(1, $this->mail->sent);
     }
 
@@ -141,7 +159,7 @@ final class UpdateApiTest extends DatabaseTestCase
         $this->releases->publish('2.0.0');
         $this->admin('PUT', '/api/admin/update/setting', ['policy' => 'automatic']);
 
-        self::assertSame('checked', self::json($this->request('GET', '/api/cron?token=' . self::TOKEN))['update']);
+        self::assertSame('checked', self::json($this->request('GET', '/api/cron', ['Authorization' => 'Bearer ' . self::TOKEN]))['update']);
         self::assertFileDoesNotExist($this->installation . '/var/current');
         $available = $this->admin('GET', '/api/admin/server')['available'];
         self::assertIsArray($available);

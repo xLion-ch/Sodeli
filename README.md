@@ -72,7 +72,7 @@ An installation's folder holds `config.php`, `var/`, `public/` (the loader, `ind
 
 ### The cron
 
-The webspace runs nothing by itself. Have a cron service (the host's own cron, cron-job.org, or any scheduler) call `https://<server>/api/cron` every five minutes, with `config.php`'s `cron_token` as `Authorization: Bearer <token>`, or as `?token=<token>` where the service only takes a URL; the installer shows that address. Each call sends the tasks' reminders that are due, and updates the server as the admin chose. `/api/reminders/run` and `reminders_token`, their names from before, still work.
+The webspace runs nothing by itself. Have a cron service (the host's own cron, cron-job.org, or any scheduler) call `https://<server>/api/cron` every five minutes, with `config.php`'s `cron_token` as the header `Authorization: Bearer <token>`; the installer shows both. The token never goes into the address, where it would end up in logs and in the cron service's lists: a call with `?token=<token>`, which servers took before, is refused, and the admin's settings under Server say so. Choose a cron service that can send a header. Each call sends the tasks' reminders that are due, and updates the server as the admin chose. `/api/reminders/run` and `reminders_token`, their names from before, still work.
 
 ### Updates
 

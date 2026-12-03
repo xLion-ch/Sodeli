@@ -199,7 +199,7 @@ final class RemindersTest extends DatabaseTestCase
     /** @return array<mixed> */
     private function runReminders(): array
     {
-        return self::json($this->request('GET', '/api/reminders/run?token=' . self::TOKEN));
+        return self::json($this->request('GET', '/api/reminders/run', ['Authorization' => 'Bearer ' . self::TOKEN]));
     }
 
     /** @param array<string, string> $override */

@@ -68,7 +68,8 @@ test("installs a server step by step, then makes its admin", async ({ page }) =>
   await expect(page.getByLabel("Send emails")).not.toBeChecked();
   await page.getByRole("button", { name: "Continue" }).click();
 
-  await expect(page.locator("[data-cron-url]")).toHaveValue(new RegExp(`^${URL}/api/cron\\?token=[A-Za-z0-9_-]{43}$`));
+  await expect(page.locator("[data-cron-url]")).toHaveValue(`${URL}/api/cron`);
+  await expect(page.locator("[data-cron-header]")).toHaveValue(/^Authorization: Bearer [A-Za-z0-9_-]{43}$/);
   await page.getByLabel("Tell me").check();
   await page.getByRole("button", { name: "Save and continue" }).click();
 

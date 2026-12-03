@@ -155,4 +155,10 @@ final readonly class Paths
     {
         return $this->root . '/var/cron-last-run';
     }
+
+    /** When the cron last called /api/cron with its token in the address, which works no more (Http\Action\CronAction). */
+    public function cronTokenInAddress(): string
+    {
+        return $this->root . '/var/cron-token-in-address';
+    }
 }

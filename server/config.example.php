@@ -28,7 +28,7 @@ return [
         'trash_days' => 30,
     ],
     // The server runs nothing by itself: an outside cron service calls https://<server>/api/cron every five minutes,
-    // with this token as "Authorization: Bearer <token>" or as ?token=<token>. Each call sends the tasks' reminders
+    // with this token as "Authorization: Bearer <token>", never in the address. Each call sends the tasks' reminders
     // that are due (Web Push, and emails) and, as the admin's settings say, checks for and installs updates. At least
     // 16 characters, such as from: php -r 'echo bin2hex(random_bytes(16)), PHP_EOL;'. Empty: no reminders, and
     // updates only from the settings. (Older configs call it reminders_token, which still works.)

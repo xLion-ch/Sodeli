@@ -31,7 +31,8 @@ export function CronStep({
   const [config, setConfig] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const url = `${window.location.origin}/api/cron?token=${cronToken}`;
+  const url = `${window.location.origin}/api/cron`;
+  const header = `Authorization: Bearer ${cronToken}`;
 
   const save = async () => {
     setBusy(true);
@@ -63,30 +64,12 @@ export function CronStep({
   return (
     <Stack gap="sm">
       <Text size="sm">{t("install.cron.text")}</Text>
-      <TextInput
-        readOnly
-        label={t("install.cron.url")}
-        description={t("install.cron.hint")}
-        value={url}
-        onFocus={(event) => event.currentTarget.select()}
-        data-cron-url
-        rightSectionPointerEvents="all"
-        rightSection={
-          <CopyButton value={url}>
-            {({ copied, copy }) => (
-              <Tooltip label={copied ? t("common.copied") : t("common.copy")} withArrow>
-                <ActionIcon
-                  variant="subtle"
-                  color={copied ? "teal" : "gray"}
-                  aria-label={t("common.copy")}
-                  onClick={copy}
-                >
-                  {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
-                </ActionIcon>
-              </Tooltip>
-            )}
-          </CopyButton>
-        }
+      <CopyField label={t("install.cron.url")} value={url} data-cron-url />
+      <CopyField
+        label={t("install.cron.header")}
+        description={t("install.cron.headerHint")}
+        value={header}
+        data-cron-header
       />
       <UpdatePolicyInput value={policy} onChange={onPolicy} disabled={config !== null} />
       {config !== null && (
@@ -121,5 +104,47 @@ export function CronStep({
         )}
       </Group>
     </Stack>
+  );
+}
+
+/** A value to copy into the cron service: read-only, selected on focus, with a Copy button. */
+function CopyField({
+  label,
+  description,
+  value,
+  ...data
+}: {
+  label: string;
+  description?: string;
+  value: string;
+  "data-cron-url"?: boolean;
+  "data-cron-header"?: boolean;
+}) {
+  return (
+    <TextInput
+      readOnly
+      label={label}
+      description={description}
+      value={value}
+      onFocus={(event) => event.currentTarget.select()}
+      {...data}
+      rightSectionPointerEvents="all"
+      rightSection={
+        <CopyButton value={value}>
+          {({ copied, copy }) => (
+            <Tooltip label={copied ? t("common.copied") : t("common.copy")} withArrow>
+              <ActionIcon
+                variant="subtle"
+                color={copied ? "teal" : "gray"}
+                aria-label={t("common.copy")}
+                onClick={copy}
+              >
+                {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+              </ActionIcon>
+            </Tooltip>
+          )}
+        </CopyButton>
+      }
+    />
   );
 }
