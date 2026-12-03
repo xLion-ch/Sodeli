@@ -33,6 +33,15 @@ export async function isFavorite(store: LocalStore, space: string, page: string)
   return record !== undefined && record.fields.deleted !== true;
 }
 
+/** The pages of a space that are among the favourites; null while the device doesn't know where they go. */
+export async function favoritePages(store: LocalStore, space: string): Promise<Set<string> | null> {
+  const personal = await personalSpace(store);
+  if (personal === null) return null;
+  return new Set(
+    (await favorites(store, personal)).filter((favorite) => favorite.space === space).map((favorite) => favorite.page),
+  );
+}
+
 /** Puts a page into the favourites, last, or takes it out. False while the device doesn't know where they go. */
 export async function setFavorite(store: LocalStore, space: string, page: string, favorite: boolean): Promise<boolean> {
   const personal = await personalSpace(store);

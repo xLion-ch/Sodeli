@@ -58,6 +58,24 @@ test("stars pages of any space into the account's favourites, on all its devices
   await expect(favorites.getByRole("link")).toHaveText(["Plans"]);
 });
 
+test("stars a page from its menu in the sidebar's tree, by its dots or a right click", async ({ page }) => {
+  await setUpAdmin(page);
+  const favorites = page.locator("[data-favorites]");
+  await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
+  await newPage(page, "Ideas");
+
+  await page.getByRole("button", { name: "Actions for Ideas" }).click();
+  await page.getByRole("menuitem", { name: "Add to favourites" }).click();
+  await expect(favorites.getByRole("link")).toHaveText(["Ideas"]);
+  await expect(page.getByRole("button", { name: "Remove from favourites" })).toBeVisible();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  await page.getByRole("tree", { name: "Pages" }).getByRole("link", { name: "Ideas" }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Remove from favourites" }).click();
+  await expect(favorites.getByRole("link")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add to favourites" })).toBeVisible();
+});
+
 test("orders the favourites by dragging them, and from their menus", async ({ page }) => {
   await setUpAdmin(page);
   for (const title of ["Diary", "Plans", "Recipes"]) {

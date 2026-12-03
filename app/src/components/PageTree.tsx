@@ -7,6 +7,8 @@ import {
   IconExternalLink,
   IconPencil,
   IconPlus,
+  IconStar,
+  IconStarOff,
   IconTable,
   IconTrash,
 } from "@tabler/icons-react";
@@ -28,6 +30,7 @@ import {
   withoutRows,
 } from "../store/pages";
 import { createDatabase } from "../store/databases";
+import { favoritePages, setFavorite } from "../store/favorites";
 import { useCanEdit } from "../store/useSpaceRole";
 import { useLocalQuery, useStore } from "../store/useStore";
 import { ContextMenu } from "./ContextMenu";
@@ -46,6 +49,8 @@ interface TreeContext {
   editable: boolean;
   pages: Page[];
   current: string | undefined;
+  /** The space's pages among the account's favourites; null while the device doesn't know them. */
+  favorites: Set<string> | null;
   expanded: string[];
   toggle: (id: string, open?: boolean) => void;
   /** The page being dragged, if any, which dragover can't read from the drag's data. */
@@ -59,13 +64,14 @@ interface TreeContext {
 /**
  * The space's pages in the sidebar, as a tree: open one with a click, create pages and subpages, rename them, move
  * them by dragging (onto the upper or lower edge of a row to go before or after it, onto its middle to go inside),
- * and move them into the trash. A reader of the space only opens them. Which pages are expanded is remembered on the
+ * and move them into the trash. A reader of the space only opens them, and stars them: favourites are the account's. Which pages are expanded is remembered on the
  * device.
  */
 export function PageTree({ space }: { space: string }) {
   const store = useStore();
   const navigate = useNavigate();
   const pages = useLocalQuery((store) => listPages(store, space), [space]);
+  const favorites = useLocalQuery((store) => favoritePages(store, space), [space]);
   const editable = useCanEdit(space);
   const params = useParams({ strict: false });
   const [expanded, setExpanded] = useLocalStorage<string[]>({
@@ -117,6 +123,7 @@ export function PageTree({ space }: { space: string }) {
     editable,
     pages,
     current: params.page,
+    favorites: favorites ?? null,
     expanded,
     toggle,
     dragged: () => dragged.current,
@@ -221,6 +228,7 @@ function TreeRow({
     if (context.current && isWithin(context.pages, context.current, node.id)) void navigate({ to: "/" });
   };
 
+  const favorite = context.favorites?.has(node.id) ?? false;
   const items = (
     <>
       {openInTab && (
@@ -229,6 +237,14 @@ function TreeRow({
           onClick={() => openInTab(`/spaces/${encodeURIComponent(context.space)}/pages/${encodeURIComponent(node.id)}`)}
         >
           {t("tabs.openInTab")}
+        </Menu.Item>
+      )}
+      {context.favorites && (
+        <Menu.Item
+          leftSection={favorite ? <IconStarOff size={16} /> : <IconStar size={16} />}
+          onClick={() => void setFavorite(store, context.space, node.id, !favorite)}
+        >
+          {favorite ? t("favorites.remove") : t("favorites.add")}
         </Menu.Item>
       )}
       {context.editable && node.kind === "page" && (
