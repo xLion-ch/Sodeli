@@ -336,6 +336,29 @@ export async function setCell(
   await refreshRowReminders(store, { space, row });
 }
 
+/** Updates in turn, so that each reads what the one before wrote. */
+let updates: Promise<unknown> = Promise.resolve();
+
+/**
+ * Changes a cell from its value in the store as the change is written, not as it was last shown: a change made
+ * before the store's last one came back to the screen builds on it, rather than putting back what was there before.
+ */
+export function updateCell(
+  store: LocalStore,
+  space: string,
+  row: string,
+  property: string,
+  type: PropertyType,
+  change: (current: CellValue) => CellValue,
+): Promise<void> {
+  const run = updates.then(async () => {
+    const record = await store.get(space, row);
+    await setCell(store, space, row, property, change(readCell(type, record?.fields[cellField(property)])));
+  });
+  updates = run.catch(() => undefined);
+  return run;
+}
+
 /**
  * Adds or removes a link between two rows of a relation, from either side: the relation's own cell holds it, in the
  * row of the relation's database.

@@ -14,6 +14,7 @@ import {
   setCell,
   setRelated,
   TITLE,
+  updateCell,
   updateProperty,
 } from "./databases";
 import { deleteDatabase } from "./db";
@@ -205,6 +206,28 @@ describe("databases", () => {
     const data = await load(database);
     expect(data.rows.map((row) => row.id)).toEqual([first, middle, last]);
     expect(data.rows.map((row) => row.cells[done] ?? null)).toEqual([false, true, null]);
+  });
+});
+
+describe("updateCell", () => {
+  it("builds each change on the one before, made before it was written", async () => {
+    const database = await createDatabase(store, SPACE, null);
+    const when = await addProperty(store, SPACE, database, "When", "date");
+    const row = await addRow(store, SPACE, database);
+    await setCell(store, SPACE, row, when, { start: "2026-12-15", end: "2026-12-15" });
+
+    // As two times typed one after the other: neither waits for the other.
+    const start = updateCell(store, SPACE, row, when, "date", (current) => ({
+      ...(current as { start: string; end: string | null }),
+      start: "2026-12-14",
+    }));
+    const end = updateCell(store, SPACE, row, when, "date", (current) => ({
+      ...(current as { start: string; end: string | null }),
+      end: "2026-12-16",
+    }));
+    await Promise.all([start, end]);
+
+    expect((await load(database)).rows[0]!.cells[when]).toEqual({ start: "2026-12-14", end: "2026-12-16" });
   });
 });
 

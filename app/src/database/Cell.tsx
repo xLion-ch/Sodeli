@@ -33,6 +33,7 @@ import {
   setCell,
   setRelated,
   TEXT_MAX,
+  updateCell,
   updateProperty,
 } from "../store/databases";
 import { renamePage, PAGE_TITLE_MAX } from "../store/pages";
@@ -155,7 +156,17 @@ function CellContent({
     case "multiSelect":
       return <OptionsCell property={property} value={value} editable={editable} label={label} onSave={save} />;
     case "date":
-      return <DateCell value={value as DateValue | null} editable={editable} label={label} onSave={save} />;
+      return (
+        <DateCell
+          value={value as DateValue | null}
+          editable={editable}
+          label={label}
+          onSave={save}
+          onUpdate={(change) =>
+            void updateCell(store, space, row.id, property.id, "date", (current) => change(current as DateValue | null))
+          }
+        />
+      );
     case "image":
     case "file": {
       const files = Array.isArray(value) ? value.filter((file) => typeof file === "object") : [];
@@ -498,11 +509,14 @@ function DateCell({
   editable,
   label,
   onSave,
+  onUpdate,
 }: {
   value: DateValue | null;
   editable: boolean;
   label: string;
   onSave: (value: CellValue) => void;
+  /** A change to the value the store has as it's written: times typed one after the other each keep the other. */
+  onUpdate: (change: (current: DateValue | null) => DateValue | null) => void;
 }) {
   const withEnd = value?.end != null;
   const withTime = value !== null && hasTime(value.start);
@@ -558,13 +572,13 @@ function DateCell({
             <TimeField
               label={t("database.startTime")}
               value={startTime ?? ""}
-              onSave={(time) => save(startDay, endDay, true, { start: time, end: endTime })}
+              onSave={(time) => onUpdate((current) => current && withTimes(current, { start: time }))}
             />
             {endDay && (
               <TimeField
                 label={t("database.endTime")}
                 value={endTime ?? ""}
-                onSave={(time) => save(startDay, endDay, true, { start: startTime, end: time })}
+                onSave={(time) => onUpdate((current) => (current?.end ? withTimes(current, { end: time }) : current))}
               />
             )}
           </Group>
@@ -577,6 +591,16 @@ function DateCell({
       </Stack>
     </DropdownCell>
   );
+}
+
+/** A date with its start's or its end's time changed, its days and its other time kept. */
+function withTimes(value: DateValue, times: { start?: string; end?: string }): DateValue {
+  const start = times.start ?? timeOf(value.start) ?? "09:00";
+  return {
+    ...value,
+    start: compose(dayOf(value.start), start),
+    end: value.end ? compose(dayOf(value.end), times.end ?? timeOf(value.end) ?? start) : null,
+  };
 }
 
 /**
