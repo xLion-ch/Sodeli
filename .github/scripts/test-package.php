@@ -92,12 +92,16 @@ function call(string $method, string $url, ?array $json = null, ?string $token =
     return ['status' => (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE), 'body' => $body, 'json' => json_decode($body, true)];
 }
 
-/** Installs through the installer's API, as the app does, and makes the admin: answers the admin's token. */
-function install(string $url, string $root, array $database): ?string
+/**
+ * Installs through the installer's API, as the app does, and makes the admin: answers the admin's token. A previous
+ * release may still name the code's file var/install-code, as older servers did.
+ */
+function install(string $url, string $root, array $database, bool $previous = false): ?string
 {
     call('GET', "{$url}/api/setup");
-    $files = glob("{$root}/var/install-code-*") ?: [];
-    check(count($files) === 1 && preg_match('/\/install-code-[0-9a-f]{32}$/', $files[0]) === 1, 'the install code is in var/install-code-<random>');
+    $files = glob("{$root}/var/install-code*") ?: [];
+    $name = $previous ? '/\/install-code(-[0-9a-f]{32})?$/' : '/\/install-code-[0-9a-f]{32}$/';
+    check(count($files) === 1 && preg_match($name, $files[0]) === 1, 'the install code is in var/install-code-<random>');
     $code = strtok((string) @file_get_contents($files[0] ?? ''), "\n");
     check(is_string($code) && strlen($code) === 29, 'the install code is in its first line');
     $served = call('GET', "{$url}/var/" . basename($files[0] ?? ''));
@@ -140,7 +144,7 @@ if (is_string($previous) && is_file($previous)) {
     $pair = sodium_crypto_sign_keypair();
     file_put_contents("{$feed}/sodeli-server.json.sig", base64_encode(sodium_crypto_sign_detached($manifest, sodium_crypto_sign_secretkey($pair))));
     [$url, $server] = serve($root);
-    $token = install($url, $root, $database);
+    $token = install($url, $root, $database, previous: true);
     // config.php names the feed and the key, which only the tests do.
     $config = require "{$root}/config.php";
     $config['update_feed'] = "file://{$feed}";

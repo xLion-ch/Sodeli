@@ -102,9 +102,18 @@ final class BackupTest extends DatabaseTestCase
         self::assertSame(204, $this->request('POST', '/api/setup/restore/finish', ['X-Restore-Token' => $token])->getStatusCode());
         self::assertNull($this->installCodeFile());
 
-        // The same server again: the admin's device still logged in, its pages, files and versions there.
+        // The same server again: the admin's device still logged in, its pages, files and versions there. But for when
+        // the device's fresh confirmation ends, which each request of the backup moves on (FreshConfirmation), a second
+        // later when the clock ticks between them.
+        $unconfirmed = static fn(array $rows): array => array_map(static function (mixed $row): mixed {
+            if (is_array($row)) {
+                unset($row['confirmed_until']);
+            }
+
+            return $row;
+        }, $rows);
         foreach (array_keys(ServerBackup::TABLES) as $table) {
-            self::assertSame($tables[$table], $this->fetch($table), $table);
+            self::assertSame($unconfirmed($tables[$table]), $unconfirmed($this->fetch($table)), $table);
         }
         $records = self::json($this->as($this->admin, 'GET', "/api/spaces/{$this->space}/records"))['records'];
         self::assertIsArray($records);
