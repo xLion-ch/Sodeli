@@ -29,7 +29,7 @@ test("stars pages of any space into the account's favourites, on all its devices
 
   // With its subpages, as a tree.
   const plans = page.url();
-  await page.getByRole("button", { name: "Actions for Plans" }).click();
+  await page.getByRole("tree", { name: "Pages" }).getByRole("button", { name: "Actions for Plans" }).click();
   await page.getByRole("menuitem", { name: "Add a subpage" }).click();
   await expect(page).not.toHaveURL(plans);
   await page.getByRole("textbox", { name: "Title" }).fill("Q1");
@@ -97,4 +97,30 @@ test("orders the favourites by dragging them, and from their menus", async ({ pa
   await expect(favorites.getByRole("link")).toHaveText(["Recipes", "Plans", "Diary"]);
   await page.reload();
   await expect(favorites.getByRole("link")).toHaveText(["Recipes", "Plans", "Diary"]);
+});
+
+test("moves pages inside the favourites as in the page tree: into a page, and beside a subpage", async ({ page }) => {
+  await setUpAdmin(page);
+  const favorites = page.locator("[data-favorites]");
+  const rows = favorites.locator("[data-favorite]");
+  for (const title of ["Trips", "Rome", "Paris"]) await newPage(page, title);
+  await page.getByRole("tree", { name: "Pages" }).getByRole("link", { name: "Trips" }).click();
+  await page.getByRole("button", { name: "Add to favourites" }).click();
+  await expect(favorites.getByRole("link")).toHaveText(["Trips"]);
+
+  // A page of the tree dropped onto a favourite's middle goes inside it.
+  await page
+    .locator("[data-page]")
+    .filter({ hasText: "Rome" })
+    .dragTo(rows.filter({ hasText: "Trips" }), { targetPosition: { x: 60, y: 14 } });
+  await expect(favorites.getByRole("link")).toHaveText(["Trips", "Rome"]);
+  await page
+    .locator("[data-page]")
+    .filter({ hasText: "Paris" })
+    .dragTo(rows.filter({ hasText: "Trips" }), { targetPosition: { x: 60, y: 14 } });
+  await expect(favorites.getByRole("link")).toHaveText(["Trips", "Rome", "Paris"]);
+
+  // A subpage dragged within the favourites moves as in the tree, there too.
+  await rows.filter({ hasText: "Paris" }).dragTo(rows.filter({ hasText: "Rome" }), { targetPosition: { x: 60, y: 2 } });
+  await expect(favorites.getByRole("link")).toHaveText(["Trips", "Paris", "Rome"]);
 });

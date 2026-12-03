@@ -1,194 +1,134 @@
-import { ActionIcon, Box, Group, Menu, Stack, Text, UnstyledButton } from "@mantine/core";
+import { Box, Text } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
-import {
-  IconArrowDown,
-  IconArrowUp,
-  IconChevronDown,
-  IconChevronRight,
-  IconExternalLink,
-  IconStarOff,
-} from "@tabler/icons-react";
-import { useContext } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
+import { useState } from "react";
 import { t } from "../i18n";
-import { useColumnDrag } from "../database/useColumnDrag";
-import { favoriteKey, listFavorites, moveFavorite, setFavorite } from "../store/favorites";
-import type { PageNode } from "../store/pages";
+import { favoriteKey, listFavorites, moveFavorite } from "../store/favorites";
+import { listPages, type Page, type PageNode, pageTree, withoutRows } from "../store/pages";
+import { canEdit } from "../store/useSpaceRole";
 import { useLocalQuery, useStore } from "../store/useStore";
-import { ContextMenu } from "./ContextMenu";
-import { PageIcon } from "./PageIcon";
-import { OpenInTab } from "./useTabs";
-import { pageTitle } from "./pageTitle";
+import {
+  canMoveInTree,
+  draggedRow,
+  type Drop,
+  moveInTree,
+  type RowRef,
+  type TreeContext,
+  useAddPage,
+} from "./pageTrees";
+import { TreeRow } from "./TreeRow";
+
+/** The favourites, and for each space they're in, its pages and whether the account may change them. */
+interface FavoritesData {
+  favorites: PageNode[];
+  pages: Map<string, Page[]>;
+  editable: Set<string>;
+}
+
+async function readFavorites(store: Parameters<typeof listFavorites>[0]): Promise<FavoritesData> {
+  const favorites = await listFavorites(store);
+  const spaces = new Set(favorites.map((page) => page.space));
+  const roles = await store.spaces();
+  const pages = new Map(
+    await Promise.all([...spaces].map(async (space) => [space, await listPages(store, space)] as const)),
+  );
+  const editable = new Set(roles.filter((space) => spaces.has(space.id) && canEdit(space.role)).map((s) => s.id));
+  return { favorites, pages, editable };
+}
+
+const PAGE_PATH = /^\/spaces\/([^/]+)\/pages\/([^/]+)$/;
 
 /**
- * The sidebar's favourites, of every space, above the space's pages, each with its subpages as a tree, which
- * expands as the page tree does (remembered on the device, apart from it); nothing while there are none. They're
- * ordered by dragging them, or from their menus.
+ * The sidebar's favourites, of every space, above the space's pages, each with its subpages as a tree, which works as
+ * the page tree does (the same TreeRow): its pages open, move, are renamed and go into the trash the same way. Which
+ * are expanded is remembered on the device, apart from the page tree. Favourites are ordered by dragging them onto the
+ * upper or lower edge of another, or from their menus; dropped onto the middle of a page, a page goes inside it, and a
+ * subpage dropped beside another moves beside it. Nothing while there are none.
  */
 export function Favorites() {
   const store = useStore();
-  const pages = useLocalQuery(listFavorites, []);
+  const data = useLocalQuery(readFavorites, []);
   const pathname = useRouterState({ select: (router) => router.location.pathname });
   const [expanded, setExpanded] = useLocalStorage<string[]>({
     key: `sodeli.favoritesExpanded.${store.name}`,
     defaultValue: [],
   });
-  const order = (pages ?? []).map((page) => favoriteKey(page.space, page.id));
-  const move = (key: string, before: string | null, after: string | null) =>
-    void moveFavorite(store, key, before, after);
-  const drag = useColumnDrag(order, move, "y");
-  if (!pages || pages.length === 0) return null;
-  const toggle = (key: string) =>
-    setExpanded((list) => (list.includes(key) ? list.filter((item) => item !== key) : [...list, key]));
+  const [drop, setDrop] = useState<Drop | null>(null);
+  const keyOf = (row: RowRef) => `${row.space}/${row.id}`;
+  const toggle = (row: RowRef, open?: boolean) =>
+    setExpanded((list) => {
+      const key = keyOf(row);
+      const isOpen = list.includes(key);
+      const next = open ?? !isOpen;
+      if (next === isOpen) return list;
+      return next ? [...list, key] : list.filter((item) => item !== key);
+    });
+  const add = useAddPage(toggle);
+
+  const pages = data?.favorites ?? [];
+  if (!data || pages.length === 0) return null;
+  const order = pages.map((page) => favoriteKey(page.space, page.id));
+  const reorder = (row: RowRef, index: number) => {
+    const key = favoriteKey(row.space, row.id);
+    const others = order.filter((other) => other !== key);
+    void moveFavorite(store, key, others[index - 1] ?? null, others[index] ?? null);
+  };
+  const isReorder = (drop: Drop) => !!draggedRow.get()?.favorite && !!drop.target.favorite && drop.zone !== "inside";
+  const match = PAGE_PATH.exec(pathname);
+
+  const context: TreeContext = {
+    rowAttribute: "data-favorite",
+    pages: (space) => data.pages.get(space),
+    editable: (space) => data.editable.has(space),
+    favorites: (space) => new Set(pages.filter((page) => page.space === space).map((page) => page.id)),
+    current: match ? { space: decodeURIComponent(match[1]!), page: decodeURIComponent(match[2]!) } : null,
+    isExpanded: (row) => expanded.includes(keyOf(row)),
+    toggle,
+    dragged: draggedRow.get,
+    setDragged: draggedRow.set,
+    drop,
+    setDrop,
+    canDrop: (drop) => {
+      const from = draggedRow.get();
+      if (!from) return false;
+      if (isReorder(drop)) return true;
+      // Beside a favourite is among the favourites, which only favourites move to.
+      if (drop.target.favorite && drop.zone !== "inside") return false;
+      return data.editable.has(from.space) && canMoveInTree(data.pages.get(from.space), from, drop);
+    },
+    onDrop: (drop) => {
+      const from = draggedRow.get();
+      if (!from) return;
+      if (isReorder(drop)) {
+        const others = order.filter((key) => key !== favoriteKey(from.space, from.id));
+        const at = others.indexOf(favoriteKey(drop.target.space, drop.target.id));
+        reorder(from, at + (drop.zone === "after" ? 1 : 0));
+        return;
+      }
+      const spacePages = data.pages.get(from.space);
+      if (spacePages) moveInTree(store, withoutRows(pageTree(spacePages)), from, drop, toggle);
+    },
+    onAdd: add,
+    moveFavorite: (row) => {
+      const index = order.indexOf(favoriteKey(row.space, row.id));
+      if (index < 0) return undefined;
+      return {
+        up: index > 0 ? () => reorder(row, index - 1) : undefined,
+        down: index < order.length - 1 ? () => reorder(row, index + 1) : undefined,
+      };
+    },
+  };
 
   return (
     <Box mb="md" data-favorites>
       <Text size="xs" fw={600} c="dimmed" px="xs" mb={4}>
         {t("shell.favorites")}
       </Text>
-      <Stack gap={0}>
+      <Box role="tree" aria-label={t("shell.favorites")}>
         {pages.map((page) => (
-          <FavoriteRow
-            key={`${page.space}/${page.id}`}
-            node={page}
-            depth={0}
-            pathname={pathname}
-            expanded={expanded}
-            toggle={toggle}
-            drag={drag}
-            moveBy={(by) => {
-              const key = favoriteKey(page.space, page.id);
-              const others = order.filter((other) => other !== key);
-              const at = order.indexOf(key) + by;
-              move(key, others[at - 1] ?? null, others[at] ?? null);
-            }}
-            first={page === pages[0]}
-            last={page === pages.at(-1)}
-          />
+          <TreeRow key={`${page.space}/${page.id}`} node={page} depth={0} context={context} favorite />
         ))}
-      </Stack>
+      </Box>
     </Box>
-  );
-}
-
-function FavoriteRow({
-  node,
-  depth,
-  pathname,
-  expanded,
-  toggle,
-  drag,
-  moveBy,
-  first,
-  last,
-}: {
-  node: PageNode;
-  depth: number;
-  pathname: string;
-  expanded: string[];
-  toggle: (key: string) => void;
-  /** A favourite's own, not a subpage's: moving it among the others. */
-  drag?: ReturnType<typeof useColumnDrag>;
-  moveBy?: (by: -1 | 1) => void;
-  first?: boolean;
-  last?: boolean;
-}) {
-  const store = useStore();
-  const openInTab = useContext(OpenInTab);
-  const key = `${node.space}/${node.id}`;
-  const open = expanded.includes(key);
-  const active = pathname === `/spaces/${node.space}/pages/${node.id}`;
-  const items = (
-    <>
-      {openInTab && (
-        <Menu.Item
-          leftSection={<IconExternalLink size={16} />}
-          onClick={() => openInTab(`/spaces/${encodeURIComponent(node.space)}/pages/${encodeURIComponent(node.id)}`)}
-        >
-          {t("tabs.openInTab")}
-        </Menu.Item>
-      )}
-      {moveBy && (
-        <>
-          <Menu.Item leftSection={<IconArrowUp size={16} />} disabled={first} onClick={() => moveBy(-1)}>
-            {t("favorites.moveUp")}
-          </Menu.Item>
-          <Menu.Item leftSection={<IconArrowDown size={16} />} disabled={last} onClick={() => moveBy(1)}>
-            {t("favorites.moveDown")}
-          </Menu.Item>
-        </>
-      )}
-      {depth === 0 && (
-        <Menu.Item
-          leftSection={<IconStarOff size={16} />}
-          onClick={() => void setFavorite(store, node.space, node.id, false)}
-        >
-          {t("favorites.remove")}
-        </Menu.Item>
-      )}
-    </>
-  );
-  return (
-    <>
-      <ContextMenu items={items}>
-        <Group
-          gap={2}
-          wrap="nowrap"
-          pl={depth * 14}
-          data-favorite={node.id}
-          data-depth={depth}
-          {...drag?.dragProps(favoriteKey(node.space, node.id))}
-          style={{
-            borderRadius: "var(--mantine-radius-sm)",
-            background: active ? "var(--mantine-primary-color-light)" : undefined,
-            boxShadow: drag?.dropLine(favoriteKey(node.space, node.id)),
-          }}
-        >
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            onClick={() => toggle(key)}
-            aria-label={open ? t("pages.collapse") : t("pages.expand")}
-            style={{ visibility: node.children.length ? "visible" : "hidden" }}
-          >
-            {open ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
-          </ActionIcon>
-          <UnstyledButton
-            renderRoot={(props) => (
-              <Link to="/spaces/$space/pages/$page" params={{ space: node.space, page: node.id }} {...props} />
-            )}
-            draggable={false}
-            py={6}
-            style={{ flex: 1, minWidth: 0 }}
-          >
-            <Group gap={6} wrap="nowrap">
-              <PageIcon icon={node.icon} database={node.kind === "database"} />
-              <Text
-                size="sm"
-                truncate
-                fw={active ? 500 : undefined}
-                c={
-                  node.title.trim() === "" ? "dimmed" : active ? "var(--mantine-primary-color-light-color)" : undefined
-                }
-              >
-                {pageTitle(node)}
-              </Text>
-            </Group>
-          </UnstyledButton>
-        </Group>
-      </ContextMenu>
-      {open &&
-        node.children.map((child) => (
-          <FavoriteRow
-            key={child.id}
-            node={child}
-            depth={depth + 1}
-            pathname={pathname}
-            expanded={expanded}
-            toggle={toggle}
-          />
-        ))}
-    </>
   );
 }
