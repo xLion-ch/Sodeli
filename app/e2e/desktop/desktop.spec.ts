@@ -42,6 +42,57 @@ test("asks for the server, checks it and keeps it", async () => {
   }
 });
 
+test("another server deletes what the device keeps of the one before, after asking", async () => {
+  const { app, page } = await launchDesktop({ serverUrl: BASE_URL });
+  // As strings: the end-to-end tests are typed without the DOM.
+  const databases = () => page.evaluate("indexedDB.databases().then((dbs) => dbs.map((db) => db.name))");
+  try {
+    await enterInstallCode(page);
+    await page.getByLabel("Name").fill(ADMIN.name);
+    await page.getByLabel("Email address").fill(ADMIN.email);
+    await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+    await page.getByRole("button", { name: "Create the admin account" }).click();
+    await expect(page.getByText(`Welcome, ${ADMIN.name}`)).toBeVisible();
+    await expect.poll(databases).toEqual(["sodeli-1"]);
+    // Logged out by the server, as a revoked or expired device is: the store stays.
+    await page.evaluate("localStorage.removeItem('sodeli.session')");
+    await page.reload();
+    await expect(page).toHaveURL(/\/login$/);
+
+    await page.getByRole("link", { name: "Change" }).click();
+    // The same server under another name, which is another server to the app: localhost's address that it
+    // listens on, which php -S picks.
+    const other = await firstAnswering(["127.0.0.1", "[::1]"].map((host) => BASE_URL.replace("localhost", host)));
+    await page.getByLabel("Server address").fill(other);
+    await page.getByRole("button", { name: "Connect" }).click();
+    const dialog = page.getByRole("dialog", { name: "Connect to another server?" });
+    await expect(dialog.getByText("This device still keeps pages from localhost:")).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await databases()).toEqual(["sodeli-1"]);
+
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    await dialog.getByRole("button", { name: "Delete and connect" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByText(`Server: ${new URL(other).host}`)).toBeVisible();
+    await expect.poll(databases).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+/** The first of the addresses at which the test server answers. */
+async function firstAnswering(urls: string[]): Promise<string> {
+  for (const url of urls) {
+    try {
+      if ((await fetch(`${url}/api/health`)).ok) return url;
+    } catch {
+      // Not listening there.
+    }
+  }
+  throw new Error("The test server answers at none of its addresses");
+}
+
 test("the menu's Settings… opens the settings", async () => {
   const { app, page } = await launchDesktop({ serverUrl: BASE_URL });
   try {

@@ -40,6 +40,7 @@ test("a forgotten password asks the server for a code by email", async ({ page }
   await setUpAdmin(page);
   await page.getByRole("button", { name: new RegExp(ADMIN.name) }).click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
+  await page.getByRole("dialog", { name: "Log out?" }).getByRole("button", { name: "Log out" }).click();
 
   await page.getByRole("link", { name: "Forgot your password?" }).click();
   await expect(page.getByRole("heading", { name: "A new password" })).toBeVisible();

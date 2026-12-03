@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { api } from "../api/client";
+import { loadStoredEncryption } from "../crypto/keyStore";
+import { flushOpenPages } from "../editor/pageSync";
 import { forgetPush } from "../reminders/push";
+import { forgetAccountKeys } from "../store/accountKeys";
 import { databaseName, deleteDatabase } from "../store/db";
 import { LocalStore } from "../store/store";
 import { push } from "../store/sync";
@@ -8,12 +11,13 @@ import { apiServer } from "../store/apiServer";
 import { getSession, setSession } from "./session";
 
 /**
- * Logging out deletes the account's local store from this device. Changes not pushed yet would go with
- * it, so requestLogout() first asks, in LogoutModal, whether to sync them or to lose them.
+ * Logging out deletes the account's local store from this device, and what localStorage keeps of it
+ * (store/accountKeys.ts), so requestLogout() asks first, in LogoutModal: it says so, and that the encryption key goes
+ * too where the account has one; where changes aren't pushed yet, it offers to sync them first, or to lose them.
  */
 
-/** A logout waiting for an answer: how many changes wait, and what settles requestLogout(). */
-type Ask = { pending: number; resolve: () => void } | null;
+/** A logout waiting for an answer: how many changes wait, whether the key goes too, and what settles requestLogout(). */
+type Ask = { pending: number; encrypted: boolean; resolve: () => void } | null;
 
 let asking: Ask = null;
 const listeners = new Set<() => void>();
@@ -34,13 +38,14 @@ export function useLogoutQuestion(): Ask {
   );
 }
 
-/** Logs out, after asking what to do with changes not pushed yet, if there are any. Settles once done or cancelled. */
+/** Logs out once its user agrees, asked what to do with changes not pushed yet, if any. Settles once done or cancelled. */
 export async function requestLogout(): Promise<void> {
   const session = getSession();
   if (!session) return;
-  const pending = await countPending(session.user.id);
-  if (pending === 0) return logout();
-  return new Promise((resolve) => setAsking({ pending, resolve }));
+  // What's typed in an open page and not saved yet goes into the store first, so that it counts as waiting.
+  await flushOpenPages();
+  const { pending, encrypted } = await localState(databaseName(session.user.id));
+  return new Promise((resolve) => setAsking({ pending, encrypted, resolve }));
 }
 
 /** Pushes the outbox, then logs out. Throws, still logged in, when the push fails. */
@@ -64,8 +69,9 @@ export function closeLogoutQuestion(): void {
 }
 
 /**
- * Logs this device out: on the server, so its token stops working, and here, deleting the account's local store.
- * Offline, it's logged out here only, and its token lasts until its user revokes the device from another one.
+ * Logs this device out: on the server, so its token stops working, and here, deleting the account's local store and
+ * its keys in localStorage. Offline, it's logged out here only, and its token lasts until its user revokes the device
+ * from another one, or it expires.
  */
 export async function logout(): Promise<void> {
   const session = getSession();
@@ -79,18 +85,24 @@ export async function logout(): Promise<void> {
   setSession(null);
   if (asking) closeLogoutQuestion();
   // The open store lets go of the database as it's deleted (db.ts), here and in other tabs.
-  if (session) await deleteDatabase(databaseName(session.user.id)).catch(() => {});
+  if (session) {
+    const name = databaseName(session.user.id);
+    await deleteDatabase(name).catch(() => {});
+    // After the store: what's typed as the page closes goes to a journal (editor/pageSync.ts), which goes too.
+    forgetAccountKeys({ name });
+  }
 }
 
-async function countPending(userId: number): Promise<number> {
+/** How many changes an account's local store has that the server doesn't, and whether it holds a key. */
+export async function localState(name: string): Promise<{ pending: number; encrypted: boolean }> {
   try {
-    const store = await LocalStore.open(userId);
+    const store = await LocalStore.openNamed(name);
     try {
-      return await store.pending();
+      return { pending: await store.pending(), encrypted: (await loadStoredEncryption(store)) !== null };
     } finally {
       store.close();
     }
   } catch {
-    return 0;
+    return { pending: 0, encrypted: false };
   }
 }

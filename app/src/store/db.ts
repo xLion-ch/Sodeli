@@ -1,3 +1,4 @@
+import { forgetAccountKeys } from "./accountKeys";
 import type { Change } from "./merge";
 
 /**
@@ -143,16 +144,31 @@ export function deleteDatabase(name: string): Promise<void> {
   });
 }
 
+/** The names of the accounts' local stores on this device, or none where the browser can't list them. */
+export async function localStores(): Promise<string[]> {
+  if (typeof indexedDB.databases !== "function") return [];
+  return (await indexedDB.databases())
+    .map(({ name }) => name)
+    .filter((name): name is string => name !== undefined && /^sodeli-\d+$/.test(name));
+}
+
 /**
- * Deletes the local stores of every account but this one. A device logged out by being revoked keeps its store, as
- * it couldn't ask about changes not pushed: logging in again as the same account pushes them, as another deletes them.
+ * Deletes the local stores of every account but this one, with what localStorage keeps of them (accountKeys.ts). A
+ * device logged out by the server, its token revoked or expired, keeps its store, as it couldn't ask about changes not
+ * pushed: logging in again as the same account pushes them, as another deletes them.
  */
 export async function deleteOtherAccounts(userId: number): Promise<void> {
-  if (typeof indexedDB.databases !== "function") return;
   const keep = databaseName(userId);
-  for (const { name } of await indexedDB.databases()) {
-    if (name && /^sodeli-\d+$/.test(name) && name !== keep) await deleteDatabase(name);
+  forgetAccountKeys({ except: keep });
+  for (const name of await localStores()) {
+    if (name !== keep) await deleteDatabase(name);
   }
+}
+
+/** Deletes every account's local store, and what localStorage keeps of them: the desktop app's, as it changes servers. */
+export async function deleteAllAccounts(): Promise<void> {
+  forgetAccountKeys("all");
+  for (const name of await localStores()) await deleteDatabase(name);
 }
 
 /** One request's result. */

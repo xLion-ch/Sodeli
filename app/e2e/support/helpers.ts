@@ -79,6 +79,8 @@ export async function logIn(page: Page, email = ADMIN.email, password = ADMIN.pa
 export async function logOut(page: Page, name = ADMIN.name): Promise<void> {
   await page.getByRole("button", { name: new RegExp(name) }).click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
+  // It asks first, saying what logging out deletes from the device.
+  await page.getByRole("dialog", { name: "Log out?" }).getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 }
 

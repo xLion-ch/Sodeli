@@ -43,7 +43,7 @@ import { inlineMathTyping, leaveInlineMath, mathArrowKeys, type MathChip, setChi
 import { MathEditor } from "./MathEditor";
 import { PageSideMenu } from "./blockMenu";
 import { DICTIONARY, THEMES } from "./look";
-import { PageSync } from "./pageSync";
+import { PageSync, trackOpenPage } from "./pageSync";
 import { PageTitles, setLinkContext } from "./pageTitles";
 import { type Schema, schema } from "./schema";
 import { filterItems, LINK_BLOCK_TRIGGER, LINK_TRIGGER, slashMenuItems } from "./slashMenu";
@@ -191,6 +191,7 @@ function Editor({
 
   useEffect(() => {
     const current = sync.current!;
+    const untrack = trackOpenPage(current);
     // Changes from elsewhere: another tab, or another device through the sync.
     const unsubscribe = store.subscribe(() => void current.refresh());
     // Saved at once when the page may be closed: IndexedDB finishes what it started. As it goes away, what isn't
@@ -206,6 +207,7 @@ function Editor({
       window.removeEventListener("pagehide", leave);
       document.removeEventListener("visibilitychange", hidden);
       void current.flush();
+      untrack();
     };
   }, [store]);
 

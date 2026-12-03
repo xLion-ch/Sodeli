@@ -5,8 +5,9 @@ import { closeLogoutQuestion, logout, syncAndLogout, useLogoutQuestion } from ".
 import { t } from "../i18n";
 
 /**
- * Asks before a logout deletes changes that haven't reached the server: sync them first, or log out anyway and lose
- * them. Rendered once, at the root.
+ * Asks before every logout, which deletes the account's data from this device: its pages, what the device remembers
+ * of it, and its encryption key where it has one. Where changes haven't reached the server, it offers to sync them
+ * first, or to log out anyway and lose them. Rendered once, at the root.
  */
 export function LogoutModal() {
   const question = useLogoutQuestion();
@@ -37,14 +38,23 @@ export function LogoutModal() {
     setFailed(false);
   };
 
+  const pending = question?.pending ?? 0;
+
   return (
-    <Modal opened={question !== null} onClose={close} title={t("logout.pendingTitle")} centered>
+    <Modal
+      opened={question !== null}
+      onClose={close}
+      title={pending > 0 ? t("logout.pendingTitle") : t("logout.title")}
+      centered
+    >
       <Stack gap="md">
-        <Text size="sm">
-          {question?.pending === 1
-            ? t("logout.pendingOne")
-            : t("logout.pending", { count: String(question?.pending ?? 0) })}
-        </Text>
+        <Text size="sm">{t("logout.text")}</Text>
+        {question?.encrypted && <Text size="sm">{t("logout.encrypted")}</Text>}
+        {pending > 0 && (
+          <Text size="sm" fw={500}>
+            {pending === 1 ? t("logout.pendingOne") : t("logout.pending", { count: String(pending) })}
+          </Text>
+        )}
         {failed && (
           <Alert color="red" icon={<IconAlertCircle />}>
             {t("logout.syncFailed")}
@@ -54,18 +64,26 @@ export function LogoutModal() {
           <Button variant="default" onClick={close} disabled={busy !== null}>
             {t("common.cancel")}
           </Button>
-          <Button
-            color="red"
-            variant="light"
-            loading={busy === "logout"}
-            disabled={busy === "sync"}
-            onClick={() => void anyway()}
-          >
-            {t("logout.anyway")}
-          </Button>
-          <Button loading={busy === "sync"} disabled={busy === "logout"} onClick={() => void sync()}>
-            {t("logout.sync")}
-          </Button>
+          {pending > 0 ? (
+            <>
+              <Button
+                color="red"
+                variant="light"
+                loading={busy === "logout"}
+                disabled={busy === "sync"}
+                onClick={() => void anyway()}
+              >
+                {t("logout.anyway")}
+              </Button>
+              <Button loading={busy === "sync"} disabled={busy === "logout"} onClick={() => void sync()}>
+                {t("logout.sync")}
+              </Button>
+            </>
+          ) : (
+            <Button color="red" loading={busy === "logout"} onClick={() => void anyway()}>
+              {t("auth.logout")}
+            </Button>
+          )}
         </Group>
       </Stack>
     </Modal>

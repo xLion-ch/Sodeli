@@ -63,7 +63,13 @@ export function DevicesSection() {
                   </Text>
                 </div>
               </Group>
-              <Button variant="subtle" color="red" size="xs" onClick={() => setRevoking(device)}>
+              <Button
+                variant="subtle"
+                color="red"
+                size="xs"
+                // This device asks in LogoutModal, which says what logging out deletes here.
+                onClick={() => (device.current ? void requestLogout() : setRevoking(device))}
+              >
                 {t("auth.logout")}
               </Button>
             </Group>
@@ -99,13 +105,8 @@ function RevokeModal({
     setBusy(true);
     setError(null);
     try {
-      if (device.current) {
-        onClose();
-        await requestLogout();
-      } else {
-        await api.deleteDevice(device.id);
-        onRevoked();
-      }
+      await api.deleteDevice(device.id);
+      onRevoked();
     } catch (caught) {
       setError(formError(caught).message);
     } finally {
@@ -116,9 +117,7 @@ function RevokeModal({
   return (
     <Modal opened={device !== null} onClose={onClose} title={t("devices.revokeTitle")} centered>
       <Stack gap="md">
-        <Text size="sm">
-          {device?.current ? t("devices.revokeCurrent") : t("devices.revokeOther", { name: device?.name ?? "" })}
-        </Text>
+        <Text size="sm">{t("devices.revokeOther", { name: device?.name ?? "" })}</Text>
         {error && (
           <Alert color="red" icon={<IconAlertCircle />}>
             {error}

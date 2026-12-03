@@ -138,6 +138,21 @@ export class PageSync {
   }
 }
 
+/** The pages open in editors now, so that a logout saves what's typed before it counts what isn't synced. */
+const openPages = new Set<PageSync>();
+
+/** Notes a page as open, until the function it answers is called. */
+export function trackOpenPage(sync: PageSync): () => void {
+  openPages.add(sync);
+  return () => openPages.delete(sync);
+}
+
+/** Saves what the open pages have that isn't saved yet, and waits for their saves to finish. */
+export async function flushOpenPages(): Promise<void> {
+  await Promise.all([...openPages].map((sync) => sync.flush()));
+}
+
+/** Journals are localStorage keys of the store (store/accountKeys.ts): a logout deletes those left. */
 const JOURNAL = "sodeli.unsaved.";
 
 function journalKey(store: LocalStore, space: string, page: string): string {

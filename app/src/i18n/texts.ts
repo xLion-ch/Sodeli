@@ -401,10 +401,12 @@ const en = {
     "The server refused the changes or failed. Your changes are saved on this device, and Sodeli tries again by itself.",
   "sync.now": "Click to sync now.",
   "logout.pendingTitle": "Changes not synced yet",
-  "logout.pendingOne":
-    "1 change on this device hasn't reached the server yet. Logging out deletes Sodeli's data from this device, and the change with it.",
-  "logout.pending":
-    "{count} changes on this device haven't reached the server yet. Logging out deletes Sodeli's data from this device, and the changes with it.",
+  "logout.title": "Log out?",
+  "logout.text":
+    "Logging out deletes your pages and files from this device, with what it remembers of your account: open tabs, expanded pages, views and filters. They stay on the server and come back when you log in again.",
+  "logout.encrypted": "Your encryption key is deleted from this device too: have it at hand to log in here again.",
+  "logout.pendingOne": "1 change hasn't reached the server yet and would be lost.",
+  "logout.pending": "{count} changes haven't reached the server yet and would be lost.",
   "logout.sync": "Sync and log out",
   "logout.anyway": "Log out anyway",
   "logout.syncFailed":
@@ -419,7 +421,6 @@ const en = {
   "devices.revokeTitle": "Log out the device?",
   "devices.revokeOther":
     "{name} will be logged out the next time it connects to the server, and will need to log in again.",
-  "devices.revokeCurrent": "You'll be logged out on this device.",
   "calendarPasswords.title": "Calendar passwords",
   "calendarPasswords.text":
     "Calendar apps on your computer, phone or tablet show your databases' calendars by CalDAV, with a password of their own that works for calendars alone. Make one for each device, and revoke one you no longer use.",
@@ -532,6 +533,16 @@ const en = {
   "server.invalid": "Enter an address such as sodeli.example.ch.",
   "server.unreachableAt": "No server answers at this address. Check it and your connection.",
   "server.notSodeli": "This address isn't a Sodeli server.",
+  "server.switchTitle": "Connect to another server?",
+  "server.switchText":
+    "This device still keeps pages from {server}. Connecting to another server deletes them from this device, with what it remembers of the account there. They stay on {server}.",
+  "server.switchEncrypted":
+    "The encryption key of the account there is deleted from this device too: have it at hand to log in there again.",
+  "server.switchPendingOne":
+    "1 change hasn't reached {server} yet and would be lost. To keep it, log in there once more first.",
+  "server.switchPending":
+    "{count} changes haven't reached {server} yet and would be lost. To keep them, log in there once more first.",
+  "server.switch": "Delete and connect",
   "login.server": "Server: {server}",
   "login.changeServer": "Change",
   "desktopLogin.title": "Log in to the Sodeli app",
@@ -1444,10 +1455,13 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Der Server hat die Änderungen abgelehnt oder ist gescheitert. Deine Änderungen sind auf diesem Gerät gespeichert, und Sodeli versucht es von selbst wieder.",
     "sync.now": "Klicke, um jetzt zu synchronisieren.",
     "logout.pendingTitle": "Änderungen noch nicht synchronisiert",
-    "logout.pendingOne":
-      "1 Änderung auf diesem Gerät hat den Server noch nicht erreicht. Beim Abmelden werden Sodelis Daten von diesem Gerät gelöscht, und die Änderung mit ihnen.",
-    "logout.pending":
-      "{count} Änderungen auf diesem Gerät haben den Server noch nicht erreicht. Beim Abmelden werden Sodelis Daten von diesem Gerät gelöscht, und die Änderungen mit ihnen.",
+    "logout.title": "Abmelden?",
+    "logout.text":
+      "Beim Abmelden werden deine Seiten und Dateien von diesem Gerät gelöscht, mit dem, was es sich zu deinem Konto merkt: offene Tabs, aufgeklappte Seiten, Ansichten und Filter. Auf dem Server bleiben sie und kommen zurück, wenn du dich wieder anmeldest.",
+    "logout.encrypted":
+      "Auch dein Schlüssel für die Verschlüsselung wird von diesem Gerät gelöscht: Halte ihn bereit, um dich hier wieder anzumelden.",
+    "logout.pendingOne": "1 Änderung hat den Server noch nicht erreicht und ginge verloren.",
+    "logout.pending": "{count} Änderungen haben den Server noch nicht erreicht und gingen verloren.",
     "logout.sync": "Synchronisieren und abmelden",
     "logout.anyway": "Trotzdem abmelden",
     "logout.syncFailed":
@@ -1462,7 +1476,6 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "devices.revokeTitle": "Gerät abmelden?",
     "devices.revokeOther":
       "{name} wird abgemeldet, sobald es sich das nächste Mal mit dem Server verbindet, und muss sich neu anmelden.",
-    "devices.revokeCurrent": "Du wirst auf diesem Gerät abgemeldet.",
     "calendarPasswords.title": "Kalender-Passwörter",
     "calendarPasswords.text":
       "Kalender-Apps auf deinem Computer, Telefon oder Tablet zeigen die Kalender deiner Datenbanken per CalDAV, mit einem eigenen Passwort, das nur für Kalender gilt. Erstelle eines pro Gerät und widerrufe eines, das du nicht mehr brauchst.",
@@ -1582,6 +1595,16 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "server.invalid": "Gib eine Adresse wie sodeli.example.ch ein.",
     "server.unreachableAt": "Unter dieser Adresse antwortet kein Server. Prüfe sie und deine Verbindung.",
     "server.notSodeli": "Diese Adresse ist kein Sodeli-Server.",
+    "server.switchTitle": "Mit einem anderen Server verbinden?",
+    "server.switchText":
+      "Dieses Gerät hat noch Seiten von {server}. Verbindest du dich mit einem anderen Server, werden sie von diesem Gerät gelöscht, mit dem, was es sich zum Konto dort merkt. Auf {server} bleiben sie.",
+    "server.switchEncrypted":
+      "Auch der Schlüssel für die Verschlüsselung des Kontos dort wird von diesem Gerät gelöscht: Halte ihn bereit, um dich dort wieder anzumelden.",
+    "server.switchPendingOne":
+      "1 Änderung hat {server} noch nicht erreicht und ginge verloren. Um sie zu behalten, melde dich zuerst noch einmal dort an.",
+    "server.switchPending":
+      "{count} Änderungen haben {server} noch nicht erreicht und gingen verloren. Um sie zu behalten, melde dich zuerst noch einmal dort an.",
+    "server.switch": "Löschen und verbinden",
     "login.server": "Server: {server}",
     "login.changeServer": "Ändern",
     "desktopLogin.title": "Bei der Sodeli-App anmelden",
@@ -2510,10 +2533,13 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Le serveur a refusé les modifications ou a échoué. Vos modifications sont enregistrées sur cet appareil, et Sodeli réessaie de lui-même.",
     "sync.now": "Cliquez pour synchroniser maintenant.",
     "logout.pendingTitle": "Modifications pas encore synchronisées",
-    "logout.pendingOne":
-      "1 modification sur cet appareil n'a pas encore atteint le serveur. La déconnexion supprime les données de Sodeli de cet appareil, et la modification avec elles.",
-    "logout.pending":
-      "{count} modifications sur cet appareil n'ont pas encore atteint le serveur. La déconnexion supprime les données de Sodeli de cet appareil, et les modifications avec elles.",
+    "logout.title": "Se déconnecter ?",
+    "logout.text":
+      "La déconnexion supprime vos pages et fichiers de cet appareil, avec ce qu'il retient de votre compte : onglets ouverts, pages dépliées, vues et filtres. Ils restent sur le serveur et reviennent quand vous vous reconnectez.",
+    "logout.encrypted":
+      "Votre clé de chiffrement est aussi supprimée de cet appareil : gardez-la à portée de main pour vous reconnecter ici.",
+    "logout.pendingOne": "1 modification n'a pas encore atteint le serveur et serait perdue.",
+    "logout.pending": "{count} modifications n'ont pas encore atteint le serveur et seraient perdues.",
     "logout.sync": "Synchroniser et se déconnecter",
     "logout.anyway": "Se déconnecter quand même",
     "logout.syncFailed":
@@ -2527,7 +2553,6 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "devices.lastSeen": "Dernière activité {time}",
     "devices.revokeTitle": "Déconnecter l'appareil ?",
     "devices.revokeOther": "{name} sera déconnecté lors de sa prochaine connexion au serveur et devra se reconnecter.",
-    "devices.revokeCurrent": "Vous serez déconnecté sur cet appareil.",
     "calendarPasswords.title": "Mots de passe de calendrier",
     "calendarPasswords.text":
       "Les applications de calendrier de votre ordinateur, téléphone ou tablette affichent les calendriers de vos bases de données par CalDAV, avec leur propre mot de passe, qui ne sert qu'aux calendriers. Créez-en un par appareil et révoquez celui dont vous n'avez plus besoin.",
@@ -2645,6 +2670,16 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "server.invalid": "Saisissez une adresse comme sodeli.example.ch.",
     "server.unreachableAt": "Aucun serveur ne répond à cette adresse. Vérifiez-la ainsi que votre connexion.",
     "server.notSodeli": "Cette adresse n'est pas un serveur Sodeli.",
+    "server.switchTitle": "Se connecter à un autre serveur ?",
+    "server.switchText":
+      "Cet appareil garde encore des pages de {server}. Se connecter à un autre serveur les supprime de cet appareil, avec ce qu'il retient du compte là-bas. Elles restent sur {server}.",
+    "server.switchEncrypted":
+      "La clé de chiffrement du compte là-bas est aussi supprimée de cet appareil : gardez-la à portée de main pour vous y reconnecter.",
+    "server.switchPendingOne":
+      "1 modification n'a pas encore atteint {server} et serait perdue. Pour la garder, reconnectez-vous d'abord une fois là-bas.",
+    "server.switchPending":
+      "{count} modifications n'ont pas encore atteint {server} et seraient perdues. Pour les garder, reconnectez-vous d'abord une fois là-bas.",
+    "server.switch": "Supprimer et se connecter",
     "login.server": "Serveur : {server}",
     "login.changeServer": "Modifier",
     "desktopLogin.title": "Se connecter à l'app Sodeli",
@@ -3573,10 +3608,13 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Il server ha rifiutato le modifiche o non ha funzionato. Le tue modifiche sono salvate su questo dispositivo e Sodeli riprova da solo.",
     "sync.now": "Fai clic per sincronizzare ora.",
     "logout.pendingTitle": "Modifiche non ancora sincronizzate",
-    "logout.pendingOne":
-      "1 modifica su questo dispositivo non ha ancora raggiunto il server. Uscendo, i dati di Sodeli vengono eliminati da questo dispositivo, e la modifica con loro.",
-    "logout.pending":
-      "{count} modifiche su questo dispositivo non hanno ancora raggiunto il server. Uscendo, i dati di Sodeli vengono eliminati da questo dispositivo, e le modifiche con loro.",
+    "logout.title": "Uscire?",
+    "logout.text":
+      "Uscendo, le tue pagine e i tuoi file vengono eliminati da questo dispositivo, con ciò che ricorda del tuo account: schede aperte, pagine espanse, viste e filtri. Restano sul server e tornano quando accedi di nuovo.",
+    "logout.encrypted":
+      "Anche la tua chiave di crittografia viene eliminata da questo dispositivo: tienila a portata di mano per accedere di nuovo qui.",
+    "logout.pendingOne": "1 modifica non ha ancora raggiunto il server e andrebbe persa.",
+    "logout.pending": "{count} modifiche non hanno ancora raggiunto il server e andrebbero perse.",
     "logout.sync": "Sincronizza ed esci",
     "logout.anyway": "Esci comunque",
     "logout.syncFailed":
@@ -3590,7 +3628,6 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "devices.lastSeen": "Ultima attività {time}",
     "devices.revokeTitle": "Disconnettere il dispositivo?",
     "devices.revokeOther": "{name} verrà disconnesso alla prossima connessione al server e dovrà accedere di nuovo.",
-    "devices.revokeCurrent": "Verrai disconnesso da questo dispositivo.",
     "calendarPasswords.title": "Password dei calendari",
     "calendarPasswords.text":
       "Le app di calendario sul tuo computer, telefono o tablet mostrano i calendari dei tuoi database via CalDAV, con una propria password, che vale solo per i calendari. Creane una per dispositivo e revoca quella che non usi più.",
@@ -3707,6 +3744,16 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "server.invalid": "Inserisci un indirizzo come sodeli.example.ch.",
     "server.unreachableAt": "Nessun server risponde a questo indirizzo. Controllalo e verifica la connessione.",
     "server.notSodeli": "Questo indirizzo non è un server Sodeli.",
+    "server.switchTitle": "Connettersi a un altro server?",
+    "server.switchText":
+      "Questo dispositivo conserva ancora pagine di {server}. Connettendoti a un altro server vengono eliminate da questo dispositivo, con ciò che ricorda dell'account lì. Restano su {server}.",
+    "server.switchEncrypted":
+      "Anche la chiave di crittografia dell'account lì viene eliminata da questo dispositivo: tienila a portata di mano per accedere di nuovo lì.",
+    "server.switchPendingOne":
+      "1 modifica non ha ancora raggiunto {server} e andrebbe persa. Per conservarla, accedi prima ancora una volta lì.",
+    "server.switchPending":
+      "{count} modifiche non hanno ancora raggiunto {server} e andrebbero perse. Per conservarle, accedi prima ancora una volta lì.",
+    "server.switch": "Elimina e connetti",
     "login.server": "Server: {server}",
     "login.changeServer": "Cambia",
     "desktopLogin.title": "Accedi all'app Sodeli",
