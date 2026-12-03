@@ -30,5 +30,7 @@ describe("slashMenuItems", () => {
     expect(found("datenbank")).toEqual(["Database"]);
     expect(found("tabelle")).toContain("Table");
     expect(found("page")).toContain("Link to page");
+    expect(found("seitenumbruch")).toEqual(["Page Break"]);
+    expect(found("saut")).toEqual(["Page Break"]);
   });
 });

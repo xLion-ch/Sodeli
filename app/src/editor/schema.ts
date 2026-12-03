@@ -1,4 +1,9 @@
-import { BlockNoteSchema, defaultBlockSpecs, defaultInlineContentSpecs } from "@blocknote/core";
+import {
+  BlockNoteSchema,
+  createPageBreakBlockSpec,
+  defaultBlockSpecs,
+  defaultInlineContentSpecs,
+} from "@blocknote/core";
 import { createCallout } from "./Callout";
 import { DueDate } from "./DueDate";
 import { createInlineDatabase } from "./InlineDatabase";
@@ -11,8 +16,8 @@ import { createTableOfContents } from "./TableOfContents";
 /**
  * The blocks a page can hold: BlockNote's text blocks, its image, video, audio and file blocks (their files are the
  * app's own, editor/files.ts; config.php names which ones the editor offers), a callout of Sodeli's own, a formula, a table of contents, links to other pages, and inline databases. In their text, besides BlockNote's text and links, links to other
- * pages, tasks' due dates, and LaTeX formulas. Its tables too (their content a `tableContent`: store/tableContent.ts), not its page
- * breaks.
+ * pages, tasks' due dates, and LaTeX formulas. Its tables too (their content a `tableContent`: store/tableContent.ts),
+ * and its page breaks, a line in the editor where an exported PDF starts a new sheet (export/pdf.ts).
  */
 export const schema = BlockNoteSchema.create({
   blockSpecs: {
@@ -25,6 +30,7 @@ export const schema = BlockNoteSchema.create({
     quote: defaultBlockSpecs.quote,
     codeBlock: defaultBlockSpecs.codeBlock,
     divider: defaultBlockSpecs.divider,
+    pageBreak: createPageBreakBlockSpec(),
     table: defaultBlockSpecs.table,
     math: createMathBlock(),
     image: defaultBlockSpecs.image,

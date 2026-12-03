@@ -341,7 +341,7 @@ final class Notes
             'image', 'video', 'audio', 'file' => $name(),
             'linkToPage' => is_string($props['page'] ?? null) ? ($database->titles[$props['page']] ?? '') : '',
             'database' => is_string($props['database'] ?? null) ? '[' . ($database->titles[$props['database']] ?? '') . ']' : '',
-            'toc' => '',
+            'toc', 'pageBreak' => '',
             default => $text,
         };
     }

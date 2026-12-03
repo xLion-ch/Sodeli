@@ -230,6 +230,24 @@ describe("a formula block", () => {
   });
 });
 
+describe("a page break", () => {
+  it("starts what follows it on a new sheet, and is left out with nothing after it", () => {
+    const content = pdfDocument(
+      options([
+        block("a", "paragraph", [text("Before")]),
+        block("break", "pageBreak", undefined),
+        block("b", "paragraph", [text("After")]),
+        block("end", "pageBreak", undefined),
+      ]),
+    ).content as PdfNode;
+    const broken = nodes(content).filter((node) => node.pageBreak === "before");
+    // The second page's own, and the one after the break.
+    expect(broken).toHaveLength(2);
+    expect(nodes(broken[0]).some((node) => node.text?.toString() === "After")).toBe(true);
+    expect(nodes(content).some((node) => node.pageBreak === "after")).toBe(false);
+  });
+});
+
 describe("a table block", () => {
   it("is a table of its cells, its header rows bold, with as many columns as its widest row", async () => {
     const tableBlock: EditorBlock = {

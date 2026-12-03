@@ -14,6 +14,8 @@ const EXPECTED: Record<string, string> = {
   quote: "> x",
   codeBlock: "```\nx\n```",
   divider: "---",
+  // Markdown has no sheets.
+  pageBreak: "",
   callout: "> ℹ️ x",
   // Without a file yet: nothing (markdown.test.ts has them with files).
   image: "",

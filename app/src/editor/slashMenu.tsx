@@ -1,4 +1,9 @@
-import { type Dictionary, filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from "@blocknote/core";
+import {
+  type Dictionary,
+  filterSuggestionItems,
+  getPageBreakSlashMenuItems,
+  insertOrUpdateBlockForSlashMenu,
+} from "@blocknote/core";
 import { de, en, fr, it } from "@blocknote/core/locales";
 import { type DefaultReactSuggestionItem, getDefaultReactSlashMenuItems } from "@blocknote/react";
 import { SuggestionMenu } from "@blocknote/core/extensions";
@@ -25,6 +30,7 @@ import {
   IconMathFunction,
   IconMovie,
   IconMusic,
+  IconPageBreak,
   IconPhoto,
   IconPilcrow,
   IconSeparatorHorizontal,
@@ -40,7 +46,7 @@ import type { Schema } from "./schema";
 /**
  * The slash menu's blocks, for what typing "/" and a few letters of one finds: BlockNote's own for the blocks in the
  * schema, in the editor's language, without its emoji picker (which is off) or the file blocks the server doesn't
- * offer (`fileBlocks`, from its config.php), each found by its name in every language the app speaks, the callout beside the quote, a table of contents and a link to a page, as a block or in the text, beside the divider, a due date with the check list, and a new database, inline, where the editor can make one.
+ * offer (`fileBlocks`, from its config.php), each found by its name in every language the app speaks, the callout beside the quote, a page break, a table of contents and a link to a page, as a block or in the text, beside the divider, a due date with the check list, and a new database, inline, where the editor can make one.
  */
 export function slashMenuItems(
   editor: Schema["BlockNoteEditor"],
@@ -67,6 +73,9 @@ export function slashMenuItems(
   };
   insertAfter(items, quote, callout);
   const divider = items.findIndex((item) => item.title === editor.dictionary.slash_menu.divider.title);
+  // BlockNote's own, which its default items leave out.
+  for (const item of getPageBreakSlashMenuItems(editor))
+    insertAfter(items, divider, withEveryLanguage({ ...item, group: items[divider]?.group }));
   insertAfter(items, divider, {
     title: t("editor.toc"),
     subtext: t("editor.tocText"),
@@ -189,6 +198,7 @@ const blockIcons: Partial<Record<keyof Dictionary["slash_menu"], Icon>> = {
   audio: IconMusic,
   file: IconFile,
   divider: IconSeparatorHorizontal,
+  page_break: IconPageBreak,
 };
 
 /** An item of the app's own, found by its title and aliases in every language. */

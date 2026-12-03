@@ -9,7 +9,7 @@ import type { MarkdownTable } from "./markdown";
 /**
  * Pages as a PDF: pdfmake's document definition, which pdfExport.ts hands to pdfmake on the device. Each page starts on
  * a sheet of its own (or after the one before, as its layout says), with its icon and its title, then its row
- * properties or its database's rows, then its blocks. Its paper, margins and scale are its layout's (PdfLayout). Headings and titles are the PDF's bookmarks, and a table of contents and links to pages that are in
+ * properties or its database's rows, then its blocks, a page break among them starting a new sheet. Its paper, margins and scale are its layout's (PdfLayout). Headings and titles are the PDF's bookmarks, and a table of contents and links to pages that are in
  * the PDF lead to them. Text is in Roboto (pdfmake's, Latin, Greek and Cyrillic), code in Courier; emoji have no font
  * here, so a page's icon is a picture (`assets.icon`), and other emoji are left out. Colours are BlockNote's light ones.
  */
@@ -245,14 +245,23 @@ function pageContent(page: PdfPage, context: Context): PdfNode[] {
 
 type BlockContext = Context & { page: PdfPage };
 
+/**
+ * Blocks one after the other. After a page break, what follows starts a new sheet; one with nothing after it is left
+ * out, so the next page starts a sheet of its own or follows on, as the layout says.
+ */
 function blocks(list: EditorBlock[], context: BlockContext): PdfNode[] {
   const nodes: PdfNode[] = [];
   let number = 0;
   let previous: string | null = null;
+  let breaking = false;
   for (const block of list) {
     number = block.type === "numberedListItem" ? (previous === "numberedListItem" ? number + 1 : start(block)) : 0;
-    const node = blockNode(block, context, number);
-    if (node !== null) nodes.push(node);
+    const node = block.type === "pageBreak" ? children(block, context) : blockNode(block, context, number);
+    if (block.type === "pageBreak") breaking = true;
+    if (node !== null) {
+      nodes.push(breaking ? { stack: [node], pageBreak: "before" } : node);
+      breaking = false;
+    }
     previous = block.type;
   }
   return nodes;

@@ -161,6 +161,9 @@ function blockToMarkdown(block: EditorBlock, options: MarkdownOptions, number: n
       return codeBlock(plainText(block.content), typeof block.props.language === "string" ? block.props.language : "");
     case "divider":
       return withChildren("---", children);
+    case "pageBreak":
+      // Markdown has no sheets: only for a PDF (pdf.ts).
+      return children === "" ? null : children;
     case "image":
     case "video":
     case "audio":

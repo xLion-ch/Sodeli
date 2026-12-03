@@ -48,3 +48,8 @@
     padding-inline: 32px;
   }
 }
+
+/* A page break: BlockNote's dotted line, in the theme's dimmed colour. An exported PDF starts a new sheet there. */
+.bn-container .bn-block-content[data-content-type="pageBreak"] > div {
+  border-top-color: var(--mantine-color-dimmed);
+}

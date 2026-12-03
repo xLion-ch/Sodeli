@@ -79,6 +79,9 @@ test("inserts blocks from the slash menu and by Markdown shortcuts", async ({ pa
   await slash("callout", "Callout");
   await page.keyboard.type("Remember this");
   await page.keyboard.press("Enter");
+  // A line here, a new sheet in a PDF.
+  await slash("page break", "Page Break");
+  await expect(page.locator('.bn-editor [data-content-type="pageBreak"]')).toBeVisible();
 
   // Markdown shortcuts.
   await page.keyboard.type("1. First");
@@ -96,6 +99,7 @@ test("inserts blocks from the slash menu and by Markdown shortcuts", async ({ pa
     .toEqual([
       "toggleListItem: Details",
       "callout: Remember this",
+      "pageBreak: ",
       "numberedListItem: First",
       "quote: Quoted",
       "divider: ",
