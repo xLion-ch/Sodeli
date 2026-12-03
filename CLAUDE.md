@@ -48,7 +48,8 @@ Run the checks of every side you changed before calling work done.
 
 - TypeScript, not JSDoc. Config in `config.php`; migrations as PHP files returning SQL.
 - Accounts by invitation; the first admin needs the install code. Login by password, with optional OTP or passkeys. Bearer tokens per device, stored as SHA-256.
-- The admin's backup needs a fresh confirmation, by password or passkey, which lasts 15 minutes past its last use on that device.
+- The admin's backup and reset links need a fresh confirmation, by password or passkey, which lasts 15 minutes past its last use on that device.
+- Forgotten passwords: the admin's reset link (a day, once), or where the server sends emails a code by email (an hour, five tries), never a link, which would name the server by the request's Host.
 - A new password, changed or reset, logs out the account's other devices; calendar passwords stay.
 - Wrong passwords count by address, by account and address, and by account with a high cap (20, 10, 200 in 15 minutes), so no stranger locks an account out; calendar passwords by address alone.
 - Sync: Sodeli's own operation log of records, a hybrid logical clock, latest stamp wins per field, fractional positions. Spaces are the unit of sync and sharing.

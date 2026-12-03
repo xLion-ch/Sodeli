@@ -8,11 +8,11 @@ final class SetupTest extends DatabaseTestCase
 {
     public function testIsNeededUntilTheAdminExists(): void
     {
-        self::assertSame(['needed' => true, 'configured' => true], self::json($this->request('GET', '/api/setup')));
+        self::assertSame(['needed' => true, 'configured' => true, 'resetByEmail' => false], self::json($this->request('GET', '/api/setup')));
 
         $this->setUpAdmin();
 
-        self::assertSame(['needed' => false, 'configured' => true], self::json($this->request('GET', '/api/setup')));
+        self::assertSame(['needed' => false, 'configured' => true, 'resetByEmail' => false], self::json($this->request('GET', '/api/setup')));
         self::assertFileDoesNotExist($this->root . '/var/install-code');
         self::assertSame([1], $this->column('SELECT is_admin FROM users'));
         self::assertCount(1, $this->column('SELECT id FROM devices'));
@@ -88,7 +88,7 @@ final class SetupTest extends DatabaseTestCase
         }
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 
-        self::assertSame(['needed' => true, 'configured' => true], self::json($this->request('GET', '/api/setup')));
+        self::assertSame(['needed' => true, 'configured' => true, 'resetByEmail' => false], self::json($this->request('GET', '/api/setup')));
         $this->setUpAdmin();
 
         self::assertSame([1], $this->column('SELECT is_admin FROM users'));

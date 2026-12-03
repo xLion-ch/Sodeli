@@ -13,6 +13,7 @@ import { PreferencesSection } from "./PreferencesSection";
 import { RemindersSection } from "./RemindersSection";
 import { ServerSection } from "./ServerSection";
 import { TwoFactorSection } from "./TwoFactorSection";
+import { UsersSection } from "./UsersSection";
 
 /** "/settings": the account's settings, one section after another. */
 export function Settings() {
@@ -33,6 +34,7 @@ export function Settings() {
         <FileTrashSection />
         <BackupSection />
         {session?.user.isAdmin && <InvitationsSection />}
+        {session?.user.isAdmin && <UsersSection />}
         {session?.user.isAdmin && <ServerSection />}
       </Stack>
     </Container>

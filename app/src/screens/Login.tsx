@@ -106,6 +106,9 @@ function PasswordStep({
             key={form.key("password")}
             {...form.getInputProps("password")}
           />
+          <Anchor component={Link} to="/reset" size="sm" ta="right">
+            {t("login.forgot")}
+          </Anchor>
           {error && (
             <Alert color="red" icon={<IconAlertCircle />}>
               {error}

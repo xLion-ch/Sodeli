@@ -128,6 +128,8 @@ export interface EncryptionState {
 export interface SetupStatus {
   needed: boolean;
   configured: boolean;
+  /** Whether it emails codes for forgotten passwords; missing on servers from before. */
+  resetByEmail?: boolean;
 }
 
 /** One check of what the webspace offers (Install\Requirements): an id the app names, how it went, what was found. */
@@ -526,6 +528,15 @@ export const api = {
   createInvitation: (note: string, email = "") =>
     request<{ id: number; url: string; emailed: boolean }>("POST", "invitations", { note, email }),
   deleteInvitation: (id: number) => request<void>("DELETE", `invitations/${id}`),
+  resetStatus: (token: string, signal?: AbortSignal) =>
+    request<{ name: string; email: string }>("GET", `reset/${encodeURIComponent(token)}`, undefined, signal),
+  resetWithLink: (token: string, password: string) =>
+    request<void>("POST", `reset/${encodeURIComponent(token)}`, { password }),
+  requestResetCode: (email: string) => request<void>("POST", "auth/reset", { email }),
+  resetWithCode: (input: { email: string; code: string; password: string }) =>
+    request<void>("POST", "auth/reset/code", input),
+  resetLink: (userId: number) =>
+    request<{ url: string; expiresAt: string }>("POST", `admin/users/${userId}/reset-link`),
   joinStatus: (token: string, signal?: AbortSignal) =>
     request<{ invitedBy: string }>("GET", `join/${encodeURIComponent(token)}`, undefined, signal),
   join: (token: string, input: { email: string; name: string; password: string; deviceName: string }) =>

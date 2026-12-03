@@ -35,6 +35,23 @@ const en = {
   "login.submit": "Log in",
   "login.passwordMissing": "Enter your password.",
   "login.wrong": "The email address or the password is wrong.",
+  "login.forgot": "Forgot your password?",
+  "reset.title": "A new password",
+  "reset.emailText":
+    "Enter your account's email address. If there's an account with it here, it gets an email with a code that sets a new password.",
+  "reset.send": "Send the code",
+  "reset.codeText":
+    "If {email} has an account here, an email with a code is on its way. Enter it within an hour, with your new password. Every device of the account is logged out then.",
+  "reset.code": "Code from the email",
+  "reset.codeWrong": "This code isn't right, or it expired. Send a new one if need be.",
+  "reset.again": "Send a new code",
+  "reset.submit": "Set the new password",
+  "reset.done": "The new password is set, and every device of the account is logged out. Log in with it.",
+  "reset.noMail": "This server sends no emails. Ask its admin for a link that sets a new password.",
+  "reset.back": "Back to the login",
+  "reset.toLogin": "To the login",
+  "reset.linkText": "Set a new password for {name} ({email}). Every device of the account is logged out then.",
+  "reset.linkInvalid": "This link was used, replaced, or has expired. Ask the admin for a new one.",
   "auth.logout": "Log out",
   "shell.toggleSidebar": "Show or hide the sidebar",
   "tabs.label": "Open pages",
@@ -423,6 +440,14 @@ const en = {
   "common.copy": "Copy",
   "common.copied": "Copied",
   "invitations.title": "Invitations",
+  "users.title": "Accounts",
+  "users.text":
+    "Everyone with an account on this server. For someone who forgot their password, a reset link sets a new one.",
+  "users.you": "{name} (you)",
+  "users.resetLink": "Reset link",
+  "users.resetLinkMade": "A new password for {name}",
+  "users.resetLinkText":
+    "This link sets a new password for {name}, once, within a day, and logs out every device of the account. Give it to them alone: whoever has it gets into the account.",
   "invitations.text": "An invitation is a link that creates one account on this server. It works once, for 7 days.",
   "invitations.note": "For whom (optional)",
   "invitations.notePlaceholder": "Only you see this",
@@ -1032,6 +1057,25 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "login.submit": "Anmelden",
     "login.passwordMissing": "Gib dein Passwort ein.",
     "login.wrong": "Die E-Mail-Adresse oder das Passwort stimmt nicht.",
+    "login.forgot": "Passwort vergessen?",
+    "reset.title": "Ein neues Passwort",
+    "reset.emailText":
+      "Gib die E-Mail-Adresse deines Kontos ein. Gibt es hier ein Konto damit, erhält es eine E-Mail mit einem Code, der ein neues Passwort setzt.",
+    "reset.send": "Code senden",
+    "reset.codeText":
+      "Hat {email} hier ein Konto, ist eine E-Mail mit einem Code unterwegs. Gib ihn innert einer Stunde ein, mit deinem neuen Passwort. Alle Geräte des Kontos werden dann abgemeldet.",
+    "reset.code": "Code aus der E-Mail",
+    "reset.codeWrong": "Dieser Code stimmt nicht, oder er ist abgelaufen. Sende wenn nötig einen neuen.",
+    "reset.again": "Neuen Code senden",
+    "reset.submit": "Neues Passwort setzen",
+    "reset.done": "Das neue Passwort ist gesetzt, und alle Geräte des Kontos sind abgemeldet. Melde dich damit an.",
+    "reset.noMail":
+      "Dieser Server verschickt keine E-Mails. Bitte seinen Administrator um einen Link, der ein neues Passwort setzt.",
+    "reset.back": "Zurück zur Anmeldung",
+    "reset.toLogin": "Zur Anmeldung",
+    "reset.linkText": "Setze ein neues Passwort für {name} ({email}). Alle Geräte des Kontos werden dann abgemeldet.",
+    "reset.linkInvalid":
+      "Dieser Link wurde verwendet, ersetzt oder ist abgelaufen. Bitte den Administrator um einen neuen.",
     "auth.logout": "Abmelden",
     "shell.toggleSidebar": "Seitenleiste ein- oder ausblenden",
     "tabs.label": "Offene Seiten",
@@ -1435,6 +1479,14 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "common.copy": "Kopieren",
     "common.copied": "Kopiert",
     "invitations.title": "Einladungen",
+    "users.title": "Konten",
+    "users.text":
+      "Alle mit einem Konto auf diesem Server. Für jemanden, der sein Passwort vergessen hat, setzt ein Link ein neues.",
+    "users.you": "{name} (du)",
+    "users.resetLink": "Link für neues Passwort",
+    "users.resetLinkMade": "Ein neues Passwort für {name}",
+    "users.resetLinkText":
+      "Dieser Link setzt ein neues Passwort für {name}, einmal, innert eines Tages, und meldet alle Geräte des Kontos ab. Gib ihn nur dieser Person: Wer ihn hat, kommt ins Konto.",
     "invitations.text":
       "Eine Einladung ist ein Link, mit dem sich ein Konto auf diesem Server erstellen lässt. Er funktioniert einmal, während 7 Tagen.",
     "invitations.note": "Für wen (optional)",
@@ -2064,6 +2116,26 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "login.submit": "Se connecter",
     "login.passwordMissing": "Saisissez votre mot de passe.",
     "login.wrong": "L'adresse e-mail ou le mot de passe est incorrect.",
+    "login.forgot": "Mot de passe oublié ?",
+    "reset.title": "Un nouveau mot de passe",
+    "reset.emailText":
+      "Saisissez l'adresse e-mail de votre compte. S'il y a un compte avec elle ici, il reçoit un e-mail avec un code qui définit un nouveau mot de passe.",
+    "reset.send": "Envoyer le code",
+    "reset.codeText":
+      "Si {email} a un compte ici, un e-mail avec un code est en route. Saisissez-le d'ici une heure, avec votre nouveau mot de passe. Tous les appareils du compte sont alors déconnectés.",
+    "reset.code": "Code de l'e-mail",
+    "reset.codeWrong": "Ce code n'est pas le bon, ou il a expiré. Envoyez-en un nouveau si besoin.",
+    "reset.again": "Envoyer un nouveau code",
+    "reset.submit": "Définir le nouveau mot de passe",
+    "reset.done":
+      "Le nouveau mot de passe est défini, et tous les appareils du compte sont déconnectés. Connectez-vous avec.",
+    "reset.noMail":
+      "Ce serveur n'envoie pas d'e-mails. Demandez à son administrateur un lien qui définit un nouveau mot de passe.",
+    "reset.back": "Retour à la connexion",
+    "reset.toLogin": "Vers la connexion",
+    "reset.linkText":
+      "Définissez un nouveau mot de passe pour {name} ({email}). Tous les appareils du compte sont alors déconnectés.",
+    "reset.linkInvalid": "Ce lien a été utilisé, remplacé, ou a expiré. Demandez-en un nouveau à l'administrateur.",
     "auth.logout": "Se déconnecter",
     "shell.toggleSidebar": "Afficher ou masquer la barre latérale",
     "tabs.label": "Pages ouvertes",
@@ -2466,6 +2538,14 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "common.copy": "Copier",
     "common.copied": "Copié",
     "invitations.title": "Invitations",
+    "users.title": "Comptes",
+    "users.text":
+      "Toutes les personnes ayant un compte sur ce serveur. Pour qui a oublié son mot de passe, un lien en définit un nouveau.",
+    "users.you": "{name} (vous)",
+    "users.resetLink": "Lien de réinitialisation",
+    "users.resetLinkMade": "Un nouveau mot de passe pour {name}",
+    "users.resetLinkText":
+      "Ce lien définit un nouveau mot de passe pour {name}, une fois, d'ici un jour, et déconnecte tous les appareils du compte. Ne le donnez qu'à cette personne : qui l'a entre dans le compte.",
     "invitations.text":
       "Une invitation est un lien qui crée un compte sur ce serveur. Il fonctionne une seule fois, pendant 7 jours.",
     "invitations.note": "Pour qui (facultatif)",
@@ -3095,6 +3175,26 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "login.submit": "Accedi",
     "login.passwordMissing": "Inserisci la password.",
     "login.wrong": "L'indirizzo e-mail o la password non sono corretti.",
+    "login.forgot": "Password dimenticata?",
+    "reset.title": "Una nuova password",
+    "reset.emailText":
+      "Inserisci l'indirizzo e-mail del tuo account. Se qui c'è un account con questo indirizzo, riceve un'e-mail con un codice che imposta una nuova password.",
+    "reset.send": "Invia il codice",
+    "reset.codeText":
+      "Se {email} ha un account qui, è in arrivo un'e-mail con un codice. Inseriscilo entro un'ora, con la tua nuova password. Tutti i dispositivi dell'account vengono poi disconnessi.",
+    "reset.code": "Codice dell'e-mail",
+    "reset.codeWrong": "Questo codice non è giusto, o è scaduto. Se serve, inviane uno nuovo.",
+    "reset.again": "Invia un nuovo codice",
+    "reset.submit": "Imposta la nuova password",
+    "reset.done":
+      "La nuova password è impostata, e tutti i dispositivi dell'account sono disconnessi. Accedi con essa.",
+    "reset.noMail":
+      "Questo server non invia e-mail. Chiedi al suo amministratore un link che imposta una nuova password.",
+    "reset.back": "Torna all'accesso",
+    "reset.toLogin": "All'accesso",
+    "reset.linkText":
+      "Imposta una nuova password per {name} ({email}). Tutti i dispositivi dell'account vengono poi disconnessi.",
+    "reset.linkInvalid": "Questo link è stato usato, sostituito o è scaduto. Chiedine uno nuovo all'amministratore.",
     "auth.logout": "Esci",
     "shell.toggleSidebar": "Mostra o nascondi la barra laterale",
     "tabs.label": "Pagine aperte",
@@ -3495,6 +3595,14 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "common.copy": "Copia",
     "common.copied": "Copiato",
     "invitations.title": "Inviti",
+    "users.title": "Account",
+    "users.text":
+      "Tutti quelli con un account su questo server. Per chi ha dimenticato la password, un link ne imposta una nuova.",
+    "users.you": "{name} (tu)",
+    "users.resetLink": "Link di ripristino",
+    "users.resetLinkMade": "Una nuova password per {name}",
+    "users.resetLinkText":
+      "Questo link imposta una nuova password per {name}, una volta, entro un giorno, e disconnette tutti i dispositivi dell'account. Dallo solo a questa persona: chi ce l'ha entra nell'account.",
     "invitations.text":
       "Un invito è un link che crea un account su questo server. Funziona una sola volta, per 7 giorni.",
     "invitations.note": "Per chi (facoltativo)",

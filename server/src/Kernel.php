@@ -52,6 +52,10 @@ use Sodeli\Http\Action\PasskeysAction;
 use Sodeli\Http\Action\PasswordAction;
 use Sodeli\Http\Action\PushSubscriptionAction;
 use Sodeli\Http\Action\RecordsAction;
+use Sodeli\Http\Action\ResetAction;
+use Sodeli\Http\Action\ResetCodeAction;
+use Sodeli\Http\Action\ResetLinkAction;
+use Sodeli\Http\Action\ResetRequestAction;
 use Sodeli\Http\Action\RestoreAction;
 use Sodeli\Http\Action\ServerAction;
 use Sodeli\Http\Action\ServiceWorkerAction;
@@ -133,6 +137,9 @@ final class Kernel
             $api->post('/auth/login/code', LoginCodeAction::class);
             $api->post('/auth/passkey[/{step:options}]', PasskeyLoginAction::class);
             $api->post('/auth/handoff', HandoffAction::class);
+            $api->post('/auth/reset', ResetRequestAction::class);
+            $api->post('/auth/reset/code', ResetCodeAction::class);
+            $api->map(['GET', 'POST'], '/reset/{token}', ResetAction::class);
             $api->get('/join/{token}', JoinStatusAction::class);
             $api->post('/join/{token}', JoinAction::class);
             $api->get('/shared/{token}[/files/{file}]', SharedAction::class);
@@ -182,6 +189,7 @@ final class Kernel
                     $admin->get('/invitations', InvitationsAction::class);
                     $admin->post('/invitations', CreateInvitationAction::class);
                     $admin->delete('/invitations/{id:[0-9]+}', DeleteInvitationAction::class);
+                    $admin->post('/admin/users/{id:[0-9]+}/reset-link', ResetLinkAction::class);
                     $admin->get('/admin/backup', BackupAction::class);
                     $admin->get('/admin/backup/tables/{table}', BackupAction::class);
                     $admin->get('/admin/backup/files/{space}/{file}', BackupAction::class);

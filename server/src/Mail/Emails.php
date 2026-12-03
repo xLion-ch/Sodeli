@@ -22,6 +22,8 @@ final class Emails
             'sealedReminder.body' => "A task is due. Its page is encrypted, so this email can't say which:\n{url}\n\nYou get reminders by email as Sodeli's settings say (Reminders).\n",
             'update.subject' => 'Sodeli {version} is out',
             'update.body' => "Hello {recipient}\n\nSodeli {version} is out; {server} runs {running}. What's new:\n{notes}\n\nInstall it in the settings (Server):\n{url}\n\nYou get this email as an administrator, once per version.\n",
+            'reset.subject' => 'Your code for a new Sodeli password',
+            'reset.body' => "Hello {recipient}\n\nSomeone, hopefully you, asked for a new password for your Sodeli account. Type this code where you asked, within {minutes} minutes:\n\n{code}\n\nIf it wasn't you, ignore this email: your password stays as it is.\n",
             'role.owner' => 'an owner',
             'role.editor' => 'an editor',
             'role.reader' => 'a reader',
@@ -38,6 +40,8 @@ final class Emails
             'sealedReminder.body' => "Eine Aufgabe ist fällig. Ihre Seite ist verschlüsselt, darum kann diese E-Mail nicht sagen, welche:\n{url}\n\nDu erhältst Erinnerungen per E-Mail, wie es in Sodelis Einstellungen steht (Erinnerungen).\n",
             'update.subject' => 'Sodeli {version} ist da',
             'update.body' => "Hallo {recipient}\n\nSodeli {version} ist da; auf {server} läuft {running}. Was neu ist:\n{notes}\n\nInstalliere es in den Einstellungen (Server):\n{url}\n\nDu erhältst diese E-Mail als Administrator, einmal pro Version.\n",
+            'reset.subject' => 'Dein Code für ein neues Sodeli-Passwort',
+            'reset.body' => "Hallo {recipient}\n\nJemand, hoffentlich du, hat ein neues Passwort für dein Sodeli-Konto verlangt. Gib diesen Code innert {minutes} Minuten dort ein, wo du es verlangt hast:\n\n{code}\n\nWarst du es nicht, ignoriere diese E-Mail: Dein Passwort bleibt, wie es ist.\n",
             'role.owner' => 'Besitzer',
             'role.editor' => 'Bearbeiter',
             'role.reader' => 'Leser',
@@ -54,6 +58,8 @@ final class Emails
             'sealedReminder.body' => "Une tâche arrive à échéance. Sa page est chiffrée, cet e-mail ne peut donc pas dire laquelle :\n{url}\n\nVous recevez des rappels par e-mail selon les réglages de Sodeli (Rappels).\n",
             'update.subject' => 'Sodeli {version} est disponible',
             'update.body' => "Bonjour {recipient}\n\nSodeli {version} est disponible ; {server} utilise {running}. Les nouveautés :\n{notes}\n\nInstallez-le dans les réglages (Serveur) :\n{url}\n\nVous recevez cet e-mail en tant qu'administrateur, une fois par version.\n",
+            'reset.subject' => 'Votre code pour un nouveau mot de passe Sodeli',
+            'reset.body' => "Bonjour {recipient}\n\nQuelqu'un, vous espérons-le, a demandé un nouveau mot de passe pour votre compte Sodeli. Saisissez ce code là où vous l'avez demandé, d'ici {minutes} minutes :\n\n{code}\n\nSi ce n'était pas vous, ignorez cet e-mail : votre mot de passe reste tel quel.\n",
             'role.owner' => 'propriétaire',
             'role.editor' => 'éditeur',
             'role.reader' => 'lecteur',
@@ -70,6 +76,8 @@ final class Emails
             'sealedReminder.body' => "Un'attività è in scadenza. La sua pagina è cifrata, perciò questa e-mail non può dire quale:\n{url}\n\nRicevi i promemoria per e-mail come dicono le impostazioni di Sodeli (Promemoria).\n",
             'update.subject' => 'Sodeli {version} è disponibile',
             'update.body' => "Ciao {recipient}\n\nSodeli {version} è disponibile; {server} usa {running}. Le novità:\n{notes}\n\nInstallalo nelle impostazioni (Server):\n{url}\n\nRicevi questa e-mail come amministratore, una volta per versione.\n",
+            'reset.subject' => 'Il tuo codice per una nuova password di Sodeli',
+            'reset.body' => "Ciao {recipient}\n\nQualcuno, speriamo tu, ha chiesto una nuova password per il tuo account Sodeli. Inserisci questo codice dove l'hai chiesta, entro {minutes} minuti:\n\n{code}\n\nSe non sei stato tu, ignora questa e-mail: la tua password resta com'è.\n",
             'role.owner' => 'proprietario',
             'role.editor' => 'editor',
             'role.reader' => 'lettore',
@@ -122,6 +130,17 @@ final class Emails
         $values = ['recipient' => $recipient, 'version' => $version, 'running' => $running, 'server' => $server, 'notes' => $notes, 'url' => $url];
 
         return new Message($to, $recipient, self::text($language, 'update.subject', $values), self::text($language, 'update.body', $values));
+    }
+
+    /**
+     * A code for a new password, which its owner types where they asked, within `$minutes`. No link: it would name the
+     * server by the request's Host, which whoever asks chooses.
+     */
+    public static function passwordReset(string $language, string $to, string $recipient, string $code, int $minutes): Message
+    {
+        $values = ['recipient' => $recipient, 'code' => $code, 'minutes' => (string) $minutes];
+
+        return new Message($to, $recipient, self::text($language, 'reset.subject', $values), self::text($language, 'reset.body', $values));
     }
 
     /** @return array<string, array<string, string>> every text, by language, for the tests */

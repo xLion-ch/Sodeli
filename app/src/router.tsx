@@ -3,12 +3,14 @@ import { api, ApiError } from "./api/client";
 import { getSession } from "./auth/session";
 import { desktop, needsServer } from "./desktop";
 import { DesktopLogin } from "./screens/DesktopLogin";
+import { ForgotPassword } from "./screens/ForgotPassword";
 import { Home } from "./screens/Home";
 import { Join } from "./screens/Join";
 import { LoggedIn } from "./screens/LoggedIn";
 import { Login } from "./screens/Login";
 import { NotFound } from "./screens/NotFound";
 import { PageScreen } from "./screens/PageScreen";
+import { ResetPassword } from "./screens/ResetPassword";
 import { Server } from "./screens/Server";
 import { Settings } from "./screens/settings/Settings";
 import { Setup } from "./screens/Setup";
@@ -88,6 +90,37 @@ const joinRoute = createRoute({
   component: Join,
 });
 
+/** A forgotten password: a code by email where the server sends them, else the admin's reset link. */
+const forgotRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset",
+  beforeLoad: async () => {
+    if (getSession()) throw redirect({ to: "/" });
+    if (await needsServer()) throw redirect({ to: "/server" });
+  },
+  // Whether the server emails codes, or null when it can't be reached.
+  loader: async () => {
+    const status = await api.setupStatus().catch(() => null);
+    return status === null ? null : { byEmail: status.resetByEmail === true };
+  },
+  component: ForgotPassword,
+});
+
+/** The admin's reset link: a new password for one account. */
+const resetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset/$token",
+  loader: async ({ params, abortController }) => {
+    try {
+      const account = await api.resetStatus(params.token, abortController.signal);
+      return { kind: "open", ...account } as const;
+    } catch (error) {
+      return error instanceof ApiError ? ({ kind: "invalid" } as const) : ({ kind: "offline" } as const);
+    }
+  },
+  component: ResetPassword,
+});
+
 /** In the browser: a passkey login for the desktop app, which opens it. */
 const desktopLoginRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -151,6 +184,8 @@ const routeTree = rootRoute.addChildren([
   loggedInRoute.addChildren([homeRoute, pageRoute, settingsRoute, tasksRoute]),
   loginRoute,
   joinRoute,
+  forgotRoute,
+  resetRoute,
   desktopLoginRoute,
   serverRoute,
   setupRoute,
