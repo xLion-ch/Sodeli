@@ -2,7 +2,7 @@ import { Badge, Group, Highlight, Kbd, Modal, NavLink, Stack, Text, UnstyledButt
 import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
 import { IconSearch } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { format } from "../shortcuts/keys";
 import { apple, useShortcut } from "../shortcuts/useShortcut";
@@ -17,7 +17,8 @@ import { SearchInput } from "./SearchInput";
 /**
  * Search, in the sidebar and with Mod+K (Cmd+K on Apple's systems, Ctrl+K elsewhere): the pages of every space on
  * this device whose title or text has every word typed, found in the local store, so it works offline. Arrows choose a
- * result, Enter opens it. Home has the same search on the page itself (SearchPanel, `inline`).
+ * result, Enter opens it. Home has the same search on the page itself (SearchPanel, `inline`), where Mod+K goes to its
+ * field instead.
  */
 export function Search() {
   const [opened, { open, close }] = useDisclosure();
@@ -54,6 +55,16 @@ export function SearchPanel({ onDone, inline = false }: { onDone?: () => void; i
   const [results, setResults] = useState<{ query: string; found: SearchResult[] }>({ query: "", found: [] });
   const [selected, setSelected] = useState(0);
   const spaces = useLocalQuery(listSpaces, []);
+  const input = useRef<HTMLInputElement>(null);
+  // On Home, Mod+K comes here rather than to the dialog, the same search: the page's shortcut wins over the shell's.
+  useShortcut(
+    "search",
+    () => {
+      input.current?.focus();
+      input.current?.select();
+    },
+    inline,
+  );
 
   useEffect(() => {
     if (!spaces) return;
@@ -95,6 +106,7 @@ export function SearchPanel({ onDone, inline = false }: { onDone?: () => void; i
   return (
     <Stack gap={0}>
       <SearchInput
+        ref={input}
         size="md"
         variant={inline ? "default" : "unstyled"}
         px={inline ? 0 : "md"}

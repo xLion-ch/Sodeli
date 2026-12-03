@@ -55,3 +55,17 @@ test("searches titles and text on the device, offline too", async ({ page }) => 
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByRole("textbox", { name: "Search" })).toBeFocused();
 });
+
+test("on Home, the keyboard shortcut goes to Home's own search, not to the dialog", async ({ page }) => {
+  await setUpAdmin(page);
+  await newPage(page, "Recipes", "Leek soup");
+  await page.waitForTimeout(500);
+  await page.goto("/");
+  await expect(page.getByText("Welcome, Ada")).toBeVisible();
+
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByRole("main").getByRole("textbox", { name: "Search" })).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.type("leek");
+  await expect(page.getByRole("listbox", { name: "Results" }).getByRole("option")).toContainText("Recipes");
+});
