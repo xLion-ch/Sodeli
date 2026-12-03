@@ -88,8 +88,11 @@ async function downloadFile(space: string, id: string): Promise<{ blob: Blob; ty
   return openFile(getKeys(), space, id, await download(filePath(space, id)));
 }
 
-async function download(path: string): Promise<{ blob: Blob; type: string; name: string }> {
-  const response = await send("GET", path, { headers: { Accept: "*/*" } });
+async function download(
+  path: string,
+  headers: Record<string, string> = {},
+): Promise<{ blob: Blob; type: string; name: string }> {
+  const response = await send("GET", path, { headers: { ...headers, Accept: "*/*" } });
   const type = response.headers.get("X-File-Type") || "application/octet-stream";
   let name = "file";
   try {
@@ -98,6 +101,21 @@ async function download(path: string): Promise<{ blob: Blob; type: string; name:
     // Not percent-encoded as it should be: the default.
   }
   return { blob: await response.blob(), type, name };
+}
+
+/** A link as the app opens it: its token, and the unlock its password gave, where it asks for one (SharedScreen). */
+export interface LinkKey {
+  token: string;
+  unlock: string | null;
+}
+
+function linkPath(link: LinkKey, rest = ""): string {
+  return `shared/${encodeURIComponent(link.token)}${rest}`;
+}
+
+/** The unlock goes in a header, never into the address, where it would end up in logs (LinkAccess.php). */
+function linkHeaders(link: LinkKey): Record<string, string> {
+  return link.unlock ? { "X-Link-Unlock": link.unlock } : {};
 }
 
 function filePath(space: string, id: string): string {
@@ -236,6 +254,22 @@ export interface ShareLink {
   createdBy: string | null;
   /** Whether whoever has it edits the pages too, not only sees them. */
   editable: boolean;
+  /** When it ends, ISO 8601, or null for never; missing below API level 3 (LINK_OPTIONS_API). */
+  expiresAt?: string | null;
+  /** Whether it asks for a password first; missing below API level 3. */
+  protected?: boolean;
+}
+
+/** The API level (Api::LEVEL) from which links end at a time and ask for a password, and can be changed. */
+export const LINK_OPTIONS_API = 3;
+
+/** The shortest password a link takes (ShareLinksAction::MIN_PASSWORD). */
+export const LINK_PASSWORD_MIN = 8;
+
+/** A link's end and password as they're set: an end in milliseconds since 1970, or null for never; a password, or null for none. */
+export interface LinkOptions {
+  expiresAt?: number | null;
+  password?: string | null;
 }
 
 /** What a link shows: a page and its subpages, as records of its space (GET /api/shared/{token}). */
@@ -461,27 +495,47 @@ export const api = {
       undefined,
       signal,
     ),
-  createLink: (space: string, page: string, editable = false) =>
-    request<{ id: number; url: string }>("POST", `spaces/${encodeURIComponent(space)}/links`, { page, editable }),
+  /** A new link; `options` only from LINK_OPTIONS_API on, since older servers would make it without them. */
+  createLink: (space: string, page: string, editable = false, options: LinkOptions = {}) =>
+    request<{ id: number; url: string }>("POST", `spaces/${encodeURIComponent(space)}/links`, {
+      page,
+      editable,
+      ...options,
+    }),
+  /** Changes what `changes` names of a link, from LINK_OPTIONS_API on. A new password, or none, ends every unlock. */
+  updateLink: (space: string, id: number, changes: LinkOptions) =>
+    request<void>("PUT", `spaces/${encodeURIComponent(space)}/links/${id}`, changes),
   deleteLink: (space: string, id: number) => request<void>("DELETE", `spaces/${encodeURIComponent(space)}/links/${id}`),
-  shared: (token: string, signal?: AbortSignal) =>
-    request<Shared>("GET", `shared/${encodeURIComponent(token)}`, undefined, signal),
-  sharedFile: (token: string, id: string) =>
-    download(`shared/${encodeURIComponent(token)}/files/${encodeURIComponent(id)}`),
-  sharedRecords: (token: string) =>
+  shared: (link: LinkKey, signal?: AbortSignal) =>
+    request<Shared>("GET", linkPath(link), undefined, signal, linkHeaders(link)),
+  /** A link's password: an unlock for 30 days, or until the link ends (403 "wrong-password" for another). */
+  unlockShared: (token: string, password: string) =>
+    request<{ unlock: string; expiresAt: string }>("POST", linkPath({ token, unlock: null }, "/unlock"), { password }),
+  sharedFile: (link: LinkKey, id: string) =>
+    download(linkPath(link, `/files/${encodeURIComponent(id)}`), linkHeaders(link)),
+  sharedRecords: (link: LinkKey) =>
     request<{
       records: { id: string; type: string; fields: Record<string, unknown>; stamps: Record<string, string> }[];
       next: string | null;
       cursor?: number;
       now: number;
-    }>("GET", `shared/${encodeURIComponent(token)}/records`),
-  sharedChanges: (token: string, after: number) =>
+    }>("GET", linkPath(link, "/records"), undefined, undefined, linkHeaders(link)),
+  sharedChanges: (link: LinkKey, after: number) =>
     request<{ changes: WireChange[]; cursor: number; more: boolean; now: number; reset?: boolean }>(
       "GET",
-      `shared/${encodeURIComponent(token)}/changes?after=${after}`,
+      linkPath(link, `/changes?after=${after}`),
+      undefined,
+      undefined,
+      linkHeaders(link),
     ),
-  pushShared: (token: string, changes: WireChange[]) =>
-    request<{ stored: number; now: number }>("POST", `shared/${encodeURIComponent(token)}/changes`, { changes }),
+  pushShared: (link: LinkKey, changes: WireChange[]) =>
+    request<{ stored: number; now: number }>(
+      "POST",
+      linkPath(link, "/changes"),
+      { changes },
+      undefined,
+      linkHeaders(link),
+    ),
   allVersions: (space: string, after: string | null) =>
     request<{ versions: BackupVersion[]; next: string | null }>(
       "GET",

@@ -9,7 +9,7 @@ namespace Sodeli\Backup;
  * ZIP with the files' contents, and which a restore puts back into an empty server of the same schema, in the same
  * order. Nothing on the server runs long: the app does the work, a page at a time.
  *
- * What's passing isn't kept: failed attempts, login tickets, passkey challenges and handoff codes.
+ * What's passing isn't kept: failed attempts, login tickets, passkey challenges, handoff codes and links' unlocks.
  */
 final readonly class ServerBackup
 {

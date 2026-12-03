@@ -90,6 +90,18 @@ final readonly class Input
         return $value;
     }
 
+    /** Whether the body has the field at all, null or not: for what a request changes only where it names it. */
+    public function has(string $field): bool
+    {
+        return array_key_exists($field, $this->values);
+    }
+
+    /** A whole number of at least 1, or null where the field is null or missing. */
+    public function nullableInt(string $field): ?int
+    {
+        return ($this->values[$field] ?? null) === null ? null : $this->int($field);
+    }
+
     /** A nested object, read the same way. Its fields' errors name them as "field.inner". */
     public function object(string $field): self
     {

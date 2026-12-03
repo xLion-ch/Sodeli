@@ -4,22 +4,27 @@ import {
   Badge,
   Box,
   Burger,
+  Button,
   Center,
   Container,
   Group,
   Loader,
   NavLink,
+  PasswordInput,
   ScrollArea,
   Stack,
   Text,
   ThemeIcon,
   Title,
 } from "@mantine/core";
+import { useForm } from "@mantine/form";
 import { useDisclosure } from "@mantine/hooks";
-import { IconLinkOff, IconNotebook, IconWifiOff } from "@tabler/icons-react";
+import { IconAlertCircle, IconLinkOff, IconLock, IconNotebook, IconWifiOff } from "@tabler/icons-react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { api, ApiError, type Shared } from "../api/client";
+import { api, ApiError, type LinkKey, type Shared } from "../api/client";
+import { AuthCard } from "../components/AuthCard";
+import { formError } from "../components/formErrors";
 import { TitleIcon } from "../components/TitleIcon";
 import { PageIcon } from "../components/PageIcon";
 import { pageTitle } from "../components/pageTitle";
@@ -30,6 +35,7 @@ import { PageEditor } from "../editor/PageEditor";
 import { t } from "../i18n";
 import { deleteDatabase } from "../store/db";
 import { linkServer } from "../store/linkServer";
+import { forgetUnlock, savedUnlock, saveUnlock } from "../store/linkUnlocks";
 import { listPages, type PageNode, pageTree, withoutRows } from "../store/pages";
 import { LocalStore } from "../store/store";
 import { Syncer } from "../store/syncer";
@@ -42,17 +48,21 @@ type State =
   | { kind: "loading" }
   | { kind: "missing" }
   | { kind: "offline" }
-  | { kind: "open"; store: LocalStore; syncer: Syncer; shared: Shared };
+  | { kind: "locked" }
+  | { kind: "open"; store: LocalStore; syncer: Syncer; shared: Shared; link: LinkKey };
 
 /**
  * A link's pages, for anyone who has it, without a login: the page and its subpages as the server has them now. They
  * go into a local store of their own, for as long as the link is open, so that the same components show them as show
  * the account's pages. A read-only link's are only shown; an editable one's are edited as the account's are, and
- * synced through the link (linkServer), its edits pushed before the store goes as the link closes.
+ * synced through the link (linkServer), its edits pushed before the store goes as the link closes. A link that asks
+ * for a password asks for it first, and the unlock it gives is kept for its 30 days (linkUnlocks).
  */
 export function SharedScreen() {
   const { token } = useParams({ from: "/shared/$token" });
   const [state, setState] = useState<State>({ kind: "loading" });
+  // Counts up to open the link again, once its password was typed.
+  const [unlocks, setUnlocks] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -61,12 +71,19 @@ export function SharedScreen() {
     let store: LocalStore | null = null;
     let syncer: Syncer | null = null;
     let editing = false;
+    const link: LinkKey = { token, unlock: savedUnlock(token) };
     void (async () => {
       let shared: Shared;
       try {
-        shared = await api.shared(token, controller.signal);
+        shared = await api.shared(link, controller.signal);
       } catch (error) {
-        if (!controller.signal.aborted) setState({ kind: error instanceof ApiError ? "missing" : "offline" });
+        if (controller.signal.aborted) return;
+        if (error instanceof ApiError && error.code === "locked") {
+          forgetUnlock(token);
+          setState({ kind: "locked" });
+        } else {
+          setState({ kind: error instanceof ApiError ? "missing" : "offline" });
+        }
         return;
       }
       await deleteDatabase(name).catch(() => {});
@@ -74,11 +91,11 @@ export function SharedScreen() {
       store = await LocalStore.openNamed(name);
       await store.applyRecords(shared.space, shared.records);
       if (controller.signal.aborted) return;
-      syncer = new Syncer(store, linkServer(token, shared.space, shared.editable));
+      syncer = new Syncer(store, linkServer(link, shared.space, shared.editable));
       // A read-only link's pages are as they were fetched: only an editable one's sync.
       editing = shared.editable;
       if (editing) syncer.start();
-      setState({ kind: "open", store, syncer, shared });
+      setState({ kind: "open", store, syncer, shared, link });
     })();
     // Edits not on the server yet would go with the tab: the browser asks first.
     const leaving = (event: BeforeUnloadEvent) => {
@@ -100,14 +117,15 @@ export function SharedScreen() {
         });
       }
     };
-  }, [token]);
+  }, [token, unlocks]);
 
+  const link = state.kind === "open" ? state.link : null;
   const viewing = useMemo<Viewing>(
     () => ({
       pageRoute: (_space, page) => ({ to: "/shared/$token/$page", params: { token, page } }),
-      files: { downloadFile: (_space, id) => api.sharedFile(token, id) },
+      files: { downloadFile: (_space, id) => api.sharedFile(link ?? { token, unlock: null }, id) },
     }),
-    [token],
+    [token, link],
   );
 
   switch (state.kind) {
@@ -131,6 +149,8 @@ export function SharedScreen() {
           </Alert>
         </Center>
       );
+    case "locked":
+      return <LinkPassword token={token} onUnlocked={() => setUnlocks((count) => count + 1)} />;
     case "open":
       return (
         <StoreContext value={state}>
@@ -140,6 +160,54 @@ export function SharedScreen() {
         </StoreContext>
       );
   }
+}
+
+/** A link's password, which opens it in this browser for 30 days. */
+function LinkPassword({ token, onUnlocked }: { token: string; onUnlocked: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const form = useForm({ mode: "uncontrolled", initialValues: { password: "" } });
+
+  const submit = form.onSubmit(async ({ password }) => {
+    setError(null);
+    try {
+      const { unlock, expiresAt } = await api.unlockShared(token, password);
+      saveUnlock(token, unlock, expiresAt);
+      onUnlocked();
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.code === "wrong-password") {
+        form.setFieldError("password", t("shared.wrongPassword"));
+      } else if (caught instanceof ApiError && caught.status === 404) {
+        setError(t("shared.missing"));
+      } else {
+        setError(formError(caught).message);
+      }
+    }
+  });
+
+  return (
+    <AuthCard title={t("shared.lockedTitle")} text={t("shared.lockedText")}>
+      <form onSubmit={submit}>
+        <Stack gap="sm">
+          <PasswordInput
+            label={t("links.password")}
+            autoComplete="current-password"
+            data-autofocus
+            autoFocus
+            key={form.key("password")}
+            {...form.getInputProps("password")}
+          />
+          {error && (
+            <Alert color="red" icon={<IconAlertCircle />}>
+              {error}
+            </Alert>
+          )}
+          <Button type="submit" leftSection={<IconLock size={16} />} loading={form.submitting}>
+            {t("shared.unlock")}
+          </Button>
+        </Stack>
+      </form>
+    </AuthCard>
+  );
 }
 
 function SharedShell({ token, shared }: { token: string; shared: Shared }) {

@@ -8,23 +8,24 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Http\ClientError;
 use Sodeli\Http\Json;
+use Sodeli\Http\LinkAccess;
 use Sodeli\Sync\Files;
 use Sodeli\Sync\SharedPages;
-use Sodeli\Sync\ShareLinks;
 
 /**
- * What a link shows, to anyone who has it, without a login.
+ * What a link shows, to anyone who has it, without a login, after its password where it asks for one (LinkAccess).
  *
  * GET /api/shared/{token}: {space, page, records, editable}, the page and its subpages as the server has them now
  * (SharedPages), which the app shows, and edits where the link is editable (SharedChangesAction).
  * GET /api/shared/{token}/files/{file}: one of the files those pages use, as FileAction answers it.
  *
- * 404 "not-found" for a link that was revoked or never was, and for one whose page is in the trash.
+ * 404 "not-found" for a link that was revoked, ended or never was, and for one whose page is in the trash; 403
+ * "locked" for one that asks for its password, without its unlock.
  */
 final readonly class SharedAction
 {
     public function __construct(
-        private ShareLinks $links,
+        private LinkAccess $access,
         private SharedPages $pages,
         private Files $files,
     ) {}
@@ -32,9 +33,9 @@ final readonly class SharedAction
     /** @param array{token: string, file?: string} $args */
     public function __invoke(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
-        $link = $this->links->find($args['token']);
-        $records = $link === null ? null : $this->pages->records($link['space'], $link['page']);
-        if ($link === null || $records === null) {
+        $link = $this->access->open($request, $args['token']);
+        $records = $this->pages->records($link['space'], $link['page']);
+        if ($records === null) {
             throw new ClientError($request, 404, 'not-found');
         }
         $file = $args['file'] ?? null;

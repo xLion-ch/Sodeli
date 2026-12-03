@@ -135,3 +135,54 @@ test("an editable link lets anyone who has it edit the page and its subpages", a
   await expect(reader.locator(".bn-editor")).toHaveAttribute("contenteditable", "false");
   await expect(reader.getByRole("heading", { name: "Our trip", level: 1 })).toBeVisible();
 });
+
+test("a link with a password asks for it first, until its maker changes or removes it", async ({ page, browser }) => {
+  await setUpAdmin(page);
+  await newPage(page, "Trip");
+  await page.locator(".bn-editor").click();
+  await page.keyboard.type("Pack the tent");
+  await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
+
+  await page.getByRole("button", { name: "Links", exact: true }).click();
+  await page.getByLabel("Password", { exact: true }).fill("short");
+  await page.getByRole("button", { name: "Create link" }).click();
+  await expect(page.getByText("The password needs at least 8 characters.")).toBeVisible();
+  await page.getByLabel("Password", { exact: true }).fill("a shared secret");
+  await page.getByRole("button", { name: "Create link" }).click();
+  const link = await page.getByRole("textbox", { name: "Link created" }).inputValue();
+  await expect(page.locator("[data-link]").getByText("Password")).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(link);
+  await expect(visitor.getByText("This link asks for a password")).toBeVisible();
+  await visitor.getByLabel("Password", { exact: true }).fill("a guess");
+  await visitor.getByRole("button", { name: "Open" }).click();
+  await expect(visitor.getByText("This isn't the password.")).toBeVisible();
+  await visitor.getByLabel("Password", { exact: true }).fill("a shared secret");
+  await visitor.getByRole("button", { name: "Open" }).click();
+  await expect(visitor.getByRole("heading", { name: "Trip", level: 1 })).toBeVisible();
+  await expect(visitor.locator(".bn-editor")).toContainText("Pack the tent");
+  // Once is enough, in this browser.
+  await visitor.reload();
+  await expect(visitor.getByRole("heading", { name: "Trip", level: 1 })).toBeVisible();
+
+  // A new password asks again.
+  await page.locator("[data-link]").getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("New password").fill("another secret");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("[data-link-editor]")).toHaveCount(0);
+  await visitor.reload();
+  await expect(visitor.getByText("This link asks for a password")).toBeVisible();
+  await visitor.getByLabel("Password", { exact: true }).fill("another secret");
+  await visitor.getByRole("button", { name: "Open" }).click();
+  await expect(visitor.getByRole("heading", { name: "Trip", level: 1 })).toBeVisible();
+
+  // Without one, anyone who has the link sees the page.
+  await page.locator("[data-link]").getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("checkbox", { name: "Ask for a password" }).uncheck();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("[data-link]").getByText("Password")).toHaveCount(0);
+  const stranger = await (await browser.newContext()).newPage();
+  await stranger.goto(link);
+  await expect(stranger.getByRole("heading", { name: "Trip", level: 1 })).toBeVisible();
+});

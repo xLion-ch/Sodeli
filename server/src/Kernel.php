@@ -65,6 +65,7 @@ use Sodeli\Http\Action\SetupAction;
 use Sodeli\Http\Action\SetupStatusAction;
 use Sodeli\Http\Action\SharedAction;
 use Sodeli\Http\Action\SharedChangesAction;
+use Sodeli\Http\Action\SharedUnlockAction;
 use Sodeli\Http\Action\ShareLinksAction;
 use Sodeli\Http\Action\SpaceEncryptionAction;
 use Sodeli\Http\Action\SpaceMembersAction;
@@ -148,6 +149,7 @@ final class Kernel
             $api->get('/shared/{token}[/files/{file}]', SharedAction::class);
             $api->get('/shared/{token}/{what:records|changes}', SharedChangesAction::class);
             $api->post('/shared/{token}/{what:changes}', SharedChangesAction::class);
+            $api->post('/shared/{token}/unlock', SharedUnlockAction::class);
             // /api/reminders/run is the cron's name from before it updated the server too.
             $api->map(['GET', 'POST'], '/{cron:cron|reminders/run}', CronAction::class);
 
@@ -182,7 +184,7 @@ final class Kernel
                 $authenticated->put('/spaces/{space}/{what:encryption}', SpaceEncryptionAction::class);
                 $authenticated->post('/spaces/{space}/{what:compact}', SpaceEncryptionAction::class);
                 $authenticated->map(['GET', 'POST'], '/spaces/{space}/links', ShareLinksAction::class);
-                $authenticated->delete('/spaces/{space}/links/{id:[0-9]+}', ShareLinksAction::class);
+                $authenticated->map(['PUT', 'DELETE'], '/spaces/{space}/links/{id:[0-9]+}', ShareLinksAction::class);
                 $authenticated->get('/spaces/{space}/linked-pages', LinkedPagesAction::class);
                 $authenticated->get('/files/trash', FileTrashAction::class);
                 $authenticated->map(['PUT', 'DELETE'], '/push/subscription', PushSubscriptionAction::class);

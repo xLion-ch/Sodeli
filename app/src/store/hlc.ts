@@ -46,7 +46,8 @@ export function parse(stamp: string): Stamp {
  */
 export function tick(last: string | null, node: string, now: number, known = true): string {
   const previous = last === null ? null : parse(last);
-  if (previous === null || now > previous.wall || (known && previous.wall > now + MAX_AHEAD_MS)) return format({ wall: now, counter: 0, node });
+  if (previous === null || now > previous.wall || (known && previous.wall > now + MAX_AHEAD_MS))
+    return format({ wall: now, counter: 0, node });
   return next(previous.wall, previous.counter, node);
 }
 

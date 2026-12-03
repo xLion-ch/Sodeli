@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Sodeli\Tests;
 
 use Psr\Http\Message\ResponseInterface;
+use Sodeli\Http\Action\SharedUnlockAction;
+use Sodeli\Http\Action\ShareLinksAction;
 
 final class ShareLinksTest extends DatabaseTestCase
 {
@@ -102,6 +104,107 @@ final class ShareLinksTest extends DatabaseTestCase
         self::assertSame(404, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
         self::assertSame('page', self::json($this->as($this->admin, 'POST', "/api/spaces/{$this->space}/links", ['page' => 'old']))['field']);
         self::assertSame('page', self::json($this->as($this->admin, 'POST', "/api/spaces/{$this->space}/links", ['page' => 'b1']))['field']);
+    }
+
+    public function testEndsAtItsTimeAndCanBeExtended(): void
+    {
+        $now = (int) floor(microtime(true) * 1000);
+        $token = basename($this->link('trip', options: ['expiresAt' => $now + 3_600_000]));
+        self::assertSame(200, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
+        $link = $this->links('trip')[0];
+        self::assertIsString($link['expiresAt']);
+        self::assertFalse($link['protected']);
+
+        // An hour on, it leads nowhere, but stays listed, and with the linked pages.
+        $this->pdo->exec('UPDATE share_links SET expires_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 SECOND)');
+        self::assertSame(404, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
+        self::assertSame(404, $this->request('GET', "/api/shared/{$token}/records")->getStatusCode());
+        self::assertSame(['pages' => ['trip']], self::json($this->as($this->admin, 'GET', "/api/spaces/{$this->space}/linked-pages")));
+
+        self::assertSame(204, $this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/{$link['id']}", ['expiresAt' => null])->getStatusCode());
+        self::assertSame(200, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
+        self::assertNull($this->links('trip')[0]['expiresAt']);
+
+        // Not a time past, nor too far ahead.
+        foreach ([$now - 1000, $now + (ShareLinksAction::MAX_DAYS + 1) * 86_400_000, 'tomorrow'] as $wrong) {
+            $response = $this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/{$link['id']}", ['expiresAt' => $wrong]);
+            self::assertSame('expiresAt', self::json($response)['field']);
+            self::assertSame('expiresAt', self::json($this->as($this->admin, 'POST', "/api/spaces/{$this->space}/links", ['page' => 'trip', 'expiresAt' => $wrong]))['field']);
+        }
+    }
+
+    public function testAsksForItsPasswordFirst(): void
+    {
+        $token = basename($this->link('trip', true, ['password' => 'a shared secret']));
+        self::assertTrue($this->links('trip')[0]['protected']);
+
+        foreach (['', '/records', '/changes?after=0', '/files/' . self::file('photo')] as $path) {
+            $locked = $this->request('GET', "/api/shared/{$token}{$path}");
+            self::assertSame(403, $locked->getStatusCode(), $path);
+            self::assertSame('locked', self::json($locked)['error']);
+        }
+        self::assertSame('locked', self::json($this->pushThrough($token, [['b1', 'block', ['content' => 'Hacked']]]))['error']);
+        $wrong = $this->request('POST', "/api/shared/{$token}/unlock", json: ['password' => 'a guess']);
+        self::assertSame(403, $wrong->getStatusCode());
+        self::assertSame('wrong-password', self::json($wrong)['error']);
+        self::assertSame(404, $this->request('POST', '/api/shared/' . str_repeat('x', 43) . '/unlock', json: ['password' => 'a shared secret'])->getStatusCode());
+
+        $unlock = $this->unlock($token, 'a shared secret');
+        $headers = ['X-Link-Unlock' => $unlock];
+        self::assertSame(200, $this->request('GET', "/api/shared/{$token}", $headers)->getStatusCode());
+        self::assertSame('photo', (string) $this->request('GET', "/api/shared/{$token}/files/" . self::file('photo'), $headers)->getBody());
+        self::assertSame(403, $this->request('GET', "/api/shared/{$token}", ['X-Link-Unlock' => str_repeat('x', 43)])->getStatusCode());
+        // Not for another link.
+        $other = basename($this->link('trip', options: ['password' => 'a shared secret']));
+        self::assertSame(403, $this->request('GET', "/api/shared/{$other}", $headers)->getStatusCode());
+        // A link without one says so.
+        self::assertSame('not-protected', self::json($this->request('POST', '/api/shared/' . basename($this->link('diary')) . '/unlock', json: ['password' => 'x']))['error']);
+    }
+
+    public function testANewPasswordOrNoneEndsEveryUnlock(): void
+    {
+        $token = basename($this->link('trip', options: ['password' => 'a shared secret']));
+        $id = $this->links('trip')[0]['id'];
+        $unlock = $this->unlock($token, 'a shared secret');
+
+        // A change of its end alone keeps it.
+        self::assertSame(204, $this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/{$id}", ['expiresAt' => (int) floor(microtime(true) * 1000) + 86_400_000])->getStatusCode());
+        self::assertSame(200, $this->request('GET', "/api/shared/{$token}", ['X-Link-Unlock' => $unlock])->getStatusCode());
+
+        self::assertSame(204, $this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/{$id}", ['password' => 'another secret'])->getStatusCode());
+        self::assertSame(403, $this->request('GET', "/api/shared/{$token}", ['X-Link-Unlock' => $unlock])->getStatusCode());
+        self::assertSame('wrong-password', self::json($this->request('POST', "/api/shared/{$token}/unlock", json: ['password' => 'a shared secret']))['error']);
+        $this->unlock($token, 'another secret');
+
+        self::assertSame(204, $this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/{$id}", ['password' => null])->getStatusCode());
+        self::assertFalse($this->links('trip')[0]['protected']);
+        self::assertSame([0], $this->column('SELECT COUNT(*) FROM share_link_unlocks'));
+        self::assertSame(200, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
+
+        // Too short; and only owners and editors change links, of their space.
+        self::assertSame('password', self::json($this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/{$id}", ['password' => 'short']))['field']);
+        $grace = $this->setUpUser($this->admin, 'grace@example.com', 'Grace');
+        self::assertSame(404, $this->as($grace['token'], 'PUT', "/api/spaces/{$this->space}/links/{$id}", ['password' => null])->getStatusCode());
+        self::assertSame(404, $this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/999999", ['password' => null])->getStatusCode());
+    }
+
+    public function testAnUnlockEndsWithTheLink(): void
+    {
+        $token = basename($this->link('trip', options: ['password' => 'a shared secret', 'expiresAt' => (int) floor(microtime(true) * 1000) + 3_600_000]));
+        $this->unlock($token, 'a shared secret');
+
+        self::assertSame([1], $this->column('SELECT l.expires_at = u.expires_at FROM share_link_unlocks u JOIN share_links l ON l.id = u.link_id'));
+    }
+
+    public function testSlowsDownGuessingAPassword(): void
+    {
+        $token = basename($this->link('trip', options: ['password' => 'a shared secret']));
+        for ($i = 0; $i < SharedUnlockAction::MAX_FAILURES_PER_ADDRESS; ++$i) {
+            $this->request('POST', "/api/shared/{$token}/unlock", json: ['password' => "guess {$i}"], server: ['REMOTE_ADDR' => '192.0.2.1']);
+        }
+
+        self::assertSame(429, $this->request('POST', "/api/shared/{$token}/unlock", json: ['password' => 'a shared secret'], server: ['REMOTE_ADDR' => '192.0.2.1'])->getStatusCode());
+        self::assertSame(200, $this->request('POST', "/api/shared/{$token}/unlock", json: ['password' => 'a shared secret'], server: ['REMOTE_ADDR' => '192.0.2.2'])->getStatusCode());
     }
 
     public function testListsTheSpacesLinkedPagesForItsMembers(): void
@@ -307,14 +410,43 @@ final class ShareLinksTest extends DatabaseTestCase
         self::assertSame('editable', self::json($this->as($this->admin, 'POST', "/api/spaces/{$this->space}/links", ['page' => 'trip', 'editable' => 'yes']))['field']);
     }
 
-    private function link(string $page, bool $editable = false): string
+    /** @param array<string, mixed> $options */
+    private function link(string $page, bool $editable = false, array $options = []): string
     {
-        $response = $this->as($this->admin, 'POST', "/api/spaces/{$this->space}/links", ['page' => $page, 'editable' => $editable]);
+        $response = $this->as($this->admin, 'POST', "/api/spaces/{$this->space}/links", ['page' => $page, 'editable' => $editable, ...$options]);
         self::assertSame(201, $response->getStatusCode(), (string) $response->getBody());
         $url = self::json($response)['url'];
         self::assertIsString($url);
 
         return $url;
+    }
+
+    /** @return list<array{id: int, expiresAt: string|null, protected: bool}> a page's links, newest first */
+    private function links(string $page): array
+    {
+        $links = self::json($this->as($this->admin, 'GET', "/api/spaces/{$this->space}/links?page={$page}"))['links'];
+        self::assertIsArray($links);
+        $out = [];
+        foreach ($links as $link) {
+            self::assertIsArray($link);
+            self::assertIsInt($link['id']);
+            self::assertTrue($link['expiresAt'] === null || is_string($link['expiresAt']));
+            self::assertIsBool($link['protected']);
+            $out[] = ['id' => $link['id'], 'expiresAt' => $link['expiresAt'], 'protected' => $link['protected']];
+        }
+
+        return $out;
+    }
+
+    /** Types a link's password, and answers the unlock. */
+    private function unlock(string $token, string $password): string
+    {
+        $response = $this->request('POST', "/api/shared/{$token}/unlock", json: ['password' => $password]);
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        $unlock = self::json($response)['unlock'];
+        self::assertIsString($unlock);
+
+        return $unlock;
     }
 
     /** @param array<string, mixed> $fields */

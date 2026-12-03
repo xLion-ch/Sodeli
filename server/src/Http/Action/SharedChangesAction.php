@@ -8,16 +8,16 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Http\ClientError;
 use Sodeli\Http\Json;
+use Sodeli\Http\LinkAccess;
 use Sodeli\Sync\Changes;
 use Sodeli\Sync\Encryption;
 use Sodeli\Sync\Pushes;
 use Sodeli\Sync\SharedPages;
-use Sodeli\Sync\ShareLinks;
 use Sodeli\Sync\Spaces;
 
 /**
  * A link's sync, without a login, as a device's is (RecordsAction, ChangesAction), within the link's pages
- * (SharedPages).
+ * (SharedPages), after its password where it asks for one (LinkAccess).
  *
  * GET /api/shared/{token}/records: {records, next: null, cursor, now}, the link's records as they are now.
  * GET /api/shared/{token}/changes?after=N: {changes, cursor, more, now}, the changes after cursor N to the link's
@@ -27,12 +27,13 @@ use Sodeli\Sync\Spaces;
  * "out-of-scope" for a change beyond the link's pages (ChangesInput validates them as for a device), and 409 as a
  * device's for plaintext into an encrypted space's pages that aren't plain. Pulls answer {reset: true} as a device's.
  *
- * 404 "not-found" for a link that was revoked or never was, and for one whose page is in the trash.
+ * 404 "not-found" for a link that was revoked, ended or never was, and for one whose page is in the trash; 403
+ * "locked" for one that asks for its password, without its unlock.
  */
 final readonly class SharedChangesAction
 {
     public function __construct(
-        private ShareLinks $links,
+        private LinkAccess $access,
         private SharedPages $pages,
         private Changes $changes,
         private Pushes $pushes,
@@ -43,9 +44,9 @@ final readonly class SharedChangesAction
     /** @param array{token: string, what: string} $args */
     public function __invoke(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
-        $link = $this->links->find($args['token']);
-        $tree = $link === null ? null : $this->pages->tree($link['space'], $link['page']);
-        if ($link === null || $tree === null) {
+        $link = $this->access->open($request, $args['token']);
+        $tree = $this->pages->tree($link['space'], $link['page']);
+        if ($tree === null) {
             throw new ClientError($request, 404, 'not-found');
         }
         $space = $link['space'];
