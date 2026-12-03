@@ -242,7 +242,7 @@ describe("pageToMarkdown", () => {
     );
   });
 
-  it("writes a table of contents as links to the headings' anchors, nested by level", () => {
+  it("writes a table of contents as links to the headings' anchors, nested by level, three layers deep", () => {
     const markdown = page(
       [
         block("toc"),
@@ -251,6 +251,7 @@ describe("pageToMarkdown", () => {
         block("toggleListItem", [text("More")], {}, [block("heading", [text("Inside")], { level: 3 })]),
         block("heading", [text("Folded")], { level: 2, isToggleable: true }),
         block("heading", [text("Deep")], { level: 4 }),
+        block("heading", [text("Deeper")], { level: 5 }),
         block("heading", [text("Notes")], { level: 2 }),
       ],
       "Notes",
@@ -261,6 +262,7 @@ describe("pageToMarkdown", () => {
         "  - [Über uns!](#über-uns)",
         "  - [Inside](#inside)",
         "- Folded",
+        "    - [Deep](#deep)",
         "- [Notes](#notes-2)",
       ].join("\n"),
     );

@@ -13,6 +13,7 @@ import {
   Stack,
   Text,
   Title,
+  useMantineTheme,
 } from "@mantine/core";
 import {
   IconChevronLeft,
@@ -25,14 +26,17 @@ import {
   IconHistory,
   IconLink,
   IconTrash,
+  IconListTree,
 } from "@tabler/icons-react";
-import { useDisclosure } from "@mantine/hooks";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { Link, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { History } from "../components/History";
 import { FileProblemAlert } from "../components/FileProblemAlert";
 import { PageLock } from "../components/encryption/PageLock";
 import { PdfExportDialog } from "../components/PdfExportDialog";
+import { PageOutline } from "../components/PageOutline";
+import { OUTLINE_ROOM, useOutline } from "../components/outline";
 import { FavoriteButton } from "../components/FavoriteButton";
 import { TitleIcon } from "../components/TitleIcon";
 import { PageIcon } from "../components/PageIcon";
@@ -69,6 +73,9 @@ export function PageScreen() {
   useEffect(() => desktop?.onExport((format) => format === "pdf" && openPdf()), [openPdf]);
   useShortcut("exportPdf", openPdf);
   useShortcut("history", openHistory);
+  const theme = useMantineTheme();
+  const wide = useMediaQuery(`(min-width: ${theme.breakpoints.md})`) ?? true;
+  const outline = useOutline(wide);
   const store = useStore();
   const role = useSpaceRole(space);
   const canEdit = roleCanEdit(role);
@@ -104,6 +111,9 @@ export function PageScreen() {
     state?.trashed === false,
   );
 
+  // A page of blocks has an outline; a database doesn't.
+  useShortcut("outline", outline.toggle, state?.page?.kind === "page");
+
   // Known before the page shows, so that a new page's title takes the focus.
   if (!state || role === undefined) return null;
   const editable = canEdit && !state.trashed;
@@ -118,8 +128,9 @@ export function PageScreen() {
     );
   }
 
+  const withOutline = state.page.kind === "page";
   return (
-    <Box>
+    <Box style={{ paddingRight: withOutline && wide && outline.pinned ? OUTLINE_ROOM : undefined }}>
       <Group justify="space-between" gap="sm" wrap="nowrap" mb="md">
         <PagePath space={space} ancestors={state.ancestors} page={state.page} />
         <Group gap={6} wrap="nowrap">
@@ -161,6 +172,18 @@ export function PageScreen() {
               </ActionIcon>
             </Tooltip>
           )}
+          {withOutline && (
+            <Tooltip label={t("outline.title")} withArrow>
+              <ActionIcon
+                variant={wide && outline.pinned ? "light" : "default"}
+                aria-label={t("outline.title")}
+                aria-pressed={wide ? outline.pinned : outline.drawer}
+                onClick={outline.toggle}
+              >
+                <IconListTree size={18} />
+              </ActionIcon>
+            </Tooltip>
+          )}
           <Tooltip label={t("history.title")} withArrow>
             <ActionIcon variant="default" aria-label={t("history.title")} onClick={openHistory}>
               <IconHistory size={18} />
@@ -190,6 +213,7 @@ export function PageScreen() {
               )
         }
       />
+      {withOutline && <PageOutline key={id} space={space} page={id} outline={outline} wide={wide} />}
       <Container size={state.page.kind === "database" ? "xl" : "md"} pb="xl">
         <Stack>
           {state.trashed && <TrashedNotice page={state.page} editable={canEdit} />}

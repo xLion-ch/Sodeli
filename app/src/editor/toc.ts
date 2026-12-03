@@ -1,19 +1,24 @@
 /**
- * A table of contents' entries: a page's headings of levels 1 to 3, in the order they come, those nested in other
- * blocks (a toggle's) included, each with its text and its depth below the shallowest one listed. The editor's block
- * (TableOfContents.tsx), the Markdown export and the PDF export list the same.
+ * A table of contents' entries: a page's headings, in the order they come, those nested in other blocks (a toggle's)
+ * included, each with its text and its depth below the shallowest heading of the page. As many layers as asked are
+ * listed, counted from that shallowest one: 3 lists levels 1 to 3 of a page that has a level 1, 2 to 4 of one whose
+ * shallowest heading is level 2. The editor's block (TableOfContents.tsx), the page's outline (Outline.tsx), the
+ * Markdown export and the PDF export list the same.
  */
 export interface TocHeading {
   /** The heading block's id. */
   id: string;
   level: number;
-  /** 0 for the shallowest level listed, then 1 and 2. */
+  /** 0 for the shallowest level listed, then 1, 2 and so on. */
   depth: number;
   text: string;
 }
 
-/** The deepest heading a table of contents lists. */
-export const TOC_MAX_LEVEL = 3;
+/** The layers a table of contents lists unless it says otherwise. */
+export const TOC_DEPTH = 3;
+
+/** The most layers there are: headings have six levels. */
+export const TOC_MAX_DEPTH = 6;
 
 interface HeadingLike {
   id: string;
@@ -23,21 +28,23 @@ interface HeadingLike {
   children: HeadingLike[];
 }
 
-export function headingsOf(blocks: readonly HeadingLike[]): TocHeading[] {
+export function headingsOf(blocks: readonly HeadingLike[], depth: number = TOC_DEPTH): TocHeading[] {
   const found: Omit<TocHeading, "depth">[] = [];
   const walk = (list: readonly HeadingLike[]) => {
     for (const block of list) {
       if (block.type === "heading") {
         const level = Number(block.props.level) || 1;
         const text = textOf(block.content).trim();
-        if (level <= TOC_MAX_LEVEL && text !== "") found.push({ id: block.id, level, text });
+        if (text !== "") found.push({ id: block.id, level, text });
       }
       walk(block.children);
     }
   };
   walk(blocks);
   const top = Math.min(...found.map((heading) => heading.level));
-  return found.map((heading) => ({ ...heading, depth: heading.level - top }));
+  return found
+    .map((heading) => ({ ...heading, depth: heading.level - top }))
+    .filter((heading) => heading.depth < depth);
 }
 
 /** Inline content's plain text: links' text included, links to pages (which show their titles) left out. */

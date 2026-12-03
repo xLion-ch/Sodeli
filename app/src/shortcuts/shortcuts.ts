@@ -20,6 +20,7 @@ export type Action =
   | "toggleFavorite"
   | "toggleCompletedTasks"
   | "history"
+  | "outline"
   | "exportMarkdown"
   | "exportPdf"
   | "find"
@@ -136,6 +137,7 @@ export const SHORTCUTS: Shortcut[] = [
 
   { action: "toggleFavorite", group: "page", label: "shortcuts.toggleFavorite", desktop: ["Mod+Shift+S"] },
   { action: "history", group: "page", label: "shortcuts.history", desktop: ["Mod+Shift+H"] },
+  { action: "outline", group: "page", label: "shortcuts.outline", desktop: ["Mod+Shift+O"] },
   {
     action: "toggleCompletedTasks",
     group: "page",

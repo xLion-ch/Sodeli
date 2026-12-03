@@ -1067,6 +1067,11 @@ const en = {
   "lock.shared": "Not encrypted: the space is shared with others.",
   "lock.link": "Not encrypted: the page, or one above it, is shared by link.",
   "lock.calendar": "Not encrypted: the database is shown as a calendar.",
+  "outline.title": "Outline",
+  "outline.pin": "Keep open",
+  "outline.unpin": "Don't keep open",
+  "outline.depth": "Levels",
+  "shortcuts.outline": "Show or hide the outline",
 };
 
 export type TextId = keyof typeof en;
@@ -2176,6 +2181,11 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "lock.shared": "Nicht verschlüsselt: Der Bereich ist mit anderen geteilt.",
     "lock.link": "Nicht verschlüsselt: Die Seite oder eine darüber ist per Link geteilt.",
     "lock.calendar": "Nicht verschlüsselt: Die Datenbank wird als Kalender gezeigt.",
+    "outline.title": "Gliederung",
+    "outline.pin": "Offen lassen",
+    "outline.unpin": "Nicht mehr offen lassen",
+    "outline.depth": "Ebenen",
+    "shortcuts.outline": "Gliederung zeigen oder ausblenden",
   },
   fr: {
     "app.tagline": "Pages, notes et bases de données sur votre propre serveur.",
@@ -3279,6 +3289,11 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "lock.shared": "Non chiffrée : l'espace est partagé avec d'autres.",
     "lock.link": "Non chiffrée : la page, ou une page parente, est partagée par lien.",
     "lock.calendar": "Non chiffrée : la base de données est affichée comme calendrier.",
+    "outline.title": "Plan",
+    "outline.pin": "Garder ouvert",
+    "outline.unpin": "Ne plus garder ouvert",
+    "outline.depth": "Niveaux",
+    "shortcuts.outline": "Afficher ou masquer le plan",
   },
   it: {
     "app.tagline": "Pagine, note e database sul proprio server.",
@@ -4373,6 +4388,11 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "lock.shared": "Non cifrata: lo spazio è condiviso con altri.",
     "lock.link": "Non cifrata: la pagina, o una superiore, è condivisa tramite link.",
     "lock.calendar": "Non cifrata: il database è mostrato come calendario.",
+    "outline.title": "Struttura",
+    "outline.pin": "Tieni aperta",
+    "outline.unpin": "Non tenere più aperta",
+    "outline.depth": "Livelli",
+    "shortcuts.outline": "Mostrare o nascondere la struttura",
   },
 };
 
