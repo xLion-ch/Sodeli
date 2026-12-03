@@ -92,7 +92,7 @@ Once, by FTP: back up the server (settings › Backup) and its `var/`; upload a 
 
 ### Accounts and logins
 
-The admin invites everyone else, by a link that makes one account within a week. A link the admin emailed makes it with that address alone; another, where the server sends emails, with an address confirmed by a code emailed there, so that no one takes someone else's. An account logs in by its password, with an OTP or a passkey as a second step where it turns that on, or by a passkey alone.
+The admin invites everyone else, by a link that makes one account within a week. A link the admin emailed makes it with that address alone; another, where the server sends emails, with an address confirmed by a code emailed there, so that no one takes someone else's. An account logs in by its password, with an OTP or a passkey as a second step where it turns that on, or by a passkey alone. The desktop app logs in with a passkey through the browser, on a page of the server's domain that hands the app a one-time code: the page says that it logs in the app on that computer and never to send it on, and keeps the code out of any link that could be copied.
 
 Each device logged in has its own token, which works until it's logged out there, logged out from Settings › Devices, or hasn't reached the server for 90 days; a device that comes back after that asks for the login again, and then sends what it changed offline. Calendar passwords don't expire this way.
 

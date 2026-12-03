@@ -537,7 +537,8 @@ const en = {
   "server.address": "Server address",
   "server.connect": "Connect",
   "server.invalid": "Enter an address such as sodeli.example.ch.",
-  "server.insecure": "Use https:// for a server beyond this computer and your local network, so that nobody on the way can read your password.",
+  "server.insecure":
+    "Use https:// for a server beyond this computer and your local network, so that nobody on the way can read your password.",
   "server.unreachableAt": "No server answers at this address. Check it and your connection.",
   "server.notSodeli": "This address isn't a Sodeli server.",
   "server.switchTitle": "Connect to another server?",
@@ -553,8 +554,10 @@ const en = {
   "login.server": "Server: {server}",
   "login.changeServer": "Change",
   "desktopLogin.title": "Log in to the Sodeli app",
-  "desktopLogin.text": "Log in with your passkey here. The Sodeli app on this computer will then open, logged in.",
-  "desktopLogin.done": "You're logged in. If the Sodeli app didn't open, open it here, then close this tab.",
+  "desktopLogin.text":
+    "This logs in the Sodeli app on this computer. Continue only if you started the login in it yourself, and never send this page or its link to anyone: whoever opens it can log in as you.",
+  "desktopLogin.done":
+    "You're logged in. If the Sodeli app didn't open, open it here, then close this tab. Never send the link to anyone.",
   "desktopLogin.open": "Open Sodeli",
   "desktopLogin.invalid": "This link is incomplete. Start the login again from the Sodeli app.",
   "desktopLogin.waiting": "Continue in your browser…",
@@ -1609,7 +1612,8 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "server.address": "Serveradresse",
     "server.connect": "Verbinden",
     "server.invalid": "Gib eine Adresse wie sodeli.example.ch ein.",
-    "server.insecure": "Verwende https:// für einen Server ausserhalb dieses Computers und deines lokalen Netzwerks, damit unterwegs niemand dein Passwort lesen kann.",
+    "server.insecure":
+      "Verwende https:// für einen Server ausserhalb dieses Computers und deines lokalen Netzwerks, damit unterwegs niemand dein Passwort lesen kann.",
     "server.unreachableAt": "Unter dieser Adresse antwortet kein Server. Prüfe sie und deine Verbindung.",
     "server.notSodeli": "Diese Adresse ist kein Sodeli-Server.",
     "server.switchTitle": "Mit einem anderen Server verbinden?",
@@ -1626,9 +1630,9 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "login.changeServer": "Ändern",
     "desktopLogin.title": "Bei der Sodeli-App anmelden",
     "desktopLogin.text":
-      "Melde dich hier mit deinem Passkey an. Danach öffnet sich die Sodeli-App auf diesem Computer, angemeldet.",
+      "Damit meldest du die Sodeli-App auf diesem Computer an. Fahre nur fort, wenn du die Anmeldung selbst in der App gestartet hast, und sende diese Seite oder ihren Link nie jemandem: Wer sie öffnet, kann sich als du anmelden.",
     "desktopLogin.done":
-      "Du bist angemeldet. Falls sich die Sodeli-App nicht geöffnet hat, öffne sie hier und schliesse dann diesen Tab.",
+      "Du bist angemeldet. Falls sich die Sodeli-App nicht geöffnet hat, öffne sie hier und schliesse dann diesen Tab. Sende den Link nie jemandem.",
     "desktopLogin.open": "Sodeli öffnen",
     "desktopLogin.invalid": "Dieser Link ist unvollständig. Starte die Anmeldung nochmals in der Sodeli-App.",
     "desktopLogin.waiting": "Fahre in deinem Browser fort…",
@@ -2693,7 +2697,8 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "server.address": "Adresse du serveur",
     "server.connect": "Se connecter",
     "server.invalid": "Saisissez une adresse comme sodeli.example.ch.",
-    "server.insecure": "Utilisez https:// pour un serveur hors de cet ordinateur et de votre réseau local, afin que personne en chemin ne puisse lire votre mot de passe.",
+    "server.insecure":
+      "Utilisez https:// pour un serveur hors de cet ordinateur et de votre réseau local, afin que personne en chemin ne puisse lire votre mot de passe.",
     "server.unreachableAt": "Aucun serveur ne répond à cette adresse. Vérifiez-la ainsi que votre connexion.",
     "server.notSodeli": "Cette adresse n'est pas un serveur Sodeli.",
     "server.switchTitle": "Se connecter à un autre serveur ?",
@@ -2710,9 +2715,9 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "login.changeServer": "Modifier",
     "desktopLogin.title": "Se connecter à l'app Sodeli",
     "desktopLogin.text":
-      "Connectez-vous ici avec votre clé d'accès. L'app Sodeli de cet ordinateur s'ouvrira ensuite, connectée.",
+      "Ceci connecte l'app Sodeli de cet ordinateur. Continuez seulement si vous avez lancé la connexion vous-même depuis l'app, et n'envoyez jamais cette page ni son lien à personne : qui l'ouvre peut se connecter à votre place.",
     "desktopLogin.done":
-      "Vous êtes connecté. Si l'app Sodeli ne s'est pas ouverte, ouvrez-la ici, puis fermez cet onglet.",
+      "Vous êtes connecté. Si l'app Sodeli ne s'est pas ouverte, ouvrez-la ici, puis fermez cet onglet. N'envoyez jamais le lien à personne.",
     "desktopLogin.open": "Ouvrir Sodeli",
     "desktopLogin.invalid": "Ce lien est incomplet. Recommencez la connexion depuis l'app Sodeli.",
     "desktopLogin.waiting": "Continuez dans votre navigateur…",
@@ -3776,7 +3781,8 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "server.address": "Indirizzo del server",
     "server.connect": "Connetti",
     "server.invalid": "Inserisci un indirizzo come sodeli.example.ch.",
-    "server.insecure": "Usa https:// per un server al di fuori di questo computer e della tua rete locale, così che nessuno lungo il percorso possa leggere la tua password.",
+    "server.insecure":
+      "Usa https:// per un server al di fuori di questo computer e della tua rete locale, così che nessuno lungo il percorso possa leggere la tua password.",
     "server.unreachableAt": "Nessun server risponde a questo indirizzo. Controllalo e verifica la connessione.",
     "server.notSodeli": "Questo indirizzo non è un server Sodeli.",
     "server.switchTitle": "Connettersi a un altro server?",
@@ -3793,9 +3799,9 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "login.changeServer": "Cambia",
     "desktopLogin.title": "Accedi all'app Sodeli",
     "desktopLogin.text":
-      "Accedi qui con la tua passkey. L'app Sodeli su questo computer si aprirà poi con l'accesso effettuato.",
+      "Così accedi all'app Sodeli su questo computer. Continua solo se hai avviato tu l'accesso dall'app, e non inviare mai questa pagina o il suo link a nessuno: chi la apre può accedere al tuo posto.",
     "desktopLogin.done":
-      "Accesso effettuato. Se l'app Sodeli non si è aperta, aprila da qui, poi chiudi questa scheda.",
+      "Accesso effettuato. Se l'app Sodeli non si è aperta, aprila da qui, poi chiudi questa scheda. Non inviare mai il link a nessuno.",
     "desktopLogin.open": "Apri Sodeli",
     "desktopLogin.invalid": "Questo link è incompleto. Ricomincia l'accesso dall'app Sodeli.",
     "desktopLogin.waiting": "Continua nel browser…",

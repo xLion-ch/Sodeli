@@ -52,7 +52,12 @@ export function DesktopLogin() {
       ) : link ? (
         <Stack gap="sm">
           <Text size="sm">{t("desktopLogin.done")}</Text>
-          <Button component="a" href={link} variant="default" leftSection={<IconExternalLink size={16} />}>
+          {/* A button, not a link: a link's address, with the code, is one right-click from being copied. */}
+          <Button
+            variant="default"
+            leftSection={<IconExternalLink size={16} />}
+            onClick={() => (window.location.href = link)}
+          >
             {t("desktopLogin.open")}
           </Button>
         </Stack>

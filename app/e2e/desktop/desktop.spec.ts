@@ -299,8 +299,12 @@ test("logs in with a passkey through the browser", async ({ page: browser }) => 
     expect(url).toMatch(/\/desktop-login\?state=[\w-]{43}&challenge=[\w-]{43}$/);
 
     await browser.goto(url!);
+    // The page opens the link itself, and as a button, not a link anyone could copy: catch it on its way.
+    const opened = browser.waitForEvent("request", (request) => request.url().startsWith("sodeli:"));
     await browser.getByRole("button", { name: "Log in with a passkey" }).click();
-    const link = await browser.getByRole("link", { name: "Open Sodeli" }).getAttribute("href");
+    await expect(browser.getByRole("button", { name: "Open Sodeli" })).toBeVisible();
+    await expect(browser.getByRole("link", { name: "Open Sodeli" })).toHaveCount(0);
+    const link = (await opened).url();
     expect(link).toMatch(/^sodeli:\/\/auth\?code=[\w-]{43}&state=[\w-]{43}$/);
 
     // The system hands the link to the app: on macOS as open-url.
