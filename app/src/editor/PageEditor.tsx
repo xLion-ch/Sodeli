@@ -38,6 +38,13 @@ import { DuePicker } from "./DuePicker";
 import { EditorFiles, setEditorFiles } from "./files";
 import { FileFormattingToolbar, UploadOnlyFilePanel } from "./fileUi";
 import { InlineDatabases, setInlineDatabases } from "./inlineDatabases";
+import {
+  imageFiles,
+  inlineSpotAt,
+  inlineSpotAtCursor,
+  insertInlineImages,
+  takesInlineImages,
+} from "./inlineImageInsert";
 import { copyLine, cutLine, lineKey, pasteLine } from "./lineClipboard";
 import { linkBlockMenuItems, linkMenuItems } from "./linkMenu";
 import { inlineMathTyping, leaveInlineMath, mathArrowKeys, type MathChip, setChipLatex, setMathContext } from "./math";
@@ -57,7 +64,7 @@ import { TocSettingsDialog } from "./TocSettingsDialog";
 /**
  * A page's blocks in BlockNote, with its Markdown shortcuts ("# ", "- ", "[] ", "> ", "```", "---"…), a slash menu of
  * the blocks (slashMenu.tsx), "@" for links to other pages in the text and "[[" for a block linking to one (linkMenu.tsx), "!" in a task for its due date (dueMenu.tsx), `$…$` for a formula (math.ts), and files added by the slash menu, pasting or
- * dropping them (files.ts). Checked tasks hide, with what's nested in them, while the account's preferences say so. They load from the local store as the page opens; then every change goes into the
+ * dropping them (files.ts): an image pasted or dropped into a line with text goes into it (InlineImage.tsx). Checked tasks hide, with what's nested in them, while the account's preferences say so. They load from the local store as the page opens; then every change goes into the
  * store, and every change in the store from elsewhere comes into the editor (pageSync.ts).
  */
 export function PageEditor({
@@ -261,7 +268,26 @@ function Editor({
       }}
       onPasteCapture={(event) => {
         if (!editable || !inText(event.target)) return;
+        // Images pasted into a line with text go into it (InlineImage.tsx); into an empty line, BlockNote's blocks.
+        const images = imageFiles(event.clipboardData);
+        if (images.length > 0 && takesInlineImages(editor) && inlineSpotAtCursor(editor)) {
+          event.preventDefault();
+          event.stopPropagation();
+          void insertInlineImages(editor, images);
+          return;
+        }
         if (pasteLine(editor, event.nativeEvent)) event.stopPropagation();
+      }}
+      onDropCapture={(event) => {
+        // The same for images dropped onto a line with text, where they land.
+        if (!editable) return;
+        const images = imageFiles(event.dataTransfer);
+        if (images.length === 0 || !takesInlineImages(editor)) return;
+        const at = inlineSpotAt(editor, event.clientX, event.clientY);
+        if (at === null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        void insertInlineImages(editor, images, at);
       }}
       onKeyDownCapture={(event) => {
         // Tab and Shift+Tab with text selected, over one block or several: they all go in or out, as one would.

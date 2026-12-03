@@ -2,6 +2,7 @@ import { tableOf } from "../store/tableContent";
 import { COLORS_DEFAULT } from "@blocknote/core";
 import { headingNumbers, headingsOf, TOC_MAX_DEPTH, textOf, type TocSettings, tocSettings } from "../editor/toc";
 import type { EditorBlock } from "../store/blocks";
+import { inlineImagesIn } from "../store/inlineImages";
 import { DUE, dueToMarkdown } from "../store/due";
 import type { Snapshot } from "../store/versions";
 import type { MarkdownTable } from "./markdown";
@@ -258,7 +259,10 @@ function blocks(list: EditorBlock[], context: BlockContext): PdfNode[] {
   let breaking = false;
   for (const block of list) {
     number = block.type === "numberedListItem" ? (previous === "numberedListItem" ? number + 1 : start(block)) : 0;
-    const node = block.type === "pageBreak" ? children(block, context) : blockNode(block, context, number);
+    const node =
+      block.type === "pageBreak"
+        ? children(block, context)
+        : withImages(blockNode(block, context, number), block, context);
     if (block.type === "pageBreak") breaking = true;
     if (node !== null) {
       nodes.push(breaking ? { stack: [node], pageBreak: "before" } : node);
@@ -267,6 +271,22 @@ function blocks(list: EditorBlock[], context: BlockContext): PdfNode[] {
     previous = block.type;
   }
   return nodes;
+}
+
+/**
+ * A block with the images in its text below it, one under the other, as large as they're shown: pdfmake puts no
+ * pictures within a line of text.
+ */
+function withImages(node: PdfNode | null, block: EditorBlock, context: BlockContext): PdfNode | null {
+  const images = inlineImagesIn(block.content).flatMap((image) => {
+    const found = context.assets.image(image.url);
+    if (!found) return [];
+    const width = Math.min(image.width > 0 ? image.width * 0.75 : context.width, context.width);
+    return [picture(found, width, Math.min(400, context.height * 0.5), { margin: [0, 0, 0, 4] })];
+  });
+  if (images.length === 0) return node;
+  const row = { stack: images, margin: [0, 0, 0, 6] };
+  return node === null ? row : { stack: [node, row] };
 }
 
 /** Children under a block, indented. */
@@ -684,7 +704,10 @@ function color(name: unknown, kind: "text" | "background"): string | undefined {
   return typeof name === "string" ? COLORS_DEFAULT[name]?.[kind] : undefined;
 }
 
-/** Inline content as pdfmake's runs: styled text, links, and links to pages, in the PDF when they're in it. */
+/**
+ * Inline content as pdfmake's runs: styled text, links, and links to pages, in the PDF when they're in it. Images in
+ * the text go below it (withImages).
+ */
 function runs(content: unknown, context: BlockContext, inherited: Record<string, unknown> = {}): PdfNode[] {
   if (!Array.isArray(content)) return [];
   return content.flatMap((item: unknown): PdfNode[] => {

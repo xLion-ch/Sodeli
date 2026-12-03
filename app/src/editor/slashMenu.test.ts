@@ -26,7 +26,7 @@ describe("slashMenuItems", () => {
     expect(found("titre")).toContain("Heading 1");
     expect(found("seite")).toContain("Link to page");
     expect(found("pagina")).toContain("Inline link to page");
-    expect(found("bild")).toEqual(["Image"]);
+    expect(found("bild")).toEqual(["Image", "Inline image"]);
     expect(found("datenbank")).toEqual(["Database"]);
     expect(found("tabelle")).toContain("Table");
     expect(found("page")).toContain("Link to page");

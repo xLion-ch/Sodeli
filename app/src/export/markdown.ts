@@ -1,5 +1,6 @@
 import type { EditorBlock } from "../store/blocks";
 import { DUE, dueToMarkdown } from "../store/due";
+import { INLINE_IMAGE, inlineImageOf } from "../store/inlineImages";
 import { tableOf } from "../store/tableContent";
 import type { Snapshot } from "../store/versions";
 import { emojiOf } from "../components/pageIcons";
@@ -322,7 +323,7 @@ function codeBlock(code: string, language: string): string {
   return `${fence}${info}\n${code}\n${fence}`;
 }
 
-/** Inline content as Markdown: styled text, links, links to pages, and due dates. */
+/** Inline content as Markdown: styled text, links, links to pages, formulas, images and due dates. */
 export function inlineToMarkdown(content: unknown, options: MarkdownOptions): string {
   if (!Array.isArray(content)) return "";
   return content
@@ -347,6 +348,13 @@ export function inlineToMarkdown(content: unknown, options: MarkdownOptions): st
         // A formula, as Markdown with math writes it (GitHub, Obsidian, pandoc): "$…$".
         const latex = (node as { props?: { latex?: unknown } }).props?.latex;
         return typeof latex === "string" && latex.trim() !== "" ? `$${latex.trim()}$` : "";
+      }
+      if (node.type === INLINE_IMAGE) {
+        // An image in the text, as one in Markdown: beside the page's file, as an image block's is.
+        const image = inlineImageOf((node as { props?: unknown }).props);
+        if (!image) return "";
+        const name = image.name.trim();
+        return `![${escape(name || "image")}](${destination(options.fileTo?.(image.url, name) ?? encodeURI(name || "image"))})`;
       }
       if (node.type === "dueDate") {
         // A task's due date, as tasks in Markdown write it: "📅 2026-12-05".

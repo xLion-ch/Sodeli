@@ -1086,6 +1086,10 @@ const en = {
   "pages.options": "Page options",
   "pages.numberHeadings": "Number headings",
   "editor.plainText": "Plain text",
+  "editor.inlineImage": "Inline image",
+  "editor.inlineImageText": "An image within a line of text",
+  "editor.inlineImageAliases": "inline image,image,picture,photo,img,icon",
+  "editor.inlineImageResize": "Image width",
 };
 
 export type TextId = keyof typeof en;
@@ -2214,6 +2218,10 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "pages.options": "Seitenoptionen",
     "pages.numberHeadings": "Überschriften nummerieren",
     "editor.plainText": "Nur Text",
+    "editor.inlineImage": "Bild im Text",
+    "editor.inlineImageText": "Ein Bild in einer Textzeile",
+    "editor.inlineImageAliases": "bild im text,bild,foto,grafik,inline",
+    "editor.inlineImageResize": "Bildbreite",
   },
   fr: {
     "app.tagline": "Pages, notes et bases de données sur votre propre serveur.",
@@ -3336,6 +3344,10 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "pages.options": "Options de la page",
     "pages.numberHeadings": "Numéroter les titres",
     "editor.plainText": "Texte brut",
+    "editor.inlineImage": "Image dans le texte",
+    "editor.inlineImageText": "Une image dans une ligne de texte",
+    "editor.inlineImageAliases": "image dans le texte,image,photo,illustration,inline",
+    "editor.inlineImageResize": "Largeur de l'image",
   },
   it: {
     "app.tagline": "Pagine, note e database sul proprio server.",
@@ -4449,6 +4461,10 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "pages.options": "Opzioni della pagina",
     "pages.numberHeadings": "Numerare i titoli",
     "editor.plainText": "Testo semplice",
+    "editor.inlineImage": "Immagine nel testo",
+    "editor.inlineImageText": "Un'immagine in una riga di testo",
+    "editor.inlineImageAliases": "immagine nel testo,immagine,foto,figura,inline",
+    "editor.inlineImageResize": "Larghezza dell'immagine",
   },
 };
 

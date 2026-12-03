@@ -6,7 +6,7 @@ import { useFileServer } from "../store/viewing";
 import type { EditorBlock } from "../store/blocks";
 import { useStore } from "../store/useStore";
 import { codeHighlighting } from "./codeBlocks";
-import { EditorFiles } from "./files";
+import { EditorFiles, setEditorFiles } from "./files";
 import { DICTIONARY, THEMES } from "./look";
 import { PageTitles, setLinkContext } from "./pageTitles";
 import { type Schema, schema } from "./schema";
@@ -36,6 +36,8 @@ export function ReadOnlyBlocks({
     extensions: [codeHighlighting],
     initialContent: blocks.length > 0 ? (blocks as unknown as Schema["PartialBlock"][]) : undefined,
   });
+  // Its images in the text find their files here (InlineImage.tsx).
+  setEditorFiles(editor, files);
   const [titles] = useState(() => new PageTitles(store, space));
   setLinkContext(editor, { titles, open: onOpenPage });
   useEffect(() => () => titles.close(), [titles]);

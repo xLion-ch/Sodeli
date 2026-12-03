@@ -1,5 +1,6 @@
 import { result, type StoredFile, transact } from "./db";
 import { newId } from "./ids";
+import { inlineImagesIn } from "./inlineImages";
 import { loadServerConfig } from "./serverConfig";
 import type { LocalStore } from "./store";
 
@@ -149,7 +150,8 @@ export async function confirmFileUploaded(
 }
 
 /**
- * The images of a space's pages that aren't on this device: image blocks, pages in the trash included, and the
+ * The images of a space's pages that aren't on this device: image blocks and images in the text, pages in the trash
+ * included, and the
  * pictures in databases' image cells. A device keeps them all, so that its pages look whole offline; other files only once opened.
  */
 export async function missingImages(store: LocalStore, space: string): Promise<string[]> {
@@ -163,10 +165,14 @@ export async function missingImages(store: LocalStore, space: string): Promise<s
     .map((property) => `v_${property.id}`);
   const ids = new Set<string>();
   for (const block of blocks) {
-    const { kind, props, deleted } = block.fields;
-    if (kind !== "image" || deleted === true) continue;
-    const id = fileIdOf((props as { url?: unknown } | undefined)?.url);
-    if (id !== null) ids.add(id);
+    const { kind, props, content, deleted } = block.fields;
+    if (deleted === true) continue;
+    const urls = inlineImagesIn(content).map((image) => image.url);
+    if (kind === "image") urls.push((props as { url?: unknown } | undefined)?.url as string);
+    for (const url of urls) {
+      const id = fileIdOf(url);
+      if (id !== null) ids.add(id);
+    }
   }
   for (const page of pages) {
     if (page.fields.deleted === true) continue;

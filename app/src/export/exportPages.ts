@@ -1,6 +1,7 @@
 import { ApiError, OfflineError } from "../api/client";
 import type { EditorBlock } from "../store/blocks";
 import { fileIdOf, keepFile, type LocalFile, localFile } from "../store/files";
+import { inlineImagesIn } from "../store/inlineImages";
 import { cellText, type Column, columnName, columnsOf, columnType, valueOf } from "../database/columns";
 import { type DateValue, loadDatabase, type Row } from "../store/databases";
 import { listPages, type Page, type PageNode, pageTree } from "../store/pages";
@@ -107,7 +108,7 @@ export async function exportEverything(
 }
 
 /**
- * The files the pages' blocks use, from the device, or fetched from the server and kept.
+ * The files the pages' blocks use, images in their text too, from the device, or fetched from the server and kept.
  * Those neither has now are missing from the answer.
  */
 export async function filesOf(
@@ -119,8 +120,10 @@ export async function filesOf(
   const ids = new Set<string>();
   const walk = (blocks: EditorBlock[]) => {
     for (const block of blocks) {
-      const id = fileIdOf(block.props.url);
-      if (id !== null) ids.add(id);
+      for (const url of [block.props.url, ...inlineImagesIn(block.content).map((image) => image.url)]) {
+        const id = fileIdOf(url);
+        if (id !== null) ids.add(id);
+      }
       walk(block.children);
     }
   };

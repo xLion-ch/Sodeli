@@ -32,6 +32,11 @@ export class EditorFiles {
     this.blocks = blocks;
   }
 
+  /** Whether the server offers a file block, as images in the text need its image blocks. */
+  offers(block: FileBlock): boolean {
+    return this.blocks.includes(block);
+  }
+
   /** The editor whose blocks it uploads files into, which upload() looks at. */
   attach(editor: FileEditor): void {
     this.editor = editor;

@@ -296,4 +296,22 @@ describe("pageToMarkdown", () => {
     );
     expect(markdown).toBe("# Notes\n\n- [1 One](#1-one)\n  - [1.1 Inside](#11-inside)\n\n# 1 One\n\n## 1.1 Inside\n");
   });
+
+  it("writes an image in the text as one in Markdown, beside the page", () => {
+    const markdown = pageToMarkdown(
+      {
+        title: "Notes",
+        icon: null,
+        cover: null,
+        blocks: [
+          block("paragraph", [
+            text("See "),
+            { type: "inlineImage", props: { url: "sodeli-file:x", name: "cat.png", width: 40 } },
+          ]),
+        ],
+      },
+      { ...OPTIONS, fileTo: (url, name) => (url === "sodeli-file:x" ? name : null) },
+    );
+    expect(markdown).toBe("# Notes\n\nSee ![cat.png](cat.png)\n");
+  });
 });

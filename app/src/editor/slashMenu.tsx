@@ -35,11 +35,13 @@ import {
   IconPilcrow,
   IconSeparatorHorizontal,
   IconTable,
+  IconPhotoPlus,
 } from "@tabler/icons-react";
 import { t } from "../i18n";
 import { LANGUAGES, type TextId, translate } from "../i18n/texts";
 import { FILE_BLOCKS, type FileBlock } from "../store/serverConfig";
 import { DUE_TRIGGER } from "./dueMenu";
+import { pickInlineImage } from "./inlineImageInsert";
 import { insertInlineMath } from "./math";
 import type { Schema } from "./schema";
 
@@ -108,6 +110,18 @@ export function slashMenuItems(
         .getExtension(SuggestionMenu)
         ?.openSuggestionMenu(LINK_TRIGGER, { deleteTriggerCharacter: true, ignoreQueryLength: true }),
   });
+  // An image in the text, after the image block, where the server offers those.
+  const image = items.findIndex((item) => item.title === editor.dictionary.slash_menu.image.title);
+  if (image >= 0) {
+    insertAfter(items, image, {
+      title: t("editor.inlineImage"),
+      subtext: t("editor.inlineImageText"),
+      aliases: inEveryLanguage("editor.inlineImage", "editor.inlineImageAliases"),
+      group: items[image]?.group,
+      icon: <IconPhotoPlus size={18} stroke={1.75} />,
+      onItemClick: () => pickInlineImage(editor),
+    });
+  }
   // A due date, as typing "!" in a task offers them (dueMenu.tsx), in the check list's group.
   const checkList = items.findIndex((item) => item.title === editor.dictionary.slash_menu.check_list.title);
   insertAfter(items, checkList, {

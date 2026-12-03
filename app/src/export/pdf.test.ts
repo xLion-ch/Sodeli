@@ -157,6 +157,22 @@ describe("pdfDocument", () => {
     expect(numbered.find((node) => node.id === "heading-h2")).toHaveProperty("outlineText", "1.1 Details");
   });
 
+  it("puts the images in a block's text below it, as wide as they're shown", () => {
+    const all = nodes(
+      pdfDocument(
+        options([
+          block("p", "paragraph", [
+            text("Look "),
+            { type: "inlineImage", props: { url: "sodeli-file:img", name: "a.png", width: 40 } },
+          ]),
+        ]),
+      ).content as PdfNode,
+    );
+    const pictures = all.filter((node) => node.image === PIXEL && node.width !== 32);
+    expect(pictures).toHaveLength(1);
+    expect(all.some((node) => node.text === "Look ")).toBe(true);
+  });
+
   it("renders every block the editor has", async () => {
     const every = Object.entries(schema.blockSchema).map(([type, config]) => {
       const props = Object.fromEntries(

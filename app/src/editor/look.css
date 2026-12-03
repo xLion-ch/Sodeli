@@ -76,3 +76,12 @@
 .bn-container .bn-block-content[data-content-type="codeBlock"] > div > select:focus-visible {
   opacity: 0.85;
 }
+
+/* An image in the text: its handle, for its width, in sight while the pointer is over it. */
+.sodeli-inline-image .sodeli-inline-image-handle {
+  opacity: 0;
+}
+.sodeli-inline-image:hover .sodeli-inline-image-handle,
+.ProseMirror-selectednode .sodeli-inline-image-handle {
+  opacity: 1;
+}
