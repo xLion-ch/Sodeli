@@ -6,6 +6,7 @@ namespace Sodeli\Http\Action;
 
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Sodeli\Account\Limit;
 use Sodeli\Account\PasswordResets;
 use Sodeli\Account\Passwords;
 use Sodeli\Account\Throttle;
@@ -38,16 +39,14 @@ final readonly class ResetCodeAction
         $code = $input->string('code', 50);
         $password = $input->password('password', Passwords::MIN_LENGTH);
         $byAddress = 'reset-code-address:' . ClientAddress::of($request);
-        if ($this->throttle->isBlocked($byAddress, self::MAX_FAILURES_PER_ADDRESS)) {
-            throw new ClientError($request, 429, 'too-many-attempts');
-        }
+        $attempt = $this->throttle->attempt([new Limit($byAddress, self::MAX_FAILURES_PER_ADDRESS)])
+            ?? throw new ClientError($request, 429, 'too-many-attempts');
         $account = $this->users->findForLogin($email);
         $reset = $account === null ? null : $this->resets->checkCode($account['user']->id, $code);
         if ($account === null || $reset === null || !$this->resets->complete($reset, $account['user']->id, $password)) {
-            $this->throttle->fail($byAddress);
-
             throw new ClientError($request, 401, 'wrong-code', 'code');
         }
+        $attempt->succeeded();
 
         return $response->withStatus(204);
     }

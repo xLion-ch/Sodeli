@@ -7,6 +7,7 @@ namespace Sodeli\Http\Action;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Account\Devices;
+use Sodeli\Account\Limit;
 use Sodeli\Account\LoginTickets;
 use Sodeli\Account\Throttle;
 use Sodeli\Account\TwoFactor;
@@ -44,16 +45,15 @@ final readonly class LoginCodeAction
         }
 
         $byAccount = "login-code:{$ticket['userId']}";
-        if ($this->throttle->isBlocked($byAccount, self::MAX_FAILURES_PER_ACCOUNT)) {
-            throw new ClientError($request, 429, 'too-many-attempts');
-        }
+        $attempt = $this->throttle->attempt([new Limit($byAccount, self::MAX_FAILURES_PER_ACCOUNT)])
+            ?? throw new ClientError($request, 429, 'too-many-attempts');
         if (!$this->twoFactor->verify($ticket['userId'], $code)) {
             $this->tickets->fail($ticket['id']);
-            $this->throttle->fail($byAccount);
             $this->throttle->fail('login-address:' . ClientAddress::of($request));
 
             throw new ClientError($request, 401, 'wrong-code', 'code');
         }
+        $attempt->succeeded();
         $this->tickets->delete($ticket['id']);
         $this->throttle->clear($byAccount);
 

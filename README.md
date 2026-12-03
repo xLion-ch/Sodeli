@@ -104,7 +104,7 @@ A forgotten password is reset two ways, each of which logs out every device of t
 
 The admin removes an account there too, after their password or a passkey: it can't log in any more, and its devices are logged out. Its spaces that no one else is a member of are deleted, with their pages and files; in spaces it shares, the others keep everything, and where it was the last owner, the member there longest becomes owner. Its links stop working.
 
-Wrong passwords count, for 15 minutes, by the address they come from (20), by the account from that address (10), and by the account from all addresses together (200); past any of them, logins wait. So a stranger who knows someone's email address only holds up their own address, not its owner. Calendar passwords count by address alone (20), since they're random and too many to guess.
+Wrong passwords count, for 15 minutes, by the address they come from (20; an IPv6 address by its /64, which one connection usually has whole), by the account from that address (10), and by the account from all addresses together (200); past any of them, logins wait. So a stranger who knows someone's email address only holds up their own address, not its owner. Each attempt counts before it's checked, so that many sent at once can't all get through. Calendar passwords count by address alone (20), since they're random and too many to guess.
 
 Owners and editors share a page by link: whoever has it sees the page and its subpages without an account, and edits them where the link is editable. A link shows them as they are now, never what they said before, nor what blocks moved in from other pages held. It lasts until it's revoked, or until its maker leaves the space or is taken out of it.
 

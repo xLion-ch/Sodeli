@@ -7,6 +7,7 @@ namespace Sodeli\Http\Action;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Account\AccountSettings;
+use Sodeli\Account\Limit;
 use Sodeli\Account\PasswordResets;
 use Sodeli\Account\Throttle;
 use Sodeli\Account\Users;
@@ -45,15 +46,13 @@ final readonly class ResetRequestAction
         }
         $email = Input::of($request)->email('email');
         $byAddress = 'reset-address:' . ClientAddress::of($request);
-        if ($this->throttle->isBlocked($byAddress, self::MAX_PER_ADDRESS)) {
+        if ($this->throttle->attempt([new Limit($byAddress, self::MAX_PER_ADDRESS)]) === null) {
             throw new ClientError($request, 429, 'too-many-attempts');
         }
-        $this->throttle->fail($byAddress);
 
         $byAccount = 'reset-account:' . $email;
         $account = $this->users->findForLogin($email);
-        if ($account !== null && !$this->throttle->isBlocked($byAccount, self::MAX_PER_ACCOUNT)) {
-            $this->throttle->fail($byAccount);
+        if ($account !== null && $this->throttle->attempt([new Limit($byAccount, self::MAX_PER_ACCOUNT)]) !== null) {
             $user = $account['user'];
             $this->mailer->send(Emails::passwordReset(
                 $this->settings->language($user->id) ?? Language::fromHeader($request->getHeaderLine('Accept-Language')),

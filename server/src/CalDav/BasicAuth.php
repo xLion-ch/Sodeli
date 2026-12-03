@@ -6,6 +6,7 @@ namespace Sodeli\CalDav;
 
 use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Account\CalendarPasswords;
+use Sodeli\Account\Limit;
 use Sodeli\Account\Throttle;
 use Sodeli\Account\User;
 use Sodeli\Account\Users;
@@ -42,16 +43,16 @@ final readonly class BasicAuth
         }
         [$email, $password] = $credentials;
         $byAddress = 'caldav-address:' . ClientAddress::of($request);
-        if ($this->throttle->isBlocked($byAddress, self::MAX_FAILURES_PER_ADDRESS)) {
+        $attempt = $this->throttle->attempt([new Limit($byAddress, self::MAX_FAILURES_PER_ADDRESS)]);
+        if ($attempt === null) {
             return null;
         }
         $found = $this->passwords->verify($email, $password);
         $user = $found === null ? null : $this->users->find($found['userId']);
         if ($found === null || $user === null) {
-            $this->throttle->fail($byAddress);
-
             return null;
         }
+        $attempt->succeeded();
 
         return ['user' => $user, 'deviceId' => $found['deviceId']];
     }

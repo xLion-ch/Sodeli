@@ -123,6 +123,17 @@ final class AuthTest extends DatabaseTestCase
         self::assertSame(200, $this->login('admin@example.com', 'a long password', '10.0.1.1')->getStatusCode());
     }
 
+    public function testCountsAnIpv6AddressByItsSlash64(): void
+    {
+        $this->setUpAdmin();
+        for ($i = 0; $i < LoginAction::MAX_FAILURES_PER_ADDRESS; ++$i) {
+            $this->login("user{$i}@example.com", 'a guess', sprintf('2001:db8:1:2::%x', $i + 1));
+        }
+
+        self::assertSame(429, $this->login('admin@example.com', 'a long password', '2001:db8:1:2:ffff::1')->getStatusCode());
+        self::assertSame(200, $this->login('admin@example.com', 'a long password', '2001:db8:1:3::1')->getStatusCode());
+    }
+
     public function testForgetsAnAccountsFailuresAfterALogin(): void
     {
         $this->setUpAdmin();

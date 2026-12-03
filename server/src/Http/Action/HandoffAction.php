@@ -8,6 +8,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Account\Devices;
 use Sodeli\Account\HandoffCodes;
+use Sodeli\Account\Limit;
 use Sodeli\Account\Throttle;
 use Sodeli\Account\Users;
 use Sodeli\Http\ClientAddress;
@@ -39,16 +40,14 @@ final readonly class HandoffAction
         $deviceName = $input->string('deviceName', 100);
 
         $byAddress = 'handoff-address:' . ClientAddress::of($request);
-        if ($this->throttle->isBlocked($byAddress, self::MAX_FAILURES_PER_ADDRESS)) {
-            throw new ClientError($request, 429, 'too-many-attempts');
-        }
+        $attempt = $this->throttle->attempt([new Limit($byAddress, self::MAX_FAILURES_PER_ADDRESS)])
+            ?? throw new ClientError($request, 429, 'too-many-attempts');
         $userId = $this->codes->redeem($code, $verifier);
         $user = $userId === null ? null : $this->users->find($userId);
         if ($user === null) {
-            $this->throttle->fail($byAddress);
-
             throw new ClientError($request, 401, 'handoff-invalid');
         }
+        $attempt->succeeded();
         $device = $this->devices->create($user->id, $deviceName);
 
         return Json::respond($response, ['token' => $device['token'], 'user' => $user->toJson()]);

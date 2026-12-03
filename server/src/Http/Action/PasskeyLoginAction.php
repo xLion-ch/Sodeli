@@ -8,6 +8,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Account\Devices;
 use Sodeli\Account\HandoffCodes;
+use Sodeli\Account\Limit;
 use Sodeli\Account\LoginTickets;
 use Sodeli\Account\PasskeyFailed;
 use Sodeli\Account\Passkeys;
@@ -57,9 +58,8 @@ final readonly class PasskeyLoginAction
         }
 
         $byAddress = 'passkey-address:' . ClientAddress::of($request);
-        if ($this->throttle->isBlocked($byAddress, self::MAX_FAILURES_PER_ADDRESS)) {
-            throw new ClientError($request, 429, 'too-many-attempts');
-        }
+        $attempt = $this->throttle->attempt([new Limit($byAddress, self::MAX_FAILURES_PER_ADDRESS)])
+            ?? throw new ClientError($request, 429, 'too-many-attempts');
         $challenge = $input->string('challenge', 100);
         $handoff = $input->optionalString('handoff', 100);
         if ($handoff !== null && ($ticket !== null || !HandoffCodes::isChallenge($handoff))) {
@@ -70,10 +70,9 @@ final readonly class PasskeyLoginAction
         try {
             $userId = $this->passkeys->authenticate($challenge, $rpId, $credential);
         } catch (PasskeyFailed) {
-            $this->throttle->fail($byAddress);
-
             throw new ClientError($request, 401, 'passkey-failed');
         }
+        $attempt->succeeded();
         if ($ticket !== null) {
             if ($ticket['userId'] !== $userId) {
                 throw new ClientError($request, 401, 'passkey-failed');

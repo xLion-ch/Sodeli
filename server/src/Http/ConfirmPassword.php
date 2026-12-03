@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sodeli\Http;
 
 use Psr\Http\Message\ServerRequestInterface;
+use Sodeli\Account\Limit;
 use Sodeli\Account\Passwords;
 use Sodeli\Account\Throttle;
 use Sodeli\Account\Users;
@@ -27,15 +28,14 @@ final readonly class ConfirmPassword
     public function check(ServerRequestInterface $request, int $userId, Input $input): void
     {
         $key = "confirm-password:{$userId}";
-        if ($this->throttle->isBlocked($key, self::MAX_FAILURES)) {
-            throw new ClientError($request, 429, 'too-many-attempts');
-        }
+        $password = $input->password('password');
+        $attempt = $this->throttle->attempt([new Limit($key, self::MAX_FAILURES)])
+            ?? throw new ClientError($request, 429, 'too-many-attempts');
         $hash = $this->users->passwordHash($userId);
-        if ($hash === null || !$this->passwords->verify($input->password('password'), $hash)) {
-            $this->throttle->fail($key);
-
+        if ($hash === null || !$this->passwords->verify($password, $hash)) {
             throw new ClientError($request, 403, 'wrong-password', 'password');
         }
+        $attempt->succeeded();
         $this->throttle->clear($key);
     }
 }

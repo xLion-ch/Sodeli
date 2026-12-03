@@ -7,6 +7,7 @@ namespace Sodeli\Http\Action;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Account\Devices;
+use Sodeli\Account\Limit;
 use Sodeli\Account\LoginTickets;
 use Sodeli\Account\Passwords;
 use Sodeli\Account\Throttle;
@@ -21,8 +22,9 @@ use Sodeli\Http\Json;
  * with two-factor login, it answers {twoFactor: true, ticket} instead, which LoginCodeAction takes with the code.
  *
  * Failures count three ways, each in Throttle's window, and past any of them it answers 429 "too-many-attempts" for a
- * while: by the address they come from (20), by the account and that address together (10), and by the account from
- * all addresses (200). So one address can't keep guessing, and many can't guess one account fast, while a stranger
+ * while: by the address they come from (20; an IPv6 address by its /64, ClientAddress), by the account and that
+ * address together (10), and by the account from all addresses (200). Each attempt counts before its password is
+ * checked, so that many at once can't all get through. So one address can't keep guessing, and many can't guess one account fast, while a stranger
  * who knows an address can't lock its owner out: their failures hold up their own address alone, until a botnet's
  * reach the account's high cap. A wrong address and a wrong password get the same answer, in about the same time.
  */
@@ -51,25 +53,20 @@ final readonly class LoginAction
         $byAddress = 'login-address:' . $address;
         $byAccountFromAddress = "login-account-address:{$email} {$address}";
         $byAccount = 'login-account:' . $email;
-        if (
-            $this->throttle->isBlocked($byAddress, self::MAX_FAILURES_PER_ADDRESS)
-            || $this->throttle->isBlocked($byAccountFromAddress, self::MAX_FAILURES_PER_ACCOUNT_FROM_ADDRESS)
-            || $this->throttle->isBlocked($byAccount, self::MAX_FAILURES_PER_ACCOUNT)
-        ) {
-            throw new ClientError($request, 429, 'too-many-attempts');
-        }
+        $attempt = $this->throttle->attempt([
+            new Limit($byAddress, self::MAX_FAILURES_PER_ADDRESS),
+            new Limit($byAccountFromAddress, self::MAX_FAILURES_PER_ACCOUNT_FROM_ADDRESS),
+            new Limit($byAccount, self::MAX_FAILURES_PER_ACCOUNT),
+        ]) ?? throw new ClientError($request, 429, 'too-many-attempts');
 
         $account = $this->users->findForLogin($email);
         if ($account === null) {
             $this->passwords->verifyNothing($password);
         }
         if ($account === null || !$this->passwords->verify($password, $account['passwordHash'])) {
-            $this->throttle->fail($byAddress);
-            $this->throttle->fail($byAccountFromAddress);
-            $this->throttle->fail($byAccount);
-
             throw new ClientError($request, 401, 'wrong-credentials');
         }
+        $attempt->succeeded();
         $this->throttle->clear($byAccountFromAddress);
         $this->throttle->clear($byAccount);
 
