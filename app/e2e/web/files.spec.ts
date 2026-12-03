@@ -178,7 +178,9 @@ test("lists a file no page uses any more in the trash, restores it into its page
   await expect(trashed).toContainText("deleted in 4 weeks");
   await expect(page.locator("[data-file-trash]")).toContainText("1 file, 70 bytes");
 
-  // Back where it was: its page opens with it.
+  // Back where it was: its page opens with it. Once the settings' first pull is in: one taken in after the restore
+  // makes a version of the page with the image (versioner.ts), which keeps the file out of the trash below.
+  await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
   await trashed.getByRole("button", { name: "Restore" }).click();
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Trip");
   await expect.poll(() => imageLoaded(page)).toBe(true);
