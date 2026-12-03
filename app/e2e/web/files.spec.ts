@@ -168,19 +168,26 @@ test("lists a file no page uses any more in the trash, restores it into its page
   await removeImage();
 
   const trashed = page.locator("[data-trashed-file]");
-  // Once the editor saved the edit and the sync pushed it.
+  // Once the editor saved the edit and the sync pushed it. And once the settings' first pull is in: one taken in after
+  // the restore below makes a version of the page with the image (versioner.ts), which keeps the file out of the trash.
+  // The sync shows Synced before it starts, so that alone doesn't say the pull is done.
   const openTrash = () =>
     expect(async () => {
+      const pulled = page.waitForResponse(
+        (response) => response.request().method() === "GET" && /\/api\/spaces\/[^/]+\/changes\?/.test(response.url()),
+        { timeout: 10_000 },
+      );
+      pulled.catch(() => {}); // a try that failed before waiting for it
       await page.goto("/settings");
       await expect(trashed).toHaveAttribute("data-trashed-file", "beach.png", { timeout: 1_000 });
+      await pulled;
+      await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
     }).toPass();
   await openTrash();
   await expect(trashed).toContainText("deleted in 4 weeks");
   await expect(page.locator("[data-file-trash]")).toContainText("1 file, 70 bytes");
 
-  // Back where it was: its page opens with it. Once the settings' first pull is in: one taken in after the restore
-  // makes a version of the page with the image (versioner.ts), which keeps the file out of the trash below.
-  await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
+  // Back where it was: its page opens with it.
   await trashed.getByRole("button", { name: "Restore" }).click();
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Trip");
   await expect.poll(() => imageLoaded(page)).toBe(true);
