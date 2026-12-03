@@ -212,7 +212,7 @@ test("indents and outdents every selected line with Tab and Shift+Tab, as one", 
   await expect(nested).toHaveText(["Four"]);
 });
 
-test("copies the cursor's line with nothing selected, and pastes it above the cursor's", async ({ page }) => {
+test("copies or cuts the cursor's line with nothing selected, and pastes it above the cursor's", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await setUpAdmin(page);
   await newPage(page, "Chores");
@@ -244,6 +244,23 @@ test("copies the cursor's line with nothing selected, and pastes it above the cu
   await expect(page.locator(".bn-editor [data-content-type=checkListItem] strong")).toHaveText(["tulips", "tulips"]);
   await page.keyboard.type("d");
   await expect.poll(() => blocks(page)).toContain("paragraph: Raked");
+
+  // Cutting "Raked" takes it out, the cursor goes to the start of the line after it, and pasting puts it back above.
+  await page.keyboard.press("ControlOrMeta+x");
+  await expect
+    .poll(() => blocks(page))
+    .toEqual(["paragraph: Prune", "checkListItem: Water the tulips", "checkListItem: Water the tulips"]);
+  expect(await page.evaluate("navigator.clipboard.readText()")).toBe("Raked");
+  await page.keyboard.press("ControlOrMeta+v");
+  await page.keyboard.type("Now ");
+  await expect
+    .poll(() => blocks(page))
+    .toEqual([
+      "paragraph: Prune",
+      "checkListItem: Water the tulips",
+      "paragraph: Raked",
+      "checkListItem: Now Water the tulips",
+    ]);
 
   // With text selected, copying and pasting are as ever.
   await page.locator(".bn-editor [data-content-type=paragraph]", { hasText: "Prune" }).dblclick();

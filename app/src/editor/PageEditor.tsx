@@ -37,7 +37,7 @@ import { DuePicker } from "./DuePicker";
 import { EditorFiles, setEditorFiles } from "./files";
 import { FileFormattingToolbar, UploadOnlyFilePanel } from "./fileUi";
 import { InlineDatabases, setInlineDatabases } from "./inlineDatabases";
-import { copyLine, pasteLine } from "./lineClipboard";
+import { copyLine, cutLine, lineKey, pasteLine } from "./lineClipboard";
 import { linkBlockMenuItems, linkMenuItems } from "./linkMenu";
 import { inlineMathTyping, leaveInlineMath, mathArrowKeys, type MathChip, setChipLatex, setMathContext } from "./math";
 import { MathEditor } from "./MathEditor";
@@ -223,11 +223,16 @@ function Editor({
       sideMenu={false}
       filePanel={false}
       onChange={() => sync.current!.changed()}
-      // Mod+C and Mod+V with nothing selected copy the cursor's line, and paste it above (lineClipboard.ts): in the
-      // text, not an inline database's. Before BlockNote's own, which would copy nothing.
+      // Mod+C, Mod+X and Mod+V with nothing selected copy or cut the cursor's line, and paste it above
+      // (lineClipboard.ts): in the text, not an inline database's. Before BlockNote's own, which would copy nothing.
+      // The keys go through onKeyDownCapture, these through the menus.
       onCopyCapture={(event) => {
         if (!inText(event.target)) return;
         if (copyLine(editor, event.nativeEvent)) event.stopPropagation();
+      }}
+      onCutCapture={(event) => {
+        if (!editable || !inText(event.target)) return;
+        if (cutLine(editor, event.nativeEvent)) event.stopPropagation();
       }}
       onPasteCapture={(event) => {
         if (!editable || !inText(event.target)) return;
@@ -235,10 +240,17 @@ function Editor({
       }}
       onKeyDownCapture={(event) => {
         // Tab and Shift+Tab with text selected, over one block or several: they all go in or out, as one would.
+        // Mod+C and Mod+X with nothing selected copy or cut the cursor's line (lineClipboard.ts).
         // Mod+Enter ticks or unticks the task at the cursor (src/shortcuts): in the text, not an inline database's.
         if (!editable || !(event.target instanceof HTMLElement) || !event.target.isContentEditable) return;
         const plainTab = event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey;
         if (plainTab && indentSelection(editor, event.shiftKey)) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        const cut = matches("Mod+X", event, apple);
+        if ((cut || matches("Mod+C", event, apple)) && lineKey(editor, cut)) {
           event.preventDefault();
           event.stopPropagation();
           return;

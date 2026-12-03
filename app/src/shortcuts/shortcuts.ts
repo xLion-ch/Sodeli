@@ -35,6 +35,7 @@ export type Action =
   | "toggleTask"
   | "moveBlock"
   | "copyLine"
+  | "cutLine"
   | "pasteLine"
   | "cellMove"
   | "cellEdit"
@@ -153,6 +154,7 @@ export const SHORTCUTS: Shortcut[] = [
   },
   // With nothing selected (editor/lineClipboard.ts).
   { action: "copyLine", group: "page", label: "shortcuts.copyLine", desktop: ["Mod+C"], local: true },
+  { action: "cutLine", group: "page", label: "shortcuts.cutLine", desktop: ["Mod+X"], local: true },
   { action: "pasteLine", group: "page", label: "shortcuts.pasteLine", desktop: ["Mod+V"], local: true },
 
   {
