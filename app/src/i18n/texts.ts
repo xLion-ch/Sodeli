@@ -442,12 +442,18 @@ const en = {
   "invitations.title": "Invitations",
   "users.title": "Accounts",
   "users.text":
-    "Everyone with an account on this server. For someone who forgot their password, a reset link sets a new one.",
+    "Everyone with an account on this server. For someone who forgot their password, a reset link sets a new one; someone who leaves, you remove.",
   "users.you": "{name} (you)",
   "users.resetLink": "Reset link",
   "users.resetLinkMade": "A new password for {name}",
   "users.resetLinkText":
     "This link sets a new password for {name}, once, within a day, and logs out every device of the account. Give it to them alone: whoever has it gets into the account.",
+  "users.remove": "Remove…",
+  "users.removeTitle": "Remove {name}'s account",
+  "users.removeText":
+    "{name} can't log in any more, and every device of theirs is logged out. Their spaces that no one else is a member of are deleted, with their pages and files. In spaces they share, the others keep everything; where {name} was the last owner, the member there longest becomes owner. Their links stop working. This can't be undone.",
+  "users.removeSubmit": "Remove account",
+  "users.removed": "{name}'s account is removed.",
   "invitations.text": "An invitation is a link that creates one account on this server. It works once, for 7 days.",
   "invitations.note": "For whom (optional)",
   "invitations.notePlaceholder": "Only you see this",
@@ -1481,12 +1487,18 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "invitations.title": "Einladungen",
     "users.title": "Konten",
     "users.text":
-      "Alle mit einem Konto auf diesem Server. Für jemanden, der sein Passwort vergessen hat, setzt ein Link ein neues.",
+      "Alle mit einem Konto auf diesem Server. Für jemanden, der sein Passwort vergessen hat, setzt ein Link ein neues; wer geht, den entfernst du.",
     "users.you": "{name} (du)",
     "users.resetLink": "Link für neues Passwort",
     "users.resetLinkMade": "Ein neues Passwort für {name}",
     "users.resetLinkText":
       "Dieser Link setzt ein neues Passwort für {name}, einmal, innert eines Tages, und meldet alle Geräte des Kontos ab. Gib ihn nur dieser Person: Wer ihn hat, kommt ins Konto.",
+    "users.remove": "Entfernen…",
+    "users.removeTitle": "Konto von {name} entfernen",
+    "users.removeText":
+      "{name} kann sich nicht mehr anmelden, und alle Geräte werden abgemeldet. Bereiche, in denen sonst niemand Mitglied ist, werden gelöscht, mit ihren Seiten und Dateien. In geteilten Bereichen behalten die anderen alles; wo {name} der letzte Besitzer war, wird das Mitglied, das am längsten dabei ist, Besitzer. Die Links des Kontos funktionieren nicht mehr. Das lässt sich nicht rückgängig machen.",
+    "users.removeSubmit": "Konto entfernen",
+    "users.removed": "Das Konto von {name} ist entfernt.",
     "invitations.text":
       "Eine Einladung ist ein Link, mit dem sich ein Konto auf diesem Server erstellen lässt. Er funktioniert einmal, während 7 Tagen.",
     "invitations.note": "Für wen (optional)",
@@ -2540,12 +2552,18 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "invitations.title": "Invitations",
     "users.title": "Comptes",
     "users.text":
-      "Toutes les personnes ayant un compte sur ce serveur. Pour qui a oublié son mot de passe, un lien en définit un nouveau.",
+      "Toutes les personnes ayant un compte sur ce serveur. Pour qui a oublié son mot de passe, un lien en définit un nouveau ; qui s'en va, vous le retirez.",
     "users.you": "{name} (vous)",
     "users.resetLink": "Lien de réinitialisation",
     "users.resetLinkMade": "Un nouveau mot de passe pour {name}",
     "users.resetLinkText":
       "Ce lien définit un nouveau mot de passe pour {name}, une fois, d'ici un jour, et déconnecte tous les appareils du compte. Ne le donnez qu'à cette personne : qui l'a entre dans le compte.",
+    "users.remove": "Retirer…",
+    "users.removeTitle": "Retirer le compte de {name}",
+    "users.removeText":
+      "{name} ne peut plus se connecter, et tous ses appareils sont déconnectés. Ses espaces dont personne d'autre n'est membre sont supprimés, avec leurs pages et leurs fichiers. Dans les espaces partagés, les autres gardent tout ; là où {name} était le dernier propriétaire, le membre présent depuis le plus longtemps devient propriétaire. Ses liens ne fonctionnent plus. C'est irréversible.",
+    "users.removeSubmit": "Retirer le compte",
+    "users.removed": "Le compte de {name} est retiré.",
     "invitations.text":
       "Une invitation est un lien qui crée un compte sur ce serveur. Il fonctionne une seule fois, pendant 7 jours.",
     "invitations.note": "Pour qui (facultatif)",
@@ -3597,12 +3615,18 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "invitations.title": "Inviti",
     "users.title": "Account",
     "users.text":
-      "Tutti quelli con un account su questo server. Per chi ha dimenticato la password, un link ne imposta una nuova.",
+      "Tutti quelli con un account su questo server. Per chi ha dimenticato la password, un link ne imposta una nuova; chi se ne va, lo rimuovi.",
     "users.you": "{name} (tu)",
     "users.resetLink": "Link di ripristino",
     "users.resetLinkMade": "Una nuova password per {name}",
     "users.resetLinkText":
       "Questo link imposta una nuova password per {name}, una volta, entro un giorno, e disconnette tutti i dispositivi dell'account. Dallo solo a questa persona: chi ce l'ha entra nell'account.",
+    "users.remove": "Rimuovi…",
+    "users.removeTitle": "Rimuovi l'account di {name}",
+    "users.removeText":
+      "{name} non può più accedere, e tutti i suoi dispositivi vengono disconnessi. I suoi spazi di cui nessun altro è membro vengono eliminati, con le loro pagine e i loro file. Negli spazi condivisi gli altri tengono tutto; dove {name} era l'ultimo proprietario, diventa proprietario il membro presente da più tempo. I suoi link smettono di funzionare. Non si può annullare.",
+    "users.removeSubmit": "Rimuovi account",
+    "users.removed": "L'account di {name} è rimosso.",
     "invitations.text":
       "Un invito è un link che crea un account su questo server. Funziona una sola volta, per 7 giorni.",
     "invitations.note": "Per chi (facoltativo)",

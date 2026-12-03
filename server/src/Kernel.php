@@ -52,6 +52,7 @@ use Sodeli\Http\Action\PasskeysAction;
 use Sodeli\Http\Action\PasswordAction;
 use Sodeli\Http\Action\PushSubscriptionAction;
 use Sodeli\Http\Action\RecordsAction;
+use Sodeli\Http\Action\RemoveUserAction;
 use Sodeli\Http\Action\ResetAction;
 use Sodeli\Http\Action\ResetCodeAction;
 use Sodeli\Http\Action\ResetLinkAction;
@@ -190,6 +191,7 @@ final class Kernel
                     $admin->post('/invitations', CreateInvitationAction::class);
                     $admin->delete('/invitations/{id:[0-9]+}', DeleteInvitationAction::class);
                     $admin->post('/admin/users/{id:[0-9]+}/reset-link', ResetLinkAction::class);
+                    $admin->delete('/admin/users/{id:[0-9]+}', RemoveUserAction::class);
                     $admin->get('/admin/backup', BackupAction::class);
                     $admin->get('/admin/backup/tables/{table}', BackupAction::class);
                     $admin->get('/admin/backup/files/{space}/{file}', BackupAction::class);

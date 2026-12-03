@@ -537,6 +537,7 @@ export const api = {
     request<void>("POST", "auth/reset/code", input),
   resetLink: (userId: number) =>
     request<{ url: string; expiresAt: string }>("POST", `admin/users/${userId}/reset-link`),
+  removeUser: (userId: number) => request<void>("DELETE", `admin/users/${userId}`),
   joinStatus: (token: string, signal?: AbortSignal) =>
     request<{ invitedBy: string }>("GET", `join/${encodeURIComponent(token)}`, undefined, signal),
   join: (token: string, input: { email: string; name: string; password: string; deviceName: string }) =>
