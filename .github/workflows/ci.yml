@@ -155,12 +155,17 @@ jobs:
           retention-days: 14
 
   # The end-to-end tests (app/e2e): the web app in Chromium and the desktop app in Electron, under Xvfb, against the
-  # server on a MySQL service, from the app job's build.
+  # server on a MySQL service, from the app job's build. Split into shards by Playwright, each a job with a database of
+  # its own, since the tests run one at a time.
   e2e:
-    name: e2e
+    name: e2e (${{ matrix.shard }}/3)
     needs: app
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     services:
       mysql:
         image: mysql:8.4
@@ -219,13 +224,13 @@ jobs:
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
 
       - name: End-to-end tests
-        run: xvfb-run --auto-servernum npx playwright test
+        run: xvfb-run --auto-servernum npx playwright test --shard=${{ matrix.shard }}/3
 
       - name: Upload the report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.shard }}
           path: |
             app/playwright-report/
             app/test-results/
