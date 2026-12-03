@@ -84,7 +84,8 @@ const en = {
   "members.lastOwner": "A space needs an owner. Make someone else an owner first.",
   "spaces.leave": "Leave space…",
   "leave.title": "Leave {space}",
-  "leave.text": "Its pages go from your devices. The other members keep them, and an owner can add you again.",
+  "leave.text":
+    "Its pages go from your devices, and the links you made to them stop working. The other members keep the pages, and an owner can add you again.",
   "leave.pendingOne": "1 change in this space hasn't reached the server yet. Leaving deletes it with the space.",
   "leave.pending": "{count} changes in this space haven't reached the server yet. Leaving deletes them with the space.",
   "leave.submit": "Leave",
@@ -1072,7 +1073,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "spaces.leave": "Bereich verlassen…",
     "leave.title": "{space} verlassen",
     "leave.text":
-      "Seine Seiten verschwinden von deinen Geräten. Die anderen Mitglieder behalten sie, und ein Besitzer kann dich wieder hinzufügen.",
+      "Seine Seiten verschwinden von deinen Geräten, und die Links, die du zu ihnen gemacht hast, funktionieren nicht mehr. Die anderen Mitglieder behalten die Seiten, und ein Besitzer kann dich wieder hinzufügen.",
     "leave.pendingOne":
       "1 Änderung in diesem Bereich hat den Server noch nicht erreicht. Das Verlassen löscht sie mit dem Bereich.",
     "leave.pending":
@@ -2090,7 +2091,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "spaces.leave": "Quitter l'espace…",
     "leave.title": "Quitter {space}",
     "leave.text":
-      "Ses pages disparaissent de vos appareils. Les autres membres les gardent, et un propriétaire peut vous ajouter à nouveau.",
+      "Ses pages disparaissent de vos appareils, et les liens que vous avez créés vers elles ne fonctionnent plus. Les autres membres gardent les pages, et un propriétaire peut vous ajouter à nouveau.",
     "leave.pendingOne":
       "1 modification dans cet espace n'a pas encore atteint le serveur. Quitter la supprime avec l'espace.",
     "leave.pending":
@@ -3108,7 +3109,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "spaces.leave": "Lascia lo spazio…",
     "leave.title": "Lascia {space}",
     "leave.text":
-      "Le sue pagine spariscono dai tuoi dispositivi. Gli altri membri le conservano, e un proprietario può aggiungerti di nuovo.",
+      "Le sue pagine spariscono dai tuoi dispositivi, e i link che hai creato verso di esse non funzionano più. Gli altri membri conservano le pagine, e un proprietario può aggiungerti di nuovo.",
     "leave.pendingOne":
       "1 modifica in questo spazio non ha ancora raggiunto il server. Lasciarlo la elimina con lo spazio.",
     "leave.pending":

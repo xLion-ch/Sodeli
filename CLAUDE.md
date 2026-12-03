@@ -51,6 +51,7 @@ Run the checks of every side you changed before calling work done.
 - Wrong passwords count by address, by account and address, and by account with a high cap (20, 10, 200 in 15 minutes), so no stranger locks an account out; calendar passwords by address alone.
 - Sync: Sodeli's own operation log of records, a hybrid logical clock, latest stamp wins per field, fractional positions. Spaces are the unit of sync and sharing.
 - Editor: BlockNote's MPL packages only, never `@blocknote/xl-*`. One record per block. Databases are pages, rows are pages.
+- Links show their pages as they are now, never earlier values, and last while their maker is a member of the space.
 - Icons: a Tabler icon in a theme colour. No covers.
 - Reminders by hand-written Web Push and by email (PHPMailer), sent when an outside cron calls the server.
 - The cron sends its token as `Authorization: Bearer` alone; one in the address is refused, and the admin's server settings say so.

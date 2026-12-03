@@ -146,9 +146,77 @@ final class ShareLinksTest extends DatabaseTestCase
         $pulled = self::json($this->request('GET', "/api/shared/{$token}/changes?after={$start['cursor']}"));
 
         self::assertIsArray($pulled['changes']);
-        self::assertSame(['b1', 'b1'], array_column(self::list($pulled['changes']), 'record'));
+        // b1 as it is now, deleted: that alone, not what it said.
+        self::assertSame([['record' => 'b1', 'set' => ['deleted' => true]]], array_map(
+            static fn(array $change): array => ['record' => $change['record'], 'set' => $change['set']],
+            self::list($pulled['changes']),
+        ));
         self::assertFalse($pulled['more']);
         self::assertSame(422, $this->request('GET', "/api/shared/{$token}/changes?after=x")->getStatusCode());
+    }
+
+    public function testShowsNoneOfWhatThePagesSaidBefore(): void
+    {
+        $this->write('b1', 'block', ['content' => 'A draft no one should see']);
+        $this->write('moved', 'block', ['page' => 'diary', 'kind' => 'paragraph', 'content' => 'Dear diary']);
+        $this->write('moved', 'block', ['page' => 'trip', 'content' => 'Tickets']);
+        $this->write('b1', 'block', ['content' => 'Pack']);
+        $token = basename($this->link('trip'));
+
+        $response = $this->request('GET', "/api/shared/{$token}/changes?after=0");
+
+        self::assertSame(200, $response->getStatusCode());
+        $body = (string) $response->getBody();
+        self::assertStringNotContainsString('A draft no one should see', $body);
+        self::assertStringNotContainsString('Dear diary', $body);
+        self::assertStringNotContainsString('Secret', $body);
+        // The records as they are now, each field with its stamp, as the records' pull has them.
+        $records = [];
+        foreach (self::list(self::json($this->request('GET', "/api/shared/{$token}/records"))['records']) as $record) {
+            self::assertIsString($record['id']);
+            $records[$record['id']] = $record;
+        }
+        $merged = [];
+        foreach (self::list(self::json($response)['changes']) as $change) {
+            self::assertIsString($change['record']);
+            self::assertIsArray($change['set']);
+            foreach ($change['set'] as $field => $value) {
+                $merged[$change['record']]['fields'][$field] = $value;
+                $merged[$change['record']]['stamps'][$field] = $change['hlc'];
+            }
+        }
+        foreach (['b1', 'moved', 'route', 'row'] as $id) {
+            self::assertEquals(['fields' => $records[$id]['fields'], 'stamps' => $records[$id]['stamps']], $merged[$id], $id);
+        }
+        self::assertSame(['deleted' => true], $merged['b3']['fields']);
+        self::assertArrayNotHasKey('d1', $merged);
+    }
+
+    public function testALinkGoesWithItsMakersMembership(): void
+    {
+        $shared = str_repeat('r', 22);
+        $grace = $this->setUpUser($this->admin, 'grace@example.com', 'Grace');
+        $this->pdo->exec("INSERT INTO spaces (id, created_at) VALUES ('{$shared}', UTC_TIMESTAMP())");
+        $this->pdo->exec("INSERT INTO space_members (space_id, user_id, role, created_at) VALUES ('{$shared}', 1, 'owner', UTC_TIMESTAMP()), ('{$shared}', {$grace['id']}, 'editor', UTC_TIMESTAMP())");
+        $push = $this->as($grace['token'], 'POST', "/api/spaces/{$shared}/changes", ['changes' => [[
+            'id' => str_repeat('g', 22), 'record' => 'notes', 'type' => 'page', 'set' => ['title' => 'Notes', 'parent' => null],
+            'hlc' => '000000000000001-0000-0000000000000002',
+        ]]]);
+        self::assertSame(200, $push->getStatusCode(), (string) $push->getBody());
+        $made = $this->as($grace['token'], 'POST', "/api/spaces/{$shared}/links", ['page' => 'notes']);
+        $url = self::json($made)['url'];
+        self::assertIsString($url);
+        $token = basename($url);
+        self::assertSame(200, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
+        self::assertSame(['notes'], self::json($this->as($this->admin, 'GET', "/api/spaces/{$shared}/linked-pages"))['pages']);
+
+        self::assertSame(204, $this->as($this->admin, 'DELETE', "/api/spaces/{$shared}/members/{$grace['id']}")->getStatusCode());
+
+        self::assertSame(404, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
+        self::assertSame(404, $this->request('GET', "/api/shared/{$token}/records")->getStatusCode());
+        self::assertSame([], self::json($this->as($this->admin, 'GET', "/api/spaces/{$shared}/links?page=notes"))['links']);
+        self::assertSame([], self::json($this->as($this->admin, 'GET', "/api/spaces/{$shared}/linked-pages"))['pages']);
+        self::assertSame([0], $this->column('SELECT COUNT(*) FROM share_links'));
     }
 
     public function testAReadOnlyLinkTakesNoEdits(): void

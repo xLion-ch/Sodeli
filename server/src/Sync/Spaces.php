@@ -164,8 +164,8 @@ final readonly class Spaces
     }
 
     /**
-     * Takes a member out of the space. Answers false when they aren't a member, and throws LastOwner rather than leave
-     * the space without an owner.
+     * Takes a member out of the space, and the links they made to its pages with them (ShareLinks). Answers false when
+     * they aren't a member, and throws LastOwner rather than leave the space without an owner.
      */
     public function removeMember(string $spaceId, int $userId): bool
     {
@@ -178,6 +178,7 @@ final readonly class Spaces
                 throw new LastOwner();
             }
             $this->pdo->prepare('DELETE FROM space_members WHERE space_id = ? AND user_id = ?')->execute([$spaceId, $userId]);
+            $this->pdo->prepare('DELETE FROM share_links WHERE space_id = ? AND created_by = ?')->execute([$spaceId, $userId]);
 
             return true;
         });

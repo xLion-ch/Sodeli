@@ -100,8 +100,11 @@ final readonly class SharedPages
     }
 
     /**
-     * Of the space's changes, those to records of the link's pages (tree()) as the records are now: the pages, their
-     * blocks, their databases' properties and views, deleted ones too, so that a device sees them go.
+     * What a link pulls for a page of the space's changes: for each record of the link's pages (tree()) that they
+     * changed, the record as it is now, a change per stamp of its fields, deleted ones too, so that a device sees them
+     * go. Never the changes themselves, which would show whoever has the link what the pages said before: text since
+     * rewritten or deleted, and what blocks moved in from other pages held. A deleted record shows only that it is.
+     * Each field keeps its stamp, so a device merges them as it would the changes.
      *
      * @param array<string, true>                                                        $tree
      * @param list<array{id: string, record: string, type: string, set: object, hlc: string}> $changes
@@ -110,13 +113,34 @@ final readonly class SharedPages
      */
     public function changes(string $spaceId, array $tree, array $changes): array
     {
-        $current = $this->current($spaceId, array_values(array_unique(array_column($changes, 'record'))));
+        $latest = [];
+        foreach ($changes as $change) {
+            $latest[$change['record']] = $change;
+        }
+        $current = $this->current($spaceId, array_map(strval(...), array_keys($latest)));
+        $shown = [];
+        foreach ($latest as $id => $change) {
+            $record = $current[$id] ?? null;
+            if ($record === null || !self::inTree($tree, (string) $id, $record['type'], $record['fields'])) {
+                continue;
+            }
+            $fields = get_object_vars($record['fields']);
+            if (($fields['deleted'] ?? false) === true) {
+                $fields = array_intersect_key($fields, ['deleted' => true, 'purged' => true]);
+            }
+            $groups = [];
+            foreach ($fields as $field => $value) {
+                $stamp = $record['stamps']->{$field} ?? null;
+                $groups[is_string($stamp) ? $stamp : $change['hlc']][$field] = $value;
+            }
+            ksort($groups, SORT_STRING);
+            foreach ($groups as $hlc => $set) {
+                $hlc = (string) $hlc;
+                $shown[] = ['id' => $change['id'], 'record' => (string) $id, 'type' => $record['type'], 'set' => (object) $set, 'hlc' => $hlc];
+            }
+        }
 
-        return array_values(array_filter(
-            $changes,
-            static fn(array $change): bool => isset($current[$change['record']])
-                && self::inTree($tree, $change['record'], $current[$change['record']]['type'], $current[$change['record']]['fields']),
-        ));
+        return $shown;
     }
 
     /**
@@ -224,17 +248,17 @@ final readonly class SharedPages
      *
      * @param list<string> $ids
      *
-     * @return array<string, array{type: string, fields: object}>
+     * @return array<string, array{type: string, fields: object, stamps: object}>
      */
     private function current(string $spaceId, array $ids): array
     {
         $records = [];
         foreach (array_chunk($ids, self::CHUNK) as $chunk) {
-            $statement = $this->pdo->prepare('SELECT id, type, fields FROM records WHERE space_id = ? AND id IN (' . implode(', ', array_fill(0, count($chunk), '?')) . ')');
+            $statement = $this->pdo->prepare('SELECT id, type, fields, stamps FROM records WHERE space_id = ? AND id IN (' . implode(', ', array_fill(0, count($chunk), '?')) . ')');
             $statement->execute([$spaceId, ...$chunk]);
             foreach ($statement->fetchAll() as $row) {
-                assert(is_array($row) && is_string($row['id']) && is_string($row['type']) && is_string($row['fields']));
-                $records[$row['id']] = ['type' => $row['type'], 'fields' => self::decode($row['fields'])];
+                assert(is_array($row) && is_string($row['id']) && is_string($row['type']) && is_string($row['fields']) && is_string($row['stamps']));
+                $records[$row['id']] = ['type' => $row['type'], 'fields' => self::decode($row['fields']), 'stamps' => self::decode($row['stamps'])];
             }
         }
 
