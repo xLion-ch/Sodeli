@@ -138,7 +138,7 @@ Reminders of encrypted tasks come by Web Push with their text sealed, which the 
 
 ### Backups and moving a server
 
-Every user can back up their spaces in the settings (Backup): a ZIP of their pages, every version and the files, which restores on any Sodeli server as new spaces. The admin can also back up the whole server there: every table and file, made by the app a page at a time, since the webspace runs nothing long. To move a server, or bring one back, install the same version on the new one as above, and at the installer's last step choose to restore the backup instead of creating an admin. The backup holds the server's secrets (password hashes, OTP secrets, devices' token hashes): keep it safe. A backup is a plain ZIP without ZIP64, so it stays below 4 GB.
+Every user can back up their spaces in the settings (Backup): a ZIP of their pages, every version and the files, which restores on any Sodeli server as new spaces. The admin can also back up the whole server there: every table and file, made by the app a page at a time, since the webspace runs nothing long. It asks for the admin's password or a passkey first, so that an admin's device left logged in isn't enough, and again once 15 minutes went by without it. To move a server, or bring one back, install the same version on the new one as above, and at the installer's last step choose to restore the backup instead of creating an admin. The backup holds the server's secrets (password hashes, OTP secrets, devices' token hashes): keep it safe. A backup is a plain ZIP without ZIP64, so it stays below 4 GB.
 
 ## Releases
 

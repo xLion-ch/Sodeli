@@ -943,6 +943,8 @@ const en = {
   "encryption.confirm": "Show",
   "encryption.confirmPasskey": "Use a passkey",
   "encryption.passkeyFailed": "That passkey didn't confirm it's you.",
+  "confirm.title": "Confirm it's you",
+  "confirm.text": "Enter your password first: this asks for it, so that a device left logged in isn't enough.",
   "encryption.retry": "Go on",
   "encryption.stopped":
     "Stopped, as the server couldn't be reached or failed. It goes on by itself with the next sync.",
@@ -1974,6 +1976,9 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "encryption.confirm": "Anzeigen",
     "encryption.confirmPasskey": "Passkey verwenden",
     "encryption.passkeyFailed": "Dieser Passkey hat nicht bestätigt, dass du es bist.",
+    "confirm.title": "Bestätige, dass du es bist",
+    "confirm.text":
+      "Gib zuerst dein Passwort ein: Dafür braucht es das, damit ein angemeldet gelassenes Gerät nicht genügt.",
     "encryption.retry": "Fortsetzen",
     "encryption.stopped":
       "Angehalten, da der Server nicht erreichbar war oder einen Fehler hatte. Es geht beim nächsten Synchronisieren von selbst weiter.",
@@ -3002,6 +3007,9 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "encryption.confirm": "Afficher",
     "encryption.confirmPasskey": "Utiliser une clé d'accès",
     "encryption.passkeyFailed": "Cette clé d'accès n'a pas confirmé que c'est vous.",
+    "confirm.title": "Confirmez que c'est vous",
+    "confirm.text":
+      "Saisissez d'abord votre mot de passe : il est demandé ici, pour qu'un appareil resté connecté ne suffise pas.",
     "encryption.retry": "Continuer",
     "encryption.stopped":
       "Interrompu, car le serveur était injoignable ou en erreur. Cela reprend de lui-même à la prochaine synchronisation.",
@@ -4023,6 +4031,8 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "encryption.confirm": "Mostra",
     "encryption.confirmPasskey": "Usa una passkey",
     "encryption.passkeyFailed": "Questa passkey non ha confermato che sei tu.",
+    "confirm.title": "Conferma che sei tu",
+    "confirm.text": "Inserisci prima la tua password: qui serve, perché un dispositivo rimasto connesso non basti.",
     "encryption.retry": "Continua",
     "encryption.stopped":
       "Interrotto perché il server non era raggiungibile o ha dato errore. Riprende da solo alla prossima sincronizzazione.",

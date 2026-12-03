@@ -10,6 +10,7 @@ use Sodeli\Account\PasskeyFailed;
 use Sodeli\Account\Passkeys;
 use Sodeli\Http\ClientError;
 use Sodeli\Http\ConfirmPassword;
+use Sodeli\Http\FreshConfirmation;
 use Sodeli\Http\Input;
 use Sodeli\Http\Json;
 use Sodeli\Http\Middleware\AuthenticateMiddleware;
@@ -22,13 +23,15 @@ use Sodeli\Http\PasskeyInput;
  * POST /api/auth/confirm/options: {challenge, options} for navigator.credentials.get(), for the user's passkeys.
  * POST /api/auth/confirm {password} or {challenge, credential}: 204 when it's the user's password or one of their
  * passkeys; 403 "wrong-password" on "password", or 403 "passkey-failed" (not 401, which logs a device out). Wrong
- * passwords count, as at login.
+ * passwords count, as at login. It also gives the device a fresh confirmation (FreshConfirmation), for the admin's
+ * backup, reset links and removing accounts.
  */
 final readonly class ConfirmAction
 {
     public function __construct(
         private ConfirmPassword $password,
         private Passkeys $passkeys,
+        private FreshConfirmation $confirmation,
     ) {}
 
     /** @param array{step?: string} $args */
@@ -42,6 +45,7 @@ final readonly class ConfirmAction
         $input = Input::of($request);
         if ($input->optionalString('challenge', 100) === null) {
             $this->password->check($request, $user->id, $input);
+            $this->confirmation->grant(AuthenticateMiddleware::deviceId($request));
 
             return $response->withStatus(204);
         }
@@ -52,6 +56,7 @@ final readonly class ConfirmAction
         } catch (PasskeyFailed) {
             throw new ClientError($request, 403, 'passkey-failed');
         }
+        $this->confirmation->grant(AuthenticateMiddleware::deviceId($request));
 
         return $response->withStatus(204);
     }

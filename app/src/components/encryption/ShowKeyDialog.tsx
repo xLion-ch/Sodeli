@@ -1,13 +1,11 @@
-import { Alert, Button, Center, Code, CopyButton, Group, Modal, PasswordInput, Stack, Text } from "@mantine/core";
-import { IconAlertCircle, IconCheck, IconCopy, IconFingerprint } from "@tabler/icons-react";
+import { Alert, Button, Center, Code, CopyButton, Group, Modal, Stack, Text } from "@mantine/core";
+import { IconAlertCircle, IconCheck, IconCopy } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { api, ApiError } from "../../api/client";
-import { getPasskey, passkeysSupported } from "../../auth/passkeys";
 import { formatKey, keyQrText } from "../../crypto/key";
 import { readKey } from "../../crypto/keyStore";
 import { t } from "../../i18n";
 import { useStore } from "../../store/useStore";
-import { formError } from "../formErrors";
+import { ConfirmIdentity } from "../ConfirmIdentity";
 import { QrCode } from "../QrCode";
 
 /**
@@ -39,7 +37,15 @@ function ShowKey() {
     };
   }, [confirmed, store]);
 
-  if (!confirmed) return <Confirm onConfirmed={() => setConfirmed(true)} />;
+  if (!confirmed) {
+    return (
+      <ConfirmIdentity
+        text={t("encryption.confirmText")}
+        submit={t("encryption.confirm")}
+        onConfirmed={() => setConfirmed(true)}
+      />
+    );
+  }
   if (key === undefined) return null;
   if (key === null) {
     return (
@@ -80,79 +86,5 @@ export function KeyShown({ keyText }: { keyText: string }) {
         {t("encryption.showKeyWarning")}
       </Text>
     </Stack>
-  );
-}
-
-/** The password, or a passkey where the browser has one, that the server confirms (POST /api/auth/confirm). */
-function Confirm({ onConfirmed }: { onConfirmed: () => void }) {
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const attempt = async (confirm: () => Promise<boolean>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      if (await confirm()) onConfirmed();
-    } catch (caught) {
-      if (caught instanceof ApiError && caught.code === "wrong-password") setError(t("twoFactor.passwordWrong"));
-      else if (caught instanceof ApiError && caught.code === "passkey-failed") setError(t("encryption.passkeyFailed"));
-      else setError(formError(caught).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void attempt(async () => {
-          await api.confirmPassword(password);
-          return true;
-        });
-      }}
-    >
-      <Stack gap="md">
-        <Text size="sm">{t("encryption.confirmText")}</Text>
-        <PasswordInput
-          label={t("form.password")}
-          autoComplete="current-password"
-          value={password}
-          onChange={(event) => setPassword(event.currentTarget.value)}
-          data-autofocus
-        />
-        {error && (
-          <Alert color="red" icon={<IconAlertCircle />}>
-            {error}
-          </Alert>
-        )}
-        <Group justify="space-between">
-          {passkeysSupported() ? (
-            <Button
-              variant="default"
-              leftSection={<IconFingerprint size={16} />}
-              disabled={busy}
-              onClick={() =>
-                void attempt(async () => {
-                  const { challenge, options } = await api.confirmOptions();
-                  const credential = await getPasskey(options);
-                  if (credential === null) return false;
-                  await api.confirmPasskey({ challenge, credential });
-                  return true;
-                })
-              }
-            >
-              {t("encryption.confirmPasskey")}
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button type="submit" loading={busy} disabled={password === ""}>
-            {t("encryption.confirm")}
-          </Button>
-        </Group>
-      </Stack>
-    </form>
   );
 }

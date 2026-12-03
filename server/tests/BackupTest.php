@@ -33,6 +33,29 @@ final class BackupTest extends DatabaseTestCase
             ['id' => str_pad('v1', 22, 'x'), 'page' => 'trip', 'madeAt' => 1_700_000_000_000, 'snapshot' => ['title' => 'Trip', 'blocks' => []]],
         ]]);
         self::assertSame(200, $versions->getStatusCode(), (string) $versions->getBody());
+        self::assertSame(204, $this->as($this->admin, 'POST', '/api/auth/confirm', ['password' => 'a long password'])->getStatusCode());
+    }
+
+    public function testNeedsAFreshConfirmation(): void
+    {
+        $login = self::json($this->request('POST', '/api/auth/login', json: ['email' => 'admin@example.com', 'password' => 'a long password', 'deviceName' => 'Phone']));
+        self::assertIsString($login['token']);
+        $phone = $login['token'];
+
+        foreach (['/api/admin/backup', '/api/admin/backup/tables/users', "/api/admin/backup/files/{$this->space}/" . self::file()] as $path) {
+            $refused = $this->as($phone, 'GET', $path);
+            self::assertSame(403, $refused->getStatusCode(), $path);
+            self::assertSame('confirm-needed', self::json($refused)['error']);
+        }
+        self::assertSame(403, $this->as($phone, 'POST', '/api/auth/confirm', ['password' => 'a wrong password'])->getStatusCode());
+        self::assertSame(403, $this->as($phone, 'GET', '/api/admin/backup')->getStatusCode());
+
+        self::assertSame(204, $this->as($phone, 'POST', '/api/auth/confirm', ['password' => 'a long password'])->getStatusCode());
+        self::assertSame(200, $this->as($phone, 'GET', '/api/admin/backup')->getStatusCode());
+
+        // It lasts a while after its last use, then asks again.
+        $this->pdo->exec('UPDATE devices SET confirmed_until = UTC_TIMESTAMP() - INTERVAL 1 SECOND');
+        self::assertSame(403, $this->as($phone, 'GET', '/api/admin/backup')->getStatusCode());
     }
 
     public function testListsEveryVersionOfASpaceWithItsSnapshot(): void

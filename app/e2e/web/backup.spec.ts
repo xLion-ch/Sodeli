@@ -50,7 +50,18 @@ test("the admin backs up the server, which restores onto an empty one", async ({
   await newPage(page, "Trip");
   await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
   await page.goto("/settings");
-  const backup = await download(page, "Back up the server", info.outputDir);
+  // The server asks for the password first, then lets the backup through.
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Back up the server" }).click();
+  const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
+  await dialog.getByLabel("Password", { exact: true }).fill("a wrong password");
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(dialog.getByText("This password isn't right.")).toBeVisible();
+  await dialog.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  const file = await downloading;
+  const backup = `${info.outputDir}/${file.suggestedFilename()}`;
+  await file.saveAs(backup);
   expect(backup).toMatch(/Sodeli server backup \d{4}-\d{2}-\d{2}\.zip$/);
 
   // A new server: empty, with the same install code.

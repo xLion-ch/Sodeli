@@ -6,6 +6,7 @@ import { useSession } from "../../auth/session";
 import { backUpAccount, restoreAccount } from "../../backup/account";
 import { NotABackup } from "../../backup/format";
 import { backUpServer } from "../../backup/server";
+import { ConfirmationCancelled, useFreshConfirmation } from "../../components/freshConfirmation";
 import { formError } from "../../components/formErrors";
 import { saveExport } from "../../export/save";
 import { t } from "../../i18n";
@@ -25,6 +26,7 @@ export function BackupSection() {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"account" | "restore" | "server" | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const { confirmed, dialog } = useFreshConfirmation();
 
   const run = async (kind: "account" | "restore" | "server", work: () => Promise<string | null>) => {
     setBusy(kind);
@@ -33,6 +35,7 @@ export function BackupSection() {
       const done = await work();
       if (done) setMessage({ ok: true, text: done });
     } catch (error) {
+      if (error instanceof ConfirmationCancelled) return;
       setMessage({ ok: false, text: error instanceof NotABackup ? t("backup.notABackup") : formError(error).message });
     } finally {
       setBusy(null);
@@ -116,7 +119,7 @@ export function BackupSection() {
               disabled={busy !== null && busy !== "server"}
               onClick={() =>
                 void run("server", async () => {
-                  const { backup, missing: count } = await backUpServer();
+                  const { backup, missing: count } = await confirmed(backUpServer);
                   await saveExport(backup);
                   return missing(count);
                 })
@@ -127,6 +130,7 @@ export function BackupSection() {
           </Group>
         </>
       )}
+      {dialog}
     </SettingsSection>
   );
 }

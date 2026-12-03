@@ -8,6 +8,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Backup\ServerBackup;
 use Sodeli\Http\ClientError;
+use Sodeli\Http\FreshConfirmation;
 use Sodeli\Http\Json;
 use Sodeli\Sync\Files;
 use Sodeli\Sync\Spaces;
@@ -19,17 +20,22 @@ use Sodeli\Sync\Spaces;
  * GET /api/admin/backup/tables/{table}[?after=<JSON list>]: {rows, next}, a page of the table's rows after a primary
  * key (ServerBackup::rows()).
  * GET /api/admin/backup/files/{space}/{file}: a file's contents, as FileAction answers it, in the trash or not.
+ *
+ * Each needs a fresh confirmation (FreshConfirmation), else 403 "confirm-needed": the backup holds every account's
+ * pages and the server's secrets, which an admin's device left logged in mustn't hand out.
  */
 final readonly class BackupAction
 {
     public function __construct(
         private ServerBackup $backup,
         private Files $files,
+        private FreshConfirmation $confirmation,
     ) {}
 
     /** @param array{table?: string, space?: string, file?: string} $args */
     public function __invoke(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
+        $this->confirmation->require($request);
         if (isset($args['space'], $args['file'])) {
             if (preg_match(Spaces::ID, $args['space']) !== 1 || preg_match(Files::ID, $args['file']) !== 1) {
                 throw new ClientError($request, 404, 'not-found');
