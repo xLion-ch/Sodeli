@@ -81,8 +81,9 @@ const joinRoute = createRoute({
   path: "/join/$token",
   loader: async ({ params, abortController }) => {
     try {
-      const { invitedBy } = await api.joinStatus(params.token, abortController.signal);
-      return { kind: "open", invitedBy } as const;
+      const { invitedBy, email, confirm } = await api.joinStatus(params.token, abortController.signal);
+      // Older servers name no address, and confirm none.
+      return { kind: "open", invitedBy, email: email ?? null, confirm: confirm === true } as const;
     } catch (error) {
       return error instanceof ApiError ? ({ kind: "invalid" } as const) : ({ kind: "offline" } as const);
     }

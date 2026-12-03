@@ -26,6 +26,8 @@ final class Emails
             'reset.body' => "Hello {recipient}\n\nSomeone, hopefully you, asked for a new password for your Sodeli account. Type this code where you asked, within {minutes} minutes:\n\n{code}\n\nIf it wasn't you, ignore this email: your password stays as it is.\n",
             'wrongCode.subject' => 'Someone has your Sodeli password',
             'wrongCode.body' => "Hello {recipient}\n\nSomeone logged in to your Sodeli account with your password just now, then typed a wrong code for its second step. If that was you, ignore this email.\n\nIf it wasn't, they know your password. Change it in Sodeli's settings (Password), which also logs out your other devices.\n\nYou get this email at most once an hour.\n",
+            'join.subject' => 'Your code to join Sodeli',
+            'join.body' => "Hello\n\nSomeone, hopefully you, is making a Sodeli account with this address. Type this code where you asked, within {minutes} minutes:\n\n{code}\n\nIf it wasn't you, ignore this email: no account is made with it.\n",
             'role.owner' => 'an owner',
             'role.editor' => 'an editor',
             'role.reader' => 'a reader',
@@ -46,6 +48,8 @@ final class Emails
             'reset.body' => "Hallo {recipient}\n\nJemand, hoffentlich du, hat ein neues Passwort für dein Sodeli-Konto verlangt. Gib diesen Code innert {minutes} Minuten dort ein, wo du es verlangt hast:\n\n{code}\n\nWarst du es nicht, ignoriere diese E-Mail: Dein Passwort bleibt, wie es ist.\n",
             'wrongCode.subject' => 'Jemand kennt dein Sodeli-Passwort',
             'wrongCode.body' => "Hallo {recipient}\n\nJemand hat sich soeben mit deinem Passwort bei deinem Sodeli-Konto angemeldet und dann einen falschen Code für den zweiten Schritt eingegeben. Warst du es, ignoriere diese E-Mail.\n\nWarst du es nicht, kennt diese Person dein Passwort. Ändere es in Sodelis Einstellungen (Passwort), was auch deine anderen Geräte abmeldet.\n\nDu erhältst diese E-Mail höchstens einmal pro Stunde.\n",
+            'join.subject' => 'Dein Code für Sodeli',
+            'join.body' => "Hallo\n\nJemand, hoffentlich du, erstellt mit dieser Adresse ein Sodeli-Konto. Gib diesen Code innert {minutes} Minuten dort ein, wo du ihn verlangt hast:\n\n{code}\n\nWarst du es nicht, ignoriere diese E-Mail: Ohne ihn entsteht kein Konto.\n",
             'role.owner' => 'Besitzer',
             'role.editor' => 'Bearbeiter',
             'role.reader' => 'Leser',
@@ -66,6 +70,8 @@ final class Emails
             'reset.body' => "Bonjour {recipient}\n\nQuelqu'un, vous espérons-le, a demandé un nouveau mot de passe pour votre compte Sodeli. Saisissez ce code là où vous l'avez demandé, d'ici {minutes} minutes :\n\n{code}\n\nSi ce n'était pas vous, ignorez cet e-mail : votre mot de passe reste tel quel.\n",
             'wrongCode.subject' => "Quelqu'un connaît votre mot de passe Sodeli",
             'wrongCode.body' => "Bonjour {recipient}\n\nQuelqu'un vient de se connecter à votre compte Sodeli avec votre mot de passe, puis a saisi un code erroné pour la deuxième étape. Si c'était vous, ignorez cet e-mail.\n\nSinon, cette personne connaît votre mot de passe. Changez-le dans les réglages de Sodeli (Mot de passe), ce qui déconnecte aussi vos autres appareils.\n\nVous recevez cet e-mail au plus une fois par heure.\n",
+            'join.subject' => 'Votre code pour rejoindre Sodeli',
+            'join.body' => "Bonjour\n\nQuelqu'un, vous espérons-le, crée un compte Sodeli avec cette adresse. Saisissez ce code là où vous l'avez demandé, d'ici {minutes} minutes :\n\n{code}\n\nSi ce n'était pas vous, ignorez cet e-mail : aucun compte n'est créé sans lui.\n",
             'role.owner' => 'propriétaire',
             'role.editor' => 'éditeur',
             'role.reader' => 'lecteur',
@@ -86,6 +92,8 @@ final class Emails
             'reset.body' => "Ciao {recipient}\n\nQualcuno, speriamo tu, ha chiesto una nuova password per il tuo account Sodeli. Inserisci questo codice dove l'hai chiesta, entro {minutes} minuti:\n\n{code}\n\nSe non sei stato tu, ignora questa e-mail: la tua password resta com'è.\n",
             'wrongCode.subject' => 'Qualcuno conosce la tua password di Sodeli',
             'wrongCode.body' => "Ciao {recipient}\n\nQualcuno ha appena effettuato l'accesso al tuo account Sodeli con la tua password, poi ha inserito un codice errato per il secondo passaggio. Se sei stato tu, ignora questa e-mail.\n\nAltrimenti, questa persona conosce la tua password. Cambiala nelle impostazioni di Sodeli (Password), che disconnette anche gli altri tuoi dispositivi.\n\nRicevi questa e-mail al massimo una volta all'ora.\n",
+            'join.subject' => 'Il tuo codice per unirti a Sodeli',
+            'join.body' => "Ciao\n\nQualcuno, speriamo tu, sta creando un account Sodeli con questo indirizzo. Inserisci questo codice dove l'hai chiesto, entro {minutes} minuti:\n\n{code}\n\nSe non sei stato tu, ignora questa e-mail: senza di esso nessun account viene creato.\n",
             'role.owner' => 'proprietario',
             'role.editor' => 'editor',
             'role.reader' => 'lettore',
@@ -102,6 +110,14 @@ final class Emails
         $values = ['recipient' => $recipient];
 
         return new Message($to, $recipient, self::text($language, 'wrongCode.subject', $values), self::text($language, 'wrongCode.body', $values));
+    }
+
+    /** A code that confirms the address an invitation's account is made with, valid for `$minutes`. */
+    public static function joinCode(string $language, string $to, string $code, int $minutes): Message
+    {
+        $values = ['code' => $code, 'minutes' => (string) $minutes];
+
+        return new Message($to, '', self::text($language, 'join.subject', $values), self::text($language, 'join.body', $values));
     }
 
     /** An invitation's link, from whoever made it, valid for `$days`. */

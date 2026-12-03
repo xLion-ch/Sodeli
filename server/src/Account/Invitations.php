@@ -5,11 +5,19 @@ declare(strict_types=1);
 namespace Sodeli\Account;
 
 /**
- * An admin's one-time links, each of which makes one account within a week.
+ * An admin's one-time links, each of which makes one account within a week. One the admin emailed makes an account
+ * with that address alone; another, where the server sends emails, with an address confirmed by a code emailed to it
+ * (createCode()), so that no one makes an account with someone else's.
  */
 final readonly class Invitations
 {
     public const int VALID_DAYS = 7;
+
+    /** How long a code that confirms an address lasts, and how many wrong tries it takes. */
+    public const int CODE_MINUTES = 60;
+    public const int MAX_CODE_FAILURES = 5;
+
+    private const string CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 
     public function __construct(
         private \PDO $pdo,
@@ -17,13 +25,17 @@ final readonly class Invitations
         private Passwords $passwords,
     ) {}
 
-    /** @return array{id: int, token: string} the new invitation, and its token, which is shown this once */
-    public function create(int $createdBy, ?string $note): array
+    /**
+     * @param string|null $email the address the admin sends it to, which alone may join with it
+     *
+     * @return array{id: int, token: string} the new invitation, and its token, which is shown this once
+     */
+    public function create(int $createdBy, ?string $note, ?string $email = null): array
     {
         $token = Tokens::create();
         $this->pdo
-            ->prepare('INSERT INTO invitations (token_hash, note, created_by, created_at, expires_at) VALUES (?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL ? DAY)')
-            ->execute([Tokens::hash($token), $note, $createdBy, self::VALID_DAYS]);
+            ->prepare('INSERT INTO invitations (token_hash, note, created_by, created_at, expires_at, email) VALUES (?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL ? DAY, ?)')
+            ->execute([Tokens::hash($token), $note, $createdBy, self::VALID_DAYS, $email]);
 
         return ['id' => (int) $this->pdo->lastInsertId(), 'token' => $token];
     }
@@ -55,14 +67,17 @@ final readonly class Invitations
         return $statement->rowCount() === 1;
     }
 
-    /** @return array{id: int, invitedBy: string}|null the open invitation with that token */
+    /**
+     * @return array{id: int, invitedBy: string, email: string|null}|null the open invitation with that token, and the
+     *                                                                     address it was sent to, if any
+     */
     public function findOpen(#[\SensitiveParameter] string $token): ?array
     {
         if (!Tokens::isWellFormed($token)) {
             return null;
         }
         $statement = $this->pdo->prepare(
-            'SELECT i.id, u.name FROM invitations i JOIN users u ON u.id = i.created_by'
+            'SELECT i.id, i.email, u.name FROM invitations i JOIN users u ON u.id = i.created_by'
             . ' WHERE i.token_hash = ? AND i.used_at IS NULL AND i.expires_at > UTC_TIMESTAMP()',
         );
         $statement->execute([Tokens::hash($token)]);
@@ -71,7 +86,44 @@ final readonly class Invitations
             return null;
         }
 
-        return ['id' => (int) $row['id'], 'invitedBy' => $row['name']];
+        return ['id' => (int) $row['id'], 'invitedBy' => $row['name'], 'email' => is_string($row['email']) ? $row['email'] : null];
+    }
+
+    /**
+     * A new code that confirms `$email` for the invitation, replacing any earlier one: ten letters and digits without
+     * look-alikes, "abcde-fghjk", valid for CODE_MINUTES and MAX_CODE_FAILURES wrong tries.
+     */
+    public function createCode(int $id, string $email): string
+    {
+        $code = '';
+        for ($i = 0; $i < 10; ++$i) {
+            $code .= self::CODE_ALPHABET[random_int(0, strlen(self::CODE_ALPHABET) - 1)];
+        }
+        $this->pdo
+            ->prepare('UPDATE invitations SET code_email = ?, code_hash = ?, code_expires_at = UTC_TIMESTAMP() + INTERVAL ? MINUTE, code_failures = 0 WHERE id = ?')
+            ->execute([$email, self::hashCode($code), self::CODE_MINUTES, $id]);
+
+        return substr($code, 0, 5) . '-' . substr($code, 5);
+    }
+
+    /** Whether `$code` is the invitation's open code for `$email`. A wrong one counts against it. */
+    public function checkCode(int $id, string $email, #[\SensitiveParameter] string $code): bool
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT code_hash FROM invitations WHERE id = ? AND code_email = ? AND code_expires_at > UTC_TIMESTAMP() AND code_failures < ?',
+        );
+        $statement->execute([$id, $email, self::MAX_CODE_FAILURES]);
+        $hash = $statement->fetchColumn();
+        if (!is_string($hash)) {
+            return false;
+        }
+        if (!hash_equals($hash, self::hashCode($code))) {
+            $this->pdo->prepare('UPDATE invitations SET code_failures = code_failures + 1 WHERE id = ?')->execute([$id]);
+
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -110,5 +162,11 @@ final readonly class Invitations
 
             throw $exception;
         }
+    }
+
+    /** Ignores case, spaces and dashes, which people type as they like. */
+    private static function hashCode(string $code): string
+    {
+        return hash('sha256', preg_replace('/[\s-]+/', '', strtolower($code)) ?? '');
     }
 }

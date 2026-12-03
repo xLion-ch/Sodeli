@@ -89,6 +89,70 @@ final class MailingTest extends DatabaseTestCase
         self::assertFalse(self::json($failed)['emailed']);
     }
 
+    public function testAnEmailedInvitationMakesAnAccountWithItsAddressAlone(): void
+    {
+        $url = self::json($this->as($this->admin, 'POST', '/api/invitations', ['email' => 'Grace@Example.com']))['url'];
+        self::assertIsString($url);
+        $token = basename($url);
+
+        self::assertSame(['invitedBy' => 'Admin', 'email' => 'grace@example.com', 'confirm' => false], self::json($this->request('GET', "/api/join/{$token}")));
+        self::assertSame(409, $this->request('POST', "/api/join/{$token}/code", json: ['email' => 'grace@example.com'])->getStatusCode());
+        $other = $this->join($token, 'mallory@example.com');
+        self::assertSame(422, $other->getStatusCode());
+        self::assertSame('invitation-email', self::json($other)['error']);
+        self::assertSame(201, $this->join($token, 'grace@example.com')->getStatusCode());
+    }
+
+    public function testAnInvitationWithoutAnAddressConfirmsOneByAnEmailedCode(): void
+    {
+        $url = self::json($this->as($this->admin, 'POST', '/api/invitations', ['note' => 'For Grace']))['url'];
+        self::assertIsString($url);
+        $token = basename($url);
+        self::assertSame(['invitedBy' => 'Admin', 'email' => null, 'confirm' => true], self::json($this->request('GET', "/api/join/{$token}")));
+
+        // Without a code, or with another address's, no account.
+        self::assertSame('wrong-code', self::json($this->join($token, 'grace@example.com'))['error']);
+        self::assertSame(204, $this->request('POST', "/api/join/{$token}/code", json: ['email' => 'Grace@Example.com'], headers: ['Accept-Language' => 'fr'])->getStatusCode());
+        self::assertCount(1, $this->mail->sent);
+        self::assertSame('grace@example.com', $this->mail->sent[0]->to);
+        self::assertSame('Votre code pour rejoindre Sodeli', $this->mail->sent[0]->subject);
+        $code = $this->codeOf($this->mail->sent[0]->body);
+        self::assertSame('wrong-code', self::json($this->join($token, 'mallory@example.com', $code))['error']);
+
+        self::assertSame(201, $this->join($token, 'grace@example.com', strtoupper($code))->getStatusCode());
+    }
+
+    public function testSaysWhenTheCodesEmailCouldntBeSent(): void
+    {
+        $url = self::json($this->as($this->admin, 'POST', '/api/invitations', ['note' => '']))['url'];
+        self::assertIsString($url);
+        $this->mail->failing = true;
+        $log = ini_set('error_log', '/dev/null');
+        try {
+            $response = $this->request('POST', '/api/join/' . basename($url) . '/code', json: ['email' => 'grace@example.com']);
+        } finally {
+            ini_set('error_log', $log === false ? '' : $log);
+        }
+
+        self::assertSame(502, $response->getStatusCode());
+        self::assertSame('mail-failed', self::json($response)['error']);
+    }
+
+    public function testAJoinCodeTakesFiveWrongTries(): void
+    {
+        $url = self::json($this->as($this->admin, 'POST', '/api/invitations', ['note' => '']))['url'];
+        self::assertIsString($url);
+        $token = basename($url);
+        $this->request('POST', "/api/join/{$token}/code", json: ['email' => 'grace@example.com']);
+        $code = $this->codeOf($this->mail->sent[0]->body);
+
+        for ($i = 0; $i < 5; ++$i) {
+            self::assertSame('wrong-code', self::json($this->join($token, 'grace@example.com', 'aaaaa-aaaaa'))['error']);
+        }
+
+        self::assertSame('wrong-code', self::json($this->join($token, 'grace@example.com', $code))['error']);
+    }
+
     public function testEmailsAMemberTheSpaceSharedWithThem(): void
     {
         $grace = $this->setUpUser($this->admin, 'grace@example.com', 'Grace');
@@ -160,6 +224,24 @@ final class MailingTest extends DatabaseTestCase
             'hlc' => sprintf('%015d-0000-%016d', $count, $count),
         ]]]);
         self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+    }
+
+    private function codeOf(string $body): string
+    {
+        self::assertSame(1, preg_match('/^([a-z0-9]{5}-[a-z0-9]{5})$/m', $body, $match));
+
+        return $match[1] ?? '';
+    }
+
+    private function join(string $token, string $email, ?string $code = null): ResponseInterface
+    {
+        return $this->request('POST', "/api/join/{$token}", json: [
+            'email' => $email,
+            'name' => 'Grace',
+            'password' => 'another long password',
+            'deviceName' => 'Phone',
+            ...($code === null ? [] : ['code' => $code]),
+        ]);
     }
 
     /**

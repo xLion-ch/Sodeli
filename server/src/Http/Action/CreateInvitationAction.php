@@ -18,7 +18,8 @@ use Sodeli\Mail\Mailer;
 /**
  * POST /api/invitations {note?, email?}, the admin's: a new one-time link, {id, url, emailed}, on this server's own
  * address, which the desktop app couldn't know. With an email address, the link is emailed there too, in the admin's
- * language (the request's), and `emailed` says whether it went: the link is the admin's to pass on either way. 422
+ * language (the request's), and `emailed` says whether it went: the link is the admin's to pass on either way, and
+ * makes an account with that address alone (JoinAction). 422
  * "mail-off" for an address while config.php sends no emails.
  */
 final readonly class CreateInvitationAction
@@ -38,7 +39,7 @@ final readonly class CreateInvitationAction
         }
         $admin = AuthenticateMiddleware::user($request);
         // Without a note, the address names it in the list of open invitations.
-        $invitation = $this->invitations->create($admin->id, $note ?? ($email === null ? null : mb_substr($email, 0, 100)));
+        $invitation = $this->invitations->create($admin->id, $note ?? ($email === null ? null : mb_substr($email, 0, 100)), $email);
         $uri = $request->getUri();
         $origin = $uri->getScheme() . '://' . $uri->getAuthority();
         $url = "{$origin}/join/{$invitation['token']}";

@@ -92,6 +92,8 @@ abstract class DatabaseTestCase extends AppTestCase
     {
         $url = self::json($this->request('POST', '/api/invitations', ['Authorization' => "Bearer {$admin}"], ['note' => '']))['url'];
         self::assertIsString($url);
+        // As if the admin had emailed it there, without an email: no code to confirm the address, where emails go.
+        $this->pdo->prepare('UPDATE invitations SET email = ? WHERE token_hash = ?')->execute([strtolower($email), hash('sha256', basename($url))]);
         $response = $this->request('POST', '/api/join/' . basename($url), json: [
             'email' => $email,
             'name' => $name,

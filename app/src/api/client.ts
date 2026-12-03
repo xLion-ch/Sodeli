@@ -543,8 +543,20 @@ export const api = {
   resetLink: (userId: number) =>
     request<{ url: string; expiresAt: string }>("POST", `admin/users/${userId}/reset-link`),
   removeUser: (userId: number) => request<void>("DELETE", `admin/users/${userId}`),
+  /**
+   * An invitation: who made it, the address it was emailed to, which alone may join with it, and whether the address
+   * must be confirmed by a code (joinCode()). Servers from before name neither.
+   */
   joinStatus: (token: string, signal?: AbortSignal) =>
-    request<{ invitedBy: string }>("GET", `join/${encodeURIComponent(token)}`, undefined, signal),
-  join: (token: string, input: { email: string; name: string; password: string; deviceName: string }) =>
+    request<{ invitedBy: string; email?: string | null; confirm?: boolean }>(
+      "GET",
+      `join/${encodeURIComponent(token)}`,
+      undefined,
+      signal,
+    ),
+  /** Emails a code to the address the invitation's account is to have, which join() then takes. */
+  joinCode: (token: string, email: string) =>
+    request<void>("POST", `join/${encodeURIComponent(token)}/code`, { email }),
+  join: (token: string, input: { email: string; name: string; password: string; deviceName: string; code?: string }) =>
     request<LoggedIn>("POST", `join/${encodeURIComponent(token)}`, input),
 };

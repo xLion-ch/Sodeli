@@ -478,6 +478,12 @@ const en = {
   "join.submit": "Create account",
   "join.invalid": "This invitation link has been used, withdrawn or has expired. Ask for a new one.",
   "join.emailTaken": "There's an account with this email address already.",
+  "join.emailBound": "The invitation was sent to this address, which your account gets.",
+  "join.emailOther": "This invitation is for another address.",
+  "join.sendCode": "Confirm the address",
+  "join.codeText": "To confirm the address, we emailed a code to {email}. Type it here within an hour.",
+  "join.edit": "Change the address",
+  "join.mailFailed": "The email couldn't be sent. Try again later, or ask for an invitation sent to your address.",
   "join.loggedIn": "You're logged in as {name}. To accept this invitation with a new account, log out first.",
   "common.continue": "Continue",
   "login.codeTitle": "Two-factor login",
@@ -1538,6 +1544,14 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "join.invalid":
       "Dieser Einladungslink wurde schon verwendet, zurückgezogen oder ist abgelaufen. Frage nach einem neuen.",
     "join.emailTaken": "Mit dieser E-Mail-Adresse gibt es schon ein Konto.",
+    "join.emailBound": "Die Einladung ging an diese Adresse, die dein Konto erhält.",
+    "join.emailOther": "Diese Einladung gilt für eine andere Adresse.",
+    "join.sendCode": "Adresse bestätigen",
+    "join.codeText":
+      "Um die Adresse zu bestätigen, haben wir einen Code an {email} gesendet. Gib ihn innert einer Stunde hier ein.",
+    "join.edit": "Adresse ändern",
+    "join.mailFailed":
+      "Die E-Mail konnte nicht gesendet werden. Versuche es später noch einmal, oder bitte um eine Einladung an deine Adresse.",
     "join.loggedIn":
       "Du bist als {name} angemeldet. Um diese Einladung mit einem neuen Konto anzunehmen, melde dich zuerst ab.",
     "common.continue": "Weiter",
@@ -2615,6 +2629,13 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "join.submit": "Créer le compte",
     "join.invalid": "Ce lien d'invitation a déjà été utilisé, retiré ou a expiré. Demandez-en un nouveau.",
     "join.emailTaken": "Un compte existe déjà avec cette adresse e-mail.",
+    "join.emailBound": "L'invitation a été envoyée à cette adresse, que votre compte reçoit.",
+    "join.emailOther": "Cette invitation est pour une autre adresse.",
+    "join.sendCode": "Confirmer l'adresse",
+    "join.codeText": "Pour confirmer l'adresse, nous avons envoyé un code à {email}. Saisissez-le ici d'ici une heure.",
+    "join.edit": "Changer l'adresse",
+    "join.mailFailed":
+      "L'e-mail n'a pas pu être envoyé. Réessayez plus tard, ou demandez une invitation envoyée à votre adresse.",
     "join.loggedIn":
       "Vous êtes connecté en tant que {name}. Pour accepter cette invitation avec un nouveau compte, déconnectez-vous d'abord.",
     "common.continue": "Continuer",
@@ -3691,6 +3712,13 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "join.submit": "Crea account",
     "join.invalid": "Questo link d'invito è già stato usato, ritirato o è scaduto. Chiedine uno nuovo.",
     "join.emailTaken": "Esiste già un account con questo indirizzo e-mail.",
+    "join.emailBound": "L'invito è stato inviato a questo indirizzo, che riceve il tuo account.",
+    "join.emailOther": "Questo invito è per un altro indirizzo.",
+    "join.sendCode": "Conferma l'indirizzo",
+    "join.codeText": "Per confermare l'indirizzo, abbiamo inviato un codice a {email}. Inseriscilo qui entro un'ora.",
+    "join.edit": "Cambia l'indirizzo",
+    "join.mailFailed":
+      "Non è stato possibile inviare l'e-mail. Riprova più tardi, o chiedi un invito inviato al tuo indirizzo.",
     "join.loggedIn":
       "Hai effettuato l'accesso come {name}. Per accettare questo invito con un nuovo account, esci prima.",
     "common.continue": "Continua",

@@ -3,10 +3,12 @@ import { ADMIN, logOut, resetDatabase, setUpAdmin } from "../support/helpers";
 
 test.beforeEach(() => resetDatabase());
 
-test("the admin invites someone, whose link makes one account", async ({ page, browser }) => {
+test("the admin invites someone, whose link makes one account with its address", async ({ page, browser }) => {
   await setUpAdmin(page);
   await page.goto("/settings");
   await page.getByLabel("For whom (optional)").fill("Grace");
+  // The test server's emails fail (support/env.ts): the link shows, and makes an account with this address alone.
+  await page.getByLabel("Email (optional)").fill("grace@example.com");
   await page.getByRole("button", { name: "Create link" }).click();
   const link = await page.getByRole("textbox", { name: "" }).and(page.locator("input[readonly]")).inputValue();
   expect(link).toMatch(/\/join\/[\w-]{43}$/);
@@ -16,11 +18,10 @@ test("the admin invites someone, whose link makes one account", async ({ page, b
   await guest.goto(link);
   await expect(guest.getByText(`${ADMIN.name} invited you.`)).toBeVisible();
   await guest.getByLabel("Name").fill("Grace");
-  await guest.getByLabel("Email address").fill(ADMIN.email);
+  await expect(guest.getByLabel("Email address")).toHaveValue("grace@example.com");
+  await expect(guest.getByLabel("Email address")).not.toBeEditable();
+  await expect(guest.getByText("The invitation was sent to this address, which your account gets.")).toBeVisible();
   await guest.getByLabel("Password", { exact: true }).fill("another long password");
-  await guest.getByRole("button", { name: "Create account" }).click();
-  await expect(guest.getByText("There's an account with this email address already.")).toBeVisible();
-  await guest.getByLabel("Email address").fill("grace@example.com");
   await guest.getByRole("button", { name: "Create account" }).click();
   await expect(guest.getByText("Welcome, Grace")).toBeVisible();
 
@@ -33,6 +34,26 @@ test("the admin invites someone, whose link makes one account", async ({ page, b
   await logOut(guest, "Grace");
   await guest.goto(link);
   await expect(guest.getByText("This invitation link has been used, withdrawn or has expired.")).toBeVisible();
+});
+
+test("an invitation without an address confirms one by a code, and one with an account's is refused", async ({
+  page,
+  browser,
+}) => {
+  await setUpAdmin(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Create link" }).click();
+  const link = await page.locator("input[readonly]").inputValue();
+
+  const guest = await browser.newPage();
+  await guest.goto(link);
+  await guest.getByLabel("Name").fill("Grace");
+  await guest.getByLabel("Email address").fill(ADMIN.email);
+  await guest.getByLabel("Password", { exact: true }).fill("another long password");
+  // The test server's emails fail (support/env.ts), so the code never comes.
+  await guest.getByRole("button", { name: "Confirm the address" }).click();
+  await expect(guest.getByText("The email couldn't be sent.", { exact: false })).toBeVisible();
+  await expect(guest.getByLabel("Code from the email")).toHaveCount(0);
 });
 
 test("a withdrawn invitation leads nowhere", async ({ page, browser }) => {

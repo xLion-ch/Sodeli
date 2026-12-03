@@ -41,6 +41,7 @@ use Sodeli\Http\Action\Install\InstallMailAction;
 use Sodeli\Http\Action\Install\InstallStatusAction;
 use Sodeli\Http\Action\InvitationsAction;
 use Sodeli\Http\Action\JoinAction;
+use Sodeli\Http\Action\JoinCodeAction;
 use Sodeli\Http\Action\JoinStatusAction;
 use Sodeli\Http\Action\LinkedPagesAction;
 use Sodeli\Http\Action\LoginAction;
@@ -143,6 +144,7 @@ final class Kernel
             $api->map(['GET', 'POST'], '/reset/{token}', ResetAction::class);
             $api->get('/join/{token}', JoinStatusAction::class);
             $api->post('/join/{token}', JoinAction::class);
+            $api->post('/join/{token}/code', JoinCodeAction::class);
             $api->get('/shared/{token}[/files/{file}]', SharedAction::class);
             $api->get('/shared/{token}/{what:records|changes}', SharedChangesAction::class);
             $api->post('/shared/{token}/{what:changes}', SharedChangesAction::class);

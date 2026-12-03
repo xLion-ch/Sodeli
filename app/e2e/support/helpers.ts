@@ -86,16 +86,18 @@ export async function logOut(page: Page, name = ADMIN.name): Promise<void> {
 
 /**
  * Makes another account with the admin's invitation link, from the admin's page in settings, and answers its page,
- * logged in, in a browser context of its own.
+ * logged in, in a browser context of its own. The invitation names the address, as one the admin emailed does
+ * (the test server's emails fail: support/env.ts), so that the address needs no code to confirm it.
  */
 export async function invite(admin: Page, browser: Browser, name: string, email: string): Promise<Page> {
   await admin.goto("/settings");
+  await admin.getByLabel("Email (optional)").fill(email);
   await admin.getByRole("button", { name: "Create link" }).click();
   const link = await admin.locator("input[readonly]").inputValue();
   const guest = await (await browser.newContext()).newPage();
   await guest.goto(link);
   await guest.getByLabel("Name").fill(name);
-  await guest.getByLabel("Email address").fill(email);
+  await expect(guest.getByLabel("Email address")).toHaveValue(email);
   await guest.getByLabel("Password", { exact: true }).fill("another long password");
   await guest.getByRole("button", { name: "Create account" }).click();
   await expect(guest.getByText(`Welcome, ${name}`)).toBeVisible();

@@ -92,7 +92,7 @@ Once, by FTP: back up the server (settings › Backup) and its `var/`; upload a 
 
 ### Accounts and logins
 
-The admin invites everyone else, by a link that makes one account within a week. An account logs in by its password, with an OTP or a passkey as a second step where it turns that on, or by a passkey alone.
+The admin invites everyone else, by a link that makes one account within a week. A link the admin emailed makes it with that address alone; another, where the server sends emails, with an address confirmed by a code emailed there, so that no one takes someone else's. An account logs in by its password, with an OTP or a passkey as a second step where it turns that on, or by a passkey alone.
 
 Each device logged in has its own token, which works until it's logged out there, logged out from Settings › Devices, or hasn't reached the server for 90 days; a device that comes back after that asks for the login again, and then sends what it changed offline. Calendar passwords don't expire this way.
 
@@ -120,7 +120,7 @@ The server makes its VAPID key on first use, in `var/push-key.pem`: keep it with
 
 ### Emails
 
-With `mail` set in `config.php` (the installer asks for it, with a test email), the server sends emails through PHPMailer: an invitation's link, to the address the admin gives (the link shows in the settings either way), a note to someone a space was shared with, a code for a forgotten password, a warning when the right password was followed by a wrong code, new releases to the admins, and tasks' reminders to those who turn on Remind me by email too in the settings (Reminders), off by default. Set `mail.from` to the sender, and `mail.smtp` to the host's SMTP server ("tls" is STARTTLS, usually on port 587; "ssl" usually on 465), or leave its host empty for PHP's `mail()`. An empty `from` sends none. An email that can't be sent goes into PHP's error log, never failing the request. Emails are written in the recipient's language where their settings name one (the device that last turned email reminders on or off), else in the sender's browser's. Reminders by email need the cron above too.
+With `mail` set in `config.php` (the installer asks for it, with a test email), the server sends emails through PHPMailer: an invitation's link, to the address the admin gives (the link shows in the settings either way), a code that confirms the address of an account an invitation without one makes, a note to someone a space was shared with, a code for a forgotten password, a warning when the right password was followed by a wrong code, new releases to the admins, and tasks' reminders to those who turn on Remind me by email too in the settings (Reminders), off by default. Set `mail.from` to the sender, and `mail.smtp` to the host's SMTP server ("tls" is STARTTLS, usually on port 587; "ssl" usually on 465), or leave its host empty for PHP's `mail()`. An empty `from` sends none. An email that can't be sent goes into PHP's error log, never failing the request. Emails are written in the recipient's language where their settings name one (the device that last turned email reminders on or off), else in the sender's browser's. Reminders by email need the cron above too.
 
 ### Calendars
 

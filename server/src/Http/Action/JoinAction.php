@@ -14,10 +14,15 @@ use Sodeli\Account\Users;
 use Sodeli\Http\ClientError;
 use Sodeli\Http\Input;
 use Sodeli\Http\Json;
+use Sodeli\Mail\Mailer;
 
 /**
- * POST /api/join/{token} {email, name, password, deviceName}: makes the invited account, uses the invitation up and
- * logs this device in, answering {token, user}. 404 "invitation-invalid", or 409 "email-taken".
+ * POST /api/join/{token} {email, name, password, deviceName, code?}: makes the invited account, uses the invitation up
+ * and logs this device in, answering {token, user}. 404 "invitation-invalid", or 409 "email-taken".
+ *
+ * The address must be one the invitation trusts (JoinStatusAction's `email` and `confirm`): the address it was emailed
+ * to, else 422 "invitation-email" on "email"; or, where the server sends emails, one that `code` confirms (the code
+ * JoinCodeAction emailed there), else 401 "wrong-code" on "code".
  */
 final readonly class JoinAction
 {
@@ -25,6 +30,7 @@ final readonly class JoinAction
         private Invitations $invitations,
         private Users $users,
         private Devices $devices,
+        private Mailer $mailer,
     ) {}
 
     /** @param array{token: string} $args */
@@ -39,6 +45,13 @@ final readonly class JoinAction
         $name = $input->string('name', 100);
         $password = $input->password('password', Passwords::MIN_LENGTH);
         $deviceName = $input->string('deviceName', 100);
+        if ($invitation['email'] !== null && $invitation['email'] !== $email) {
+            throw new ClientError($request, 422, 'invitation-email', 'email');
+        }
+        if ($invitation['email'] === null && $this->mailer->enabled()
+            && !$this->invitations->checkCode($invitation['id'], $email, $input->optionalString('code', 50) ?? '')) {
+            throw new ClientError($request, 401, 'wrong-code', 'code');
+        }
 
         try {
             $userId = $this->invitations->accept($invitation['id'], $email, $name, $password);

@@ -26,7 +26,9 @@ final class InvitationsTest extends DatabaseTestCase
         self::assertMatchesRegularExpression('~^https://sodeli\.test/join/[A-Za-z0-9_-]{43}$~', $url);
         $token = basename($url);
 
-        self::assertSame(['invitedBy' => 'Admin'], self::json($this->request('GET', "/api/join/{$token}")));
+        // Where the server sends no emails, an invitation that names no address takes any.
+        self::assertSame(['invitedBy' => 'Admin', 'email' => null, 'confirm' => false], self::json($this->request('GET', "/api/join/{$token}")));
+        self::assertSame('mail-off', self::json($this->request('POST', "/api/join/{$token}/code", json: ['email' => 'grace@example.com']))['error']);
 
         $joined = $this->join($token, 'grace@example.com');
         self::assertSame(201, $joined->getStatusCode());
