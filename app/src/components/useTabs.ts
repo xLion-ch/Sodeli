@@ -2,6 +2,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { createContext, useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { router } from "../router";
 import { newId } from "../store/ids";
+import { forgetTab, leaveTab, showTab } from "./tabScroll";
 import { useStore } from "../store/useStore";
 import {
   activate,
@@ -27,7 +28,8 @@ export const OpenInTab = createContext<((path: string) => void) | null>(null);
 /**
  * The header's tabs (tabs.ts), kept per account on this device (localStorage, a convenience only). The active one
  * follows navigation; a link opened with Cmd/Ctrl or the middle button opens in a tab of its own; the middle button
- * on a tab closes it. Closed tabs come back, the last first, while the page stays open.
+ * on a tab closes it. Closed tabs come back, the last first, while the page stays open. A tab shown again is scrolled
+ * where it was left.
  */
 export function useTabs(): {
   state: Tabs;
@@ -50,11 +52,15 @@ export function useTabs(): {
 
   useEffect(() => tabs.set(follow(tabs.get(), href)), [tabs, href]);
 
+  // Another tab shown: the one left keeps where it was scrolled to, and the one shown goes back to its (tabScroll.ts).
   const go = useCallback(
     (next: Tabs) => {
+      const left = tabs.get().active;
+      if (next.active !== left) leaveTab(left);
       tabs.set(next);
       const path = activeTab(next).path;
       if (path !== router.state.location.href) router.history.push(path);
+      if (next.active !== left) showTab(next.active);
     },
     [tabs],
   );
@@ -67,6 +73,7 @@ export function useTabs(): {
       const index = state.tabs.findIndex((tab) => tab.id === id);
       if (next !== state) tabs.closed.push({ tab: state.tabs[index]!, index });
       go(next);
+      forgetTab(id);
     },
     [go, tabs],
   );

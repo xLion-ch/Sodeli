@@ -72,3 +72,44 @@ test("moves a tab by dragging it, and keeps the order", async ({ page }) => {
   await page.reload();
   await expect(tabs(page)).toHaveText(["Garden", "Travel", "Recipes"]);
 });
+
+test("shows a tab where it was scrolled to as it was left", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 700 });
+  await setUpAdmin(page);
+  // Two long pages, each in a tab.
+  for (const title of ["Long", "Other"]) {
+    await newPage(page, title);
+    await page.locator(".bn-editor").click();
+    for (let line = 0; line < 60; line++) {
+      await page.keyboard.type(`${title} line ${line}`);
+      await page.keyboard.press("Enter");
+    }
+  }
+  await page
+    .locator("[data-page]")
+    .getByRole("link", { name: "Long" })
+    .click({ modifiers: ["ControlOrMeta"] });
+  await expect(tabs(page)).toHaveText(["Other", "Long"]);
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Long");
+
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 900);
+  await page.waitForTimeout(500);
+  const long = await page.evaluate<number>("Math.round(window.scrollY)");
+  expect(long).toBeGreaterThan(500);
+
+  await page.getByRole("tab", { name: "Other" }).click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Other");
+  // Scrolled by the reader, which ends going back to where it was.
+  await page.mouse.wheel(0, -400);
+  await page.waitForTimeout(500);
+  const other = await page.evaluate<number>("Math.round(window.scrollY)");
+  expect(other).toBeGreaterThan(0);
+  expect(other).not.toBe(long);
+
+  await page.getByRole("tab", { name: "Long" }).click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Long");
+  await expect.poll(() => page.evaluate<number>("Math.round(window.scrollY)")).toBe(long);
+  await page.getByRole("tab", { name: "Other" }).click();
+  await expect.poll(() => page.evaluate<number>("Math.round(window.scrollY)")).toBe(other);
+});
