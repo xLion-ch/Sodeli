@@ -83,10 +83,11 @@ test("shows a database's rows to CalDAV clients, which change and add them", asy
   await row.getByRole("textbox", { name: "Name" }).press("Enter");
   await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
 
-  // And the client gets the change.
+  // And the client gets the change, once the app pushed it: "Synced" may still show from before it.
+  await expect
+    .poll(async () => (await request.get(`${path}${UID}.ics`, { headers })).text())
+    .toContain("SUMMARY:Dentist at ten\r\n");
   const event = await request.get(`${path}${UID}.ics`, { headers });
   expect(event.status()).toBe(200);
-  const text = await event.text();
-  expect(text).toContain("SUMMARY:Dentist at ten\r\n");
-  expect(text).toContain("DESCRIPTION:Bring the X-rays\r\n");
+  expect(await event.text()).toContain("DESCRIPTION:Bring the X-rays\r\n");
 });
