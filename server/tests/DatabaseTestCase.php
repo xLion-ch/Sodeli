@@ -9,6 +9,7 @@ use Sodeli\Config;
 use Sodeli\Database\ConnectionFactory;
 use Sodeli\Database\Migrator;
 use Sodeli\DatabaseConfig;
+use Sodeli\Http\AfterResponse;
 
 /**
  * Runs requests through the whole app with a real database: CI's MySQL service, or compose.yaml's locally. Every
@@ -55,7 +56,8 @@ abstract class DatabaseTestCase extends AppTestCase
         // The cheapest hashes either algorithm allows: the tests check logins, not the hashes' strength.
         $cheap = defined('PASSWORD_ARGON2ID') ? ['memory_cost' => 1024, 'time_cost' => 1, 'threads' => 1] : ['cost' => 4];
 
-        return [\PDO::class => $this->pdo, Passwords::class => new Passwords($cheap)];
+        // Work after the answer as PHP-FPM does it, rather than an answer held back for seconds.
+        return [\PDO::class => $this->pdo, Passwords::class => new Passwords($cheap), AfterResponse::class => new AfterResponse(true)];
     }
 
     /** Puts the tests' install code where the server makes its own while it has no admin. */

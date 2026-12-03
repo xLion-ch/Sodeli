@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Sodeli\Config;
+use Sodeli\Http\AfterResponse;
 use Sodeli\Kernel;
 use Sodeli\Paths;
 
@@ -20,5 +21,12 @@ return static function (string $root): \Closure {
         ? Kernel::create(Config::fromFile($paths->config()), $paths)
         : Kernel::createInstaller($paths);
 
-    return static fn() => $app->run(ServerRequestFactory::createFromGlobals());
+    return static function () use ($app): void {
+        $app->run(ServerRequestFactory::createFromGlobals());
+        // What waits until after the answer, such as an email whose time would tell something (AfterResponse).
+        $after = $app->getContainer()->get(AfterResponse::class);
+        if ($after instanceof AfterResponse) {
+            $after->run();
+        }
+    };
 };

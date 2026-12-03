@@ -9,6 +9,7 @@ use Psr\Http\Message\ResponseInterface;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Sodeli\Config;
 use Sodeli\DatabaseConfig;
+use Sodeli\Http\AfterResponse;
 use Sodeli\Kernel;
 use Sodeli\Paths;
 
@@ -64,9 +65,17 @@ abstract class AppTestCase extends TestCase
             }
         }
 
-        return $this->installer()
-            ? Kernel::createInstaller($this->paths(), $this->definitions())->handle($request)
-            : Kernel::create($this->config(), $this->paths(), $this->definitions())->handle($request);
+        $app = $this->installer()
+            ? Kernel::createInstaller($this->paths(), $this->definitions())
+            : Kernel::create($this->config(), $this->paths(), $this->definitions());
+        $response = $app->handle($request);
+        // As bootstrap.php does once the answer is out.
+        $after = $app->getContainer()->get(AfterResponse::class);
+        if ($after instanceof AfterResponse) {
+            $after->run();
+        }
+
+        return $response;
     }
 
     /** Whether the requests go to the installer, as without config.php. */
