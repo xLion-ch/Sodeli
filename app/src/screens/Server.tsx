@@ -39,6 +39,8 @@ export function Server() {
       await navigate({ to: "/" });
     } else if (result.error === "invalid") {
       form.setFieldError("url", t("server.invalid"));
+    } else if (result.error === "insecure") {
+      form.setFieldError("url", t("server.insecure"));
     } else {
       setError(result.error === "unreachable" ? t("server.unreachableAt") : t("server.notSodeli"));
     }

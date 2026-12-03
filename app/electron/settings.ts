@@ -2,7 +2,7 @@ import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { parsePlacement, type Placement } from "./placement.js";
-import { parseServerUrl } from "./server-url.js";
+import { isSafeServerUrl, parseServerUrl } from "./server-url.js";
 
 /** The server in development: composer serve in server/. */
 const DEV_SERVER_URL = "http://localhost:8080";
@@ -15,10 +15,14 @@ function settingsFile(): string {
 
 /**
  * The server the user chose, whose API the app forwards to: userData/settings.json's serverUrl, as an origin such
- * as "https://sodeli.example.ch". Null until the user chose one on the login screen.
+ * as "https://sodeli.example.ch". Null until the user chose one on the login screen, and for one by plain http
+ * beyond the local network, which earlier versions took: the login screen asks again.
  */
 export function configuredServerUrl(): string | null {
-  cached ??= parseServerUrl(readJson(settingsFile())?.serverUrl);
+  if (cached === undefined) {
+    const url = parseServerUrl(readJson(settingsFile())?.serverUrl);
+    cached = url !== null && isSafeServerUrl(url) ? url : null;
+  }
   return cached;
 }
 

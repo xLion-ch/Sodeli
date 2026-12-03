@@ -84,7 +84,7 @@ The admin's settings (Server) show the version, a newer release, the update log,
 
 An update downloads the release's package, installs it only if its manifest carries the signature of Sodeli's release key and the package matches it, unpacks it into `versions/<version>/` a step at a time (a webspace cuts long requests short), checks every file, migrates the database, then switches `var/current` over. Until it switches, the running version serves everything: migrations only add, so it works on the newer schema. The previous version stays, to go back to in the settings; and when a new version doesn't start at all, the loader goes back to it by itself. Where PHP may not write `versions/` or reach GitHub, upload `versions/<version>/` from the release's zip by FTP instead, and switch to it in the settings.
 
-The desktop app updates itself within hours of a release, so it may be newer than a server whose admin updates later. The server's API only adds, so older apps keep working with newer servers; `/api/health` tells its API level, and an app too new for its server says so.
+The desktop app updates itself within hours of a release, so it may be newer than a server whose admin updates later. The server's API only adds, so older apps keep working with newer servers; `/api/health` tells its API level, and an app too new for its server says so. The desktop app connects to a server by HTTPS; by plain http only to one on the same computer or local network (localhost, a private address, a `.local` name), and asks again for one it took that way before.
 
 ### Moving a server from before the installer
 

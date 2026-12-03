@@ -7,7 +7,7 @@ export interface DesktopApi {
     get(): Promise<{ url: string | null; suggestion: string | null }>;
     set(
       url: string,
-    ): Promise<{ ok: true; url: string } | { ok: false; error: "invalid" | "unreachable" | "not-sodeli" }>;
+    ): Promise<{ ok: true; url: string } | { ok: false; error: "invalid" | "insecure" | "unreachable" | "not-sodeli" }>;
   };
   onNavigate(callback: (path: string) => void): () => void;
   files: {
