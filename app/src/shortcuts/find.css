@@ -1,0 +1,9 @@
+/* Find in the page's matches (findInPage.ts), the one shown among them stronger. */
+::highlight(sodeli-find) {
+  background-color: var(--mantine-color-yellow-3);
+  color: var(--mantine-color-black);
+}
+::highlight(sodeli-find-active) {
+  background-color: var(--mantine-color-orange-5);
+  color: var(--mantine-color-black);
+}

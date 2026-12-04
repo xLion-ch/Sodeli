@@ -6,7 +6,6 @@ import { linkInArgv } from "./handoff-link.js";
 import { installMenu } from "./menu.js";
 import { APP_URL, handleProtocol, registerScheme } from "./protocol.js";
 import { handleFileIpc } from "./files.js";
-import { forwardFindResults, handleFindIpc } from "./find.js";
 import { handleNotificationIpc } from "./notifications.js";
 import { handleSecretsIpc } from "./secrets.js";
 import { handleServerIpc } from "./server.js";
@@ -54,7 +53,6 @@ if (!app.requestSingleInstanceLock()) {
     handleHandoffIpc((url) => isAppUrl(url, startUrl));
     handleFileIpc((url) => isAppUrl(url, startUrl));
     handleNotificationIpc((url) => isAppUrl(url, startUrl));
-    handleFindIpc((url) => isAppUrl(url, startUrl));
     handleSecretsIpc((url) => isAppUrl(url, startUrl));
     // No page gets a permission it asks for, but the app's own: writing to the clipboard (a link's Copy button), and
     // the camera alone, without the microphone, which reads another device's encryption key from its QR code.
@@ -107,7 +105,6 @@ function createWindow(): void {
     window.show();
   });
   rememberPlacement(window);
-  forwardFindResults(window);
   // On macOS, closing the window hides it while the app keeps running, as Mac apps do: its page goes on, and with it
   // tasks' reminders (src/reminders/desktopReminders.ts), which would otherwise stop until the window is opened again.
   // Quitting closes it.

@@ -27,12 +27,6 @@ export interface DesktopApi {
   onExport(callback: (format: "markdown" | "pdf") => void): () => void;
   /** The menu's items that have keyboard shortcuts, as the page's actions (src/shortcuts/shortcuts.ts). */
   onShortcut(callback: (action: string) => void): () => void;
-  /** Find in the page (FindBar), through Chromium's findInPage. */
-  find: {
-    find(text: string, options: { forward: boolean; start: boolean }): Promise<void>;
-    stop(): Promise<void>;
-    onResult(callback: (result: { active: number; matches: number }) => void): () => void;
-  };
   auth: {
     passkeyInBrowser(): Promise<boolean>;
     onHandoff(callback: (handoff: { code: string; verifier: string }) => void): () => void;

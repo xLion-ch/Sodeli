@@ -199,14 +199,31 @@ test("the menu's items with shortcuts reach the page: new pages, tabs, find, the
     await choose("&Reopen Closed Tab");
     await expect(tabs).toHaveText(["Apples", "Home"]);
 
-    // Find in the page, through Chromium's findInPage.
+    // Find in the page: typed a letter at a time, the focus stays in the field; the matches are highlighted and marked
+    // by the scroll bar.
+    await page.locator(".bn-editor").click();
+    await page.keyboard.type("Red plums, green Plums");
     await choose("&Find…");
     const find = page.getByRole("textbox", { name: "Find in the page" });
+    const bar = page.locator("[data-find-bar]");
+    const highlights = () =>
+      page.evaluate<number[]>(
+        "['sodeli-find', 'sodeli-find-active'].map((name) => CSS.highlights.get(name)?.size ?? 0)",
+      );
     await expect(find).toBeFocused();
-    await find.fill("Apples");
-    await expect(page.locator("[data-find-bar]")).toContainText(/1 of [1-9]/);
+    await find.pressSequentially("plums");
+    await expect(find).toBeFocused();
+    await expect(find).toHaveValue("plums");
+    await expect(bar).toContainText("1 of 2");
+    expect(await highlights()).toEqual([1, 1]);
+    await expect(page.locator("[data-find-marks] > *")).toHaveCount(2);
+    await find.press("Enter");
+    await expect(bar).toContainText("2 of 2");
+    await expect(find).toBeFocused();
     await find.press("Escape");
-    await expect(page.locator("[data-find-bar]")).toHaveCount(0);
+    await expect(bar).toHaveCount(0);
+    await expect(page.locator("[data-find-marks]")).toHaveCount(0);
+    expect(await highlights()).toEqual([0, 0]);
 
     await choose("&Keyboard Shortcuts");
     const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });

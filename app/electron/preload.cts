@@ -49,27 +49,6 @@ contextBridge.exposeInMainWorld("sodeli", {
     ipcRenderer.on("sodeli:shortcut", listener);
     return () => void ipcRenderer.removeListener("sodeli:shortcut", listener);
   },
-  find: {
-    /** Finds `text` in the page: `start` begins a search, else it steps to the next match (or the previous). */
-    find: (text: string, options: { forward: boolean; start: boolean }) =>
-      ipcRenderer.invoke("sodeli:find", {
-        text: String(text),
-        forward: options.forward === true,
-        start: options.start === true,
-      }),
-    /** Ends the search, keeping the match selected. */
-    stop: () => ipcRenderer.invoke("sodeli:find-stop"),
-    /** Calls back with the match shown and how many there are. Answers a function that stops it. */
-    onResult: (callback: (result: { active: number; matches: number }) => void) => {
-      const listener = (_event: unknown, result: { active?: unknown; matches?: unknown }) => {
-        if (typeof result?.active === "number" && typeof result.matches === "number") {
-          callback({ active: result.active, matches: result.matches });
-        }
-      };
-      ipcRenderer.on("sodeli:found", listener);
-      return () => void ipcRenderer.removeListener("sodeli:found", listener);
-    },
-  },
   auth: {
     /** Opens the server's passkey login in the system browser: false when there's no server yet. */
     passkeyInBrowser: () => ipcRenderer.invoke("sodeli:passkey-in-browser"),
