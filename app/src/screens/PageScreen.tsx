@@ -246,7 +246,11 @@ export function PageScreen() {
         }
       />
       {withOutline && <PageOutline key={id} space={space} page={id} outline={outline} wide={wide} />}
-      <Container size={state.page.kind === "database" ? "xl" : "md"} pb="xl">
+      {/* Room below the page, to scroll its end up to a quarter of the screen's height, with the shell's padding. */}
+      <Container
+        size={state.page.kind === "database" ? "xl" : "md"}
+        pb="calc(75dvh - var(--app-shell-padding) - env(safe-area-inset-bottom, 0px))"
+      >
         <Stack>
           {state.trashed && <TrashedNotice page={state.page} editable={canEdit} />}
           {/* Keyed apart from TitleInput, its sibling: two children with one key make React lose track of them. */}

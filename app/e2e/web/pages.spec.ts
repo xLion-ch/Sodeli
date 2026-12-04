@@ -107,6 +107,25 @@ test("moves on from the title into the content with Enter", async ({ page }) => 
   await expect(page.locator(".bn-editor .bn-block-content").nth(1)).toHaveAttribute("data-content-type", "divider");
 });
 
+test("scrolls a page's end up to a quarter of the screen's height", async ({ page }) => {
+  await setUpAdmin(page);
+  await newPage(page, "Long");
+  await page.keyboard.press("Enter");
+  for (let line = 1; line <= 30; line++) {
+    await page.keyboard.type(`Line ${line}`);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.type("The end");
+  await page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)");
+  const end = page.locator(".bn-editor .bn-block-content").last();
+  await expect(end).toHaveText("The end");
+  const share = await end.evaluate(
+    (element) => element.getBoundingClientRect().bottom / element.ownerDocument.defaultView!.innerHeight,
+  );
+  expect(share).toBeGreaterThan(0.2);
+  expect(share).toBeLessThan(0.3);
+});
+
 test("shows the path to the page, each ancestor a link, and goes back and forward", async ({ page }) => {
   await setUpAdmin(page);
   await newPage(page, "Recipes");
