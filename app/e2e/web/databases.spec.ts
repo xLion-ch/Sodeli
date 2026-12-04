@@ -343,6 +343,28 @@ test("shows rows in views: filtered and sorted, on a board, in a list and on a c
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   });
   await expect(page.locator(`[data-day="${today}"]`)).toBeVisible();
+
+  // An hour grid: a drag over free time makes a row there, whose block moves to another time, and its end to another.
+  const column = page.locator(`[data-day="${today}"]`);
+  await page.locator("[data-week]").scrollIntoViewIfNeeded();
+  const box = (await column.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const hour = (h: number) => box.y + h * 48;
+  const drag = async (from: number, to: number) => {
+    await page.mouse.move(x, from);
+    await page.mouse.down();
+    await page.mouse.move(x, to, { steps: 6 });
+    await page.mouse.up();
+  };
+  await drag(hour(10) + 2, hour(11) + 2);
+  const block = column.locator("[data-event]");
+  await expect(block).toHaveCount(1);
+  await expect(block.locator("[data-event-time]")).toHaveText("10:00 – 11:00");
+  await drag(hour(10.5), hour(12.5));
+  await expect(block.locator("[data-event-time]")).toHaveText("12:00 – 13:00");
+  await drag(hour(13) - 4, hour(14));
+  await expect(block.locator("[data-event-time]")).toHaveText("12:00 – 14:00");
+
   await page.getByRole("button", { name: "Next week" }).click();
   await expect(days).toHaveCount(7);
   await expect(page.locator(`[data-day="${today}"]`)).toHaveCount(0);

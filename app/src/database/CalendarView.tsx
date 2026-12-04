@@ -10,27 +10,16 @@ import { type CellValue, type DatabaseData, type DateValue, type Row, setCell } 
 import { useStore } from "../store/useStore";
 import { type Column, valueOf } from "./columns";
 import { RowMenuItems } from "./TableView";
-import {
-  addDays,
-  dayOf,
-  dayString,
-  daysBetween,
-  daysOf,
-  instant,
-  monthWeeks,
-  parseDay,
-  shiftDate,
-  timeOf,
-  weekOf,
-} from "./dates";
+import { addDays, dayString, daysBetween, daysOf, instant, monthWeeks, parseDay, shiftDate, weekOf } from "./dates";
+import { WeekView } from "./WeekView";
 
 /** What a calendar shows at once: a month, or a week. */
 export type CalendarSpan = "month" | "week";
 
 /**
- * Rows on a month's or a week's calendar, by a date column, on every day from its start to its end: dragging one to
- * another day moves its date, keeping its times and its length, and a day's "+" makes a row on it. A week shows the
- * rows' times too.
+ * Rows on a month's calendar, by a date column, on every day from its start to its end: dragging one to another day
+ * moves its date, keeping its times and its length, and a day's "+" makes a row on it. A week is an hour grid
+ * (WeekView).
  */
 export function CalendarView({
   data,
@@ -123,105 +112,104 @@ export function CalendarView({
           </ActionIcon>
         </Group>
       </Group>
-      <SimpleGrid
-        cols={7}
-        spacing={0}
-        verticalSpacing={0}
-        style={{ border: "1px solid var(--mantine-color-default-border)" }}
-      >
-        {weekdays.map((name) => (
-          <Text key={name} size="xs" c="dimmed" ta="center" py={4}>
-            {name}
-          </Text>
-        ))}
-        {weeks.flat().map((day) => {
-          const inMonth = span === "week" || day.slice(0, 7) === month.slice(0, 7);
-          const items = placed.filter((item) => item.first <= day && day <= item.last);
-          return (
-            <Box
-              key={day}
-              mih={span === "week" ? 320 : 96}
-              p={4}
-              data-day={day}
-              style={{
-                borderTop: "1px solid var(--mantine-color-default-border)",
-                borderLeft: "1px solid var(--mantine-color-default-border)",
-                background:
-                  over === day
-                    ? "var(--mantine-primary-color-light)"
-                    : inMonth
-                      ? undefined
-                      : "var(--mantine-color-default-hover)",
-                minWidth: 0,
-              }}
-              onDragOver={(event) => {
-                if (!editable || dragged.current === null) return;
-                event.preventDefault();
-                setOver(day);
-              }}
-              onDragLeave={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null);
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                void drop(day);
-              }}
-            >
-              <Group justify="space-between" gap={2} wrap="nowrap">
-                <Text
-                  size="xs"
-                  fw={day === today ? 700 : undefined}
-                  c={day === today ? "var(--mantine-primary-color-filled)" : inMonth ? undefined : "dimmed"}
-                >
-                  {parseDay(day).getDate()}
-                </Text>
-                {editable && (
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
+      {span === "week" ? (
+        <WeekView days={weeks[0]!} placed={placed} property={property.id} editable={editable} newRow={newRow} />
+      ) : (
+        <SimpleGrid
+          cols={7}
+          spacing={0}
+          verticalSpacing={0}
+          style={{ border: "1px solid var(--mantine-color-default-border)" }}
+        >
+          {weekdays.map((name) => (
+            <Text key={name} size="xs" c="dimmed" ta="center" py={4}>
+              {name}
+            </Text>
+          ))}
+          {weeks.flat().map((day) => {
+            const inMonth = day.slice(0, 7) === month.slice(0, 7);
+            const items = placed.filter((item) => item.first <= day && day <= item.last);
+            return (
+              <Box
+                key={day}
+                mih={96}
+                p={4}
+                data-day={day}
+                style={{
+                  borderTop: "1px solid var(--mantine-color-default-border)",
+                  borderLeft: "1px solid var(--mantine-color-default-border)",
+                  background:
+                    over === day
+                      ? "var(--mantine-primary-color-light)"
+                      : inMonth
+                        ? undefined
+                        : "var(--mantine-color-default-hover)",
+                  minWidth: 0,
+                }}
+                onDragOver={(event) => {
+                  if (!editable || dragged.current === null) return;
+                  event.preventDefault();
+                  setOver(day);
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null);
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  void drop(day);
+                }}
+              >
+                <Group justify="space-between" gap={2} wrap="nowrap">
+                  <Text
                     size="xs"
-                    aria-label={t("database.newRowOn", { day })}
-                    onClick={() => void newRow({ [property.id]: { start: day, end: null } })}
+                    fw={day === today ? 700 : undefined}
+                    c={day === today ? "var(--mantine-primary-color-filled)" : inMonth ? undefined : "dimmed"}
                   >
-                    <IconPlus size={12} />
-                  </ActionIcon>
-                )}
-              </Group>
-              <Stack gap={2} mt={2}>
-                {items.map(({ row, value }) => (
-                  <ContextMenu key={row.id} items={<RowMenuItems row={row} editable={editable} />}>
-                    <UnstyledButton
-                      draggable={editable}
-                      data-event={row.title}
-                      onDragStart={(event) => {
-                        dragged.current = row.id;
-                        event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData("text/plain", pageTitle(row));
-                      }}
-                      onClick={() => void navigate(pageRoute(row.space, row.id))}
-                      px={4}
-                      style={{
-                        borderRadius: "var(--mantine-radius-sm)",
-                        background: "var(--mantine-primary-color-light)",
-                        color: "var(--mantine-primary-color-light-color)",
-                      }}
+                    {parseDay(day).getDate()}
+                  </Text>
+                  {editable && (
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      size="xs"
+                      aria-label={t("database.newRowOn", { day })}
+                      onClick={() => void newRow({ [property.id]: { start: day, end: null } })}
                     >
-                      <Text size="xs" truncate={span === "month"}>
-                        {span === "week" && day === dayOf(value.start) && timeOf(value.start) && (
-                          <Text span inherit fw={600} mr={4}>
-                            {timeOf(value.start)}
-                          </Text>
-                        )}
-                        {pageTitle(row)}
-                      </Text>
-                    </UnstyledButton>
-                  </ContextMenu>
-                ))}
-              </Stack>
-            </Box>
-          );
-        })}
-      </SimpleGrid>
+                      <IconPlus size={12} />
+                    </ActionIcon>
+                  )}
+                </Group>
+                <Stack gap={2} mt={2}>
+                  {items.map(({ row }) => (
+                    <ContextMenu key={row.id} items={<RowMenuItems row={row} editable={editable} />}>
+                      <UnstyledButton
+                        draggable={editable}
+                        data-event={row.title}
+                        onDragStart={(event) => {
+                          dragged.current = row.id;
+                          event.dataTransfer.effectAllowed = "move";
+                          event.dataTransfer.setData("text/plain", pageTitle(row));
+                        }}
+                        onClick={() => void navigate(pageRoute(row.space, row.id))}
+                        px={4}
+                        style={{
+                          borderRadius: "var(--mantine-radius-sm)",
+                          background: "var(--mantine-primary-color-light)",
+                          color: "var(--mantine-primary-color-light-color)",
+                        }}
+                      >
+                        <Text size="xs" truncate>
+                          {pageTitle(row)}
+                        </Text>
+                      </UnstyledButton>
+                    </ContextMenu>
+                  ))}
+                </Stack>
+              </Box>
+            );
+          })}
+        </SimpleGrid>
+      )}
     </Stack>
   );
 }
