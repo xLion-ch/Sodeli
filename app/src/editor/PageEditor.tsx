@@ -51,6 +51,7 @@ import { inlineMathTyping, leaveInlineMath, mathArrowKeys, type MathChip, setChi
 import { MathEditor } from "./MathEditor";
 import { PageSideMenu } from "./blockMenu";
 import { codeHighlighting } from "./codeBlocks";
+import { textStart } from "./textStart";
 import { DICTIONARY, THEMES } from "./look";
 import { PageSync, trackOpenPage } from "./pageSync";
 import { PageTitles, setLinkContext } from "./pageTitles";
@@ -145,7 +146,7 @@ function Editor({
     dictionary: DICTIONARY,
     uploadFile: files.upload,
     resolveFileUrl: files.resolve,
-    extensions: [inlineMathTyping, mathArrowKeys(), codeHighlighting],
+    extensions: [inlineMathTyping, mathArrowKeys(), codeHighlighting, textStart],
     // BlockNote's blocks have the same shape: kind, props and content are stored as the editor gave them.
     initialContent: initialDocument.length > 0 ? (initialDocument as unknown as Schema["PartialBlock"][]) : undefined,
   });

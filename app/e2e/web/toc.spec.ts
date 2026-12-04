@@ -47,4 +47,6 @@ test("sets a table of contents' title, layers and numbers, and numbers the page'
   await page.reload();
   await expect(page.locator("[data-toc] [data-toc-title]")).toHaveText("Contents");
   await expect(page.locator("[data-toc]").getByRole("link")).toHaveText(["1Setup", "2Usage"]);
+  // The page's first block, not selected as it opens.
+  await expect(page.locator(".bn-editor .ProseMirror-selectednode")).toHaveCount(0);
 });
