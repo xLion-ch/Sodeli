@@ -28,6 +28,7 @@ export interface Outline extends OutlineChoices {
   setDepth: (depth: number) => void;
   /** Where the outline has no room beside the page, it opens as a drawer, over it. */
   drawer: boolean;
+  openDrawer: () => void;
   closeDrawer: () => void;
   /** The page's button and Mod+Shift+O: the drawer where there's no room, else keeping it open or not. */
   toggle: () => void;
@@ -37,13 +38,14 @@ export interface Outline extends OutlineChoices {
 export function useOutline(wide: boolean): Outline {
   const [stored, setStored] = useLocalStorage<unknown>({ key: "sodeli.outline", defaultValue: {} });
   const choices = readChoices(stored);
-  const [drawer, { toggle: toggleDrawer, close: closeDrawer }] = useDisclosure();
+  const [drawer, { toggle: toggleDrawer, open: openDrawer, close: closeDrawer }] = useDisclosure();
   const setPinned = (pinned: boolean) => setStored({ ...choices, pinned });
   return {
     ...choices,
     setPinned,
     setDepth: (depth) => setStored({ ...choices, depth }),
     drawer: drawer && !wide,
+    openDrawer,
     closeDrawer,
     toggle: () => (wide ? setPinned(!choices.pinned) : toggleDrawer()),
   };

@@ -50,8 +50,8 @@ import { OpenInTab, useTabs } from "./useTabs";
  * The app around every screen once logged in: the open pages as tabs across the header (TabBar), a sidebar for the
  * account, the search, the tasks (TasksScreen), its favourites, the space and its page tree, and the main area. On
  * narrow screens the sidebar folds away behind the header's burger; on wide ones Mod+\ hides it, and the burger brings
- * it back; on narrow ones it closes again once something opens from it, and in the installed web app, a swipe from the
- * left edge opens it. The app's keyboard shortcuts start here (src/shortcuts).
+ * it back; on narrow ones it closes again once something opens from it, and in the installed web app, swipes from the
+ * edges open it, go back or open the page's outline (useEdgeSwipe). The app's keyboard shortcuts start here (src/shortcuts).
  */
 export function Shell({ session, children }: { session: Session; children: ReactNode }) {
   const [opened, { toggle, open, close }] = useDisclosure();
@@ -68,7 +68,8 @@ export function Shell({ session, children }: { session: Session; children: React
   const showSidebar = useCallback(() => (wide ? setHidden(false) : open()), [wide, setHidden, open]);
   // On a narrow screen the sidebar covers the page: whatever opens from it closes it.
   useEffect(() => close(), [pathname, close]);
-  // The installed web app, as apps do: a swipe from the left edge opens it, one to the left closes it.
+  // The installed web app, as apps do: a swipe from the left edge opens it (or goes back from a page below the first
+  // level), one to the left closes it.
   useEdgeSwipe(installed && !wide, opened, open, close);
 
   return (

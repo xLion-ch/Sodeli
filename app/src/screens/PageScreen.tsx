@@ -40,6 +40,7 @@ import { PageLock } from "../components/encryption/PageLock";
 import { PdfExportDialog } from "../components/PdfExportDialog";
 import { PageOutline } from "../components/PageOutline";
 import { OUTLINE_ROOM, useOutline } from "../components/outline";
+import { useSwipePage } from "../components/useEdgeSwipe";
 import { FavoriteButton } from "../components/FavoriteButton";
 import { TitleIcon } from "../components/TitleIcon";
 import { PageIcon } from "../components/PageIcon";
@@ -116,6 +117,14 @@ export function PageScreen() {
 
   // A page of blocks has an outline; a database doesn't.
   useShortcut("outline", outline.toggle, state?.page?.kind === "page");
+  // In the installed web app, a swipe from the left edge goes back from a page below the first level, and one from the
+  // right edge opens the outline, where it's a drawer (useEdgeSwipe).
+  useSwipePage(
+    state?.page?.parent === null,
+    state?.page?.kind === "page" && !wide
+      ? { opened: outline.drawer, open: outline.openDrawer, close: outline.closeDrawer }
+      : null,
+  );
 
   // Known before the page shows, so that a new page's title takes the focus.
   if (!state || role === undefined) return null;

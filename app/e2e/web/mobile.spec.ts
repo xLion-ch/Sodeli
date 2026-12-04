@@ -66,6 +66,7 @@ test("in the installed web app, a swipe from the left edge opens the sidebar, an
     })()`);
   expect(await prevented(5)).toBe(true);
   expect(await prevented(100)).toBe(false);
+  expect(await prevented(385)).toBe(true);
 
   // A tap there still clicks what's under it: the burger, which opens the sidebar.
   const burger = page.getByRole("button", { name: "Show or hide the sidebar" });
@@ -73,6 +74,46 @@ test("in the installed web app, a swipe from the left edge opens the sidebar, an
   expect(box.x).toBeLessThan(20);
   await page.touchscreen.tap(Math.max(box.x + 2, 1), box.y + box.height / 2);
   await expect(sync).toBeInViewport();
+  await context.close();
+});
+
+test("in the installed web app, a swipe from the left edge goes back from a subpage, and one from the right edge opens the outline", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true });
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, "standalone", { get: () => true }));
+  const page = await context.newPage();
+  await setUpAdmin(page);
+  const sync = page.locator("[data-sync]");
+  const title = page.getByRole("textbox", { name: "Title" });
+
+  await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
+  await page.getByRole("button", { name: "New page" }).click();
+  await expect(page).toHaveURL(/\/pages\//);
+  await title.fill("Garden");
+  const garden = page.url();
+
+  // On a first-level page, the sidebar, from which a subpage.
+  await swipe(page, { x: 5, y: 400 }, { x: 250, y: 410 });
+  await expect(sync).toBeInViewport();
+  await page.getByRole("tree", { name: "Pages" }).getByRole("button", { name: "Actions for Garden" }).click();
+  await page.getByRole("menuitem", { name: "Add a subpage" }).click();
+  await expect(page).not.toHaveURL(garden);
+  await expect(sync).not.toBeInViewport();
+  await title.fill("Plums");
+
+  // On the subpage, the outline from the right edge, closed by a swipe to the right.
+  const outline = page.locator("[data-outline-drawer] [role='dialog']");
+  await swipe(page, { x: 385, y: 400 }, { x: 150, y: 410 });
+  await expect(outline).toBeVisible();
+  await swipe(page, { x: 150, y: 400 }, { x: 370, y: 405 });
+  await expect(outline).toBeHidden();
+
+  // From the left edge, back to the page before rather than the sidebar.
+  await swipe(page, { x: 5, y: 400 }, { x: 250, y: 410 });
+  await expect(page).toHaveURL(garden);
+  await page.waitForTimeout(300);
+  await expect(sync).not.toBeInViewport();
   await context.close();
 });
 
