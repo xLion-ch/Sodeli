@@ -50,7 +50,7 @@ import { pageTitle } from "../components/pageTitle";
 import { TitleInput } from "../components/TitleInput";
 import { DatabaseView } from "../database/DatabaseView";
 import { RowProperties } from "../database/RowProperties";
-import { PageEditor } from "../editor/PageEditor";
+import { type EditorFocus, PageEditor } from "../editor/PageEditor";
 import { useExport } from "../export/useExport";
 import { router } from "../router";
 import { desktop } from "../desktop";
@@ -101,7 +101,7 @@ export function PageScreen() {
 
   // Opening a page makes its space the sidebar's, once: the sidebar may then switch to another while it stays open.
   const opened = useRef<string | null>(null);
-  const editorFocus = useRef<(() => void) | null>(null);
+  const editorFocus = useRef<EditorFocus | null>(null);
   useEffect(() => {
     if (!current || opened.current === `${space}/${id}`) return;
     opened.current = `${space}/${id}`;
@@ -246,12 +246,7 @@ export function PageScreen() {
         }
       />
       {withOutline && <PageOutline key={id} space={space} page={id} outline={outline} wide={wide} />}
-      {/* Below a page of blocks, room to scroll its end up to a quarter of the screen's height, with the shell's
-          padding; a database ends where its rows do. */}
-      <Container
-        size={state.page.kind === "database" ? "xl" : "md"}
-        pb={withOutline ? "calc(75dvh - var(--app-shell-padding) - env(safe-area-inset-bottom, 0px))" : "xl"}
-      >
+      <Container size={state.page.kind === "database" ? "xl" : "md"} pb={withOutline ? 0 : "xl"}>
         <Stack>
           {state.trashed && <TrashedNotice page={state.page} editable={canEdit} />}
           {/* Keyed apart from TitleInput, its sibling: two children with one key make React lose track of them. */}
@@ -282,6 +277,16 @@ export function PageScreen() {
           )}
           <LinkedFrom space={space} page={id} />
         </Stack>
+        {/* Below a page of blocks, room to scroll its end up to a quarter of the screen's height, with the shell's
+            padding; a click there goes on writing on a line at the end. A database ends where its rows do. */}
+        {withOutline && (
+          <Box
+            h="calc(75dvh - var(--app-shell-padding) - env(safe-area-inset-bottom, 0px))"
+            style={{ cursor: editable ? "text" : undefined }}
+            onClick={() => editorFocus.current?.("end")}
+            data-page-end
+          />
+        )}
       </Container>
     </Box>
   );

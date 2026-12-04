@@ -68,6 +68,9 @@ import { TocSettingsDialog } from "./TocSettingsDialog";
  * dropping them (files.ts): an image pasted or dropped into a line with text goes into it (InlineImage.tsx). Checked tasks hide, with what's nested in them, while the account's preferences say so. They load from the local store as the page opens; then every change goes into the
  * store, and every change in the store from elsewhere comes into the editor (pageSync.ts).
  */
+/** Puts the cursor into the page: at the start of its content, or on an empty line at its end. */
+export type EditorFocus = (at?: "start" | "end") => void;
+
 export function PageEditor({
   space,
   page,
@@ -79,7 +82,7 @@ export function PageEditor({
   page: string;
   editable: boolean;
   /** Set to move the cursor to the start of the content, as Enter in the title does. */
-  focus?: Ref<() => void>;
+  focus?: Ref<EditorFocus>;
   /** Whether the page numbers its headings (Page's numberHeadings). */
   numberHeadings?: boolean;
 }) {
@@ -127,7 +130,7 @@ function Editor({
   page: string;
   initial: BlockState;
   editable: boolean;
-  focus?: Ref<() => void>;
+  focus?: Ref<EditorFocus>;
   /** Whether checked tasks are out of sight (look.css). */
   hideDone: boolean;
   numberHeadings: boolean;
@@ -195,18 +198,36 @@ function Editor({
   });
   useEffect(() => () => titles.close(), [titles]);
 
-  // The start of the content: the first block's text, or a new paragraph before a first block without any.
+  // The start of the content: the first block's text, or a new paragraph before a first block without any. The end:
+  // an empty line at the bottom of the page, the last one if it's that already, else a new one.
   useImperativeHandle(
     focus,
-    () => () => {
-      const first = editor.document[0];
-      if (!first) return;
-      const target = Array.isArray(first.content)
-        ? first
-        : editor.insertBlocks([{ type: "paragraph" }], first, "before")[0]!;
-      editor.setTextCursorPosition(target, "start");
-      editor.focus();
-    },
+    () =>
+      (at = "start") => {
+        if (!editor.isEditable) return;
+        if (at === "end") {
+          const last = editor.document[editor.document.length - 1];
+          if (!last) return;
+          const empty =
+            last.type === "paragraph" &&
+            Array.isArray(last.content) &&
+            last.content.length === 0 &&
+            last.children.length === 0;
+          editor.setTextCursorPosition(
+            empty ? last : editor.insertBlocks([{ type: "paragraph" }], last, "after")[0]!,
+            "end",
+          );
+          editor.focus();
+          return;
+        }
+        const first = editor.document[0];
+        if (!first) return;
+        const target = Array.isArray(first.content)
+          ? first
+          : editor.insertBlocks([{ type: "paragraph" }], first, "before")[0]!;
+        editor.setTextCursorPosition(target, "start");
+        editor.focus();
+      },
     [editor],
   );
 

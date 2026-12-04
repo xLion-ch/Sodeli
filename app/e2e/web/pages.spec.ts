@@ -107,7 +107,9 @@ test("moves on from the title into the content with Enter", async ({ page }) => 
   await expect(page.locator(".bn-editor .bn-block-content").nth(1)).toHaveAttribute("data-content-type", "divider");
 });
 
-test("scrolls a page's end up to a quarter of the screen's height", async ({ page }) => {
+test("scrolls a page's end up to a quarter of the screen's height, and a click below writes on at its end", async ({
+  page,
+}) => {
   await setUpAdmin(page);
   await newPage(page, "Long");
   await page.keyboard.press("Enter");
@@ -124,6 +126,20 @@ test("scrolls a page's end up to a quarter of the screen's height", async ({ pag
   );
   expect(share).toBeGreaterThan(0.2);
   expect(share).toBeLessThan(0.3);
+
+  // A click below goes on writing on a new line at the end, wherever it is; a second one keeps to that line.
+  const blocks = page.locator(".bn-editor .bn-block-content");
+  await page.getByRole("textbox", { name: "Title" }).click();
+  await page.locator("[data-page-end]").click({ position: { x: 5, y: 200 } });
+  await page.keyboard.type("Next");
+  await expect(blocks.nth(-2)).toHaveText("The end");
+  await expect(blocks.last()).toHaveText("Next");
+  await page.locator("[data-page-end]").click();
+  await page.locator("[data-page-end]").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.type("Again");
+  await expect(blocks.nth(-2)).toHaveText("Next");
+  await expect(blocks.last()).toHaveText("Again");
+  await expect(blocks).toHaveCount(33);
 });
 
 test("shows the path to the page, each ancestor a link, and goes back and forward", async ({ page }) => {
