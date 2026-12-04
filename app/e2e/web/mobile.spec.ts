@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { resetDatabase, setUpAdmin } from "../support/helpers";
 
 test.beforeEach(() => resetDatabase());
@@ -114,6 +114,51 @@ test("in the installed web app, a swipe from the left edge goes back from a subp
   await expect(page).toHaveURL(garden);
   await page.waitForTimeout(300);
   await expect(sync).not.toBeInViewport();
+  await context.close();
+});
+
+test("on a touch screen, a tap in the sidebar isn't taken for a hover, which iOS would want a second tap after", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true });
+  const page = await context.newPage();
+  await setUpAdmin(page);
+  const burger = page.getByRole("button", { name: "Show or hide the sidebar" });
+  const tree = page.getByRole("tree", { name: "Pages" });
+  const title = page.getByRole("textbox", { name: "Title" });
+  // A tap at the middle of what's in the sidebar, once it has slid in.
+  const tap = async (target: Locator) => {
+    await expect(page.locator("[data-sync]")).toBeInViewport({ ratio: 1 });
+    let box = await target.boundingBox();
+    await expect
+      .poll(async () => {
+        const before = box;
+        box = await target.boundingBox();
+        return box !== null && before !== null && box.x === before.x && box.y === before.y;
+      })
+      .toBe(true);
+    await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  };
+
+  await burger.click();
+  await page.getByRole("button", { name: "New page" }).click();
+  await title.fill("Garden");
+  const garden = page.url();
+  await burger.click();
+  await tree.getByRole("button", { name: "Actions for Garden" }).click();
+  await page.getByRole("menuitem", { name: "Add a subpage" }).click();
+  await expect(page).not.toHaveURL(garden);
+  await title.fill("Plums");
+
+  // A tap that opens nothing: the row's dots stay hidden, as a mouse's hover would show them.
+  await burger.click();
+  await tap(tree.getByRole("button", { name: "Hide subpages" }));
+  await expect(tree.getByRole("link", { name: "Plums" })).toHaveCount(0);
+  await expect(tree.getByRole("button", { name: "Actions for Garden" })).toHaveCSS("opacity", "0");
+
+  // A page opens at the first tap.
+  await tap(tree.getByRole("link", { name: "Garden" }));
+  await expect(page).toHaveURL(garden);
   await context.close();
 });
 

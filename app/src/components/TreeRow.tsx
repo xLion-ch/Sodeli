@@ -166,8 +166,10 @@ export function TreeRow({
           {...{ [context.rowAttribute]: node.id }}
           data-depth={depth}
           data-drop={drop ?? undefined}
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
+          // A mouse's alone: iOS takes a tap that shows something on hover (the dots) for a hover, and clicks only on
+          // a second tap.
+          onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(true)}
+          onPointerLeave={() => setHovered(false)}
           onDragStart={(event) => {
             event.stopPropagation();
             context.setDragged(row);
