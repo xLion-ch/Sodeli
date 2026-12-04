@@ -337,6 +337,8 @@ test("turns a block into another type from its six dots", async ({ page }) => {
   await page.keyboard.type("Plan the garden");
 
   const turnInto = async (type: string) => {
+    // Once BlockNote's transition of a heading's size is over: Playwright scrolls the page to hover what still moves.
+    await expect.poll(() => page.evaluate<number>("document.getAnimations().length")).toBe(0);
     await page.locator(".bn-editor [data-content-type]").first().hover();
     await page.locator(".bn-side-menu [draggable]").first().click();
     // The block menu opens beside the sidebar, which would take a real pointer: the keyboard opens its submenu.
