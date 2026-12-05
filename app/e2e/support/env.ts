@@ -24,6 +24,9 @@ export const FILES = { max_file_mb: 1, max_account_mb: 1 };
  */
 export const MAIL = { from: "sodeli@example.com", smtp: { host: "127.0.0.1", port: 9, encryption: "" } };
 
+/** The login of the test server's WebDAV of its nightly backup (web/backup.spec.ts). */
+export const BACKUP_DAV = { username: "nas", password: "the webdav password of the end-to-end tests" };
+
 /** The test database: SODELI_E2E_DB_* or compose.yaml's defaults. */
 export function testDatabase() {
   const env = process.env;
@@ -42,7 +45,7 @@ export function writeServerConfig(): string {
   fs.mkdirSync(TMP_DIR, { recursive: true });
   fs.writeFileSync(
     SERVER_CONFIG,
-    `<?php\n\n// Written by app/e2e/support/env.ts for the end-to-end tests.\nreturn ${phpArray({ debug: true, db, files: FILES, mail: MAIL })};\n`,
+    `<?php\n\n// Written by app/e2e/support/env.ts for the end-to-end tests.\nreturn ${phpArray({ debug: true, db, files: FILES, mail: MAIL, backup: { webdav: BACKUP_DAV } })};\n`,
   );
   return SERVER_CONFIG;
 }

@@ -16,6 +16,14 @@ export function resetDatabase(): void {
   });
 }
 
+/** Makes the test server's nightly backup at once, as the cron does after midnight. */
+export function makeNightlyBackup(): void {
+  execFileSync("php", [path.join(APP_DIR, "e2e/support/nightly-backup.php")], {
+    env: { ...process.env, SODELI_CONFIG: SERVER_CONFIG },
+    stdio: "inherit",
+  });
+}
+
 /** Everything the test server's database holds of pages (records, changes, versions), as one text. */
 export function serverText(): string {
   return execFileSync("php", [path.join(APP_DIR, "e2e/support/server-text.php")], {
