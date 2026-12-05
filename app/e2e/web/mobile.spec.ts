@@ -257,3 +257,46 @@ test("on a phone, a toolbar formats the text while it has the focus; not on an i
   await expect(tablet.getByRole("toolbar", { name: "Formatting" })).toHaveCount(0);
   await ipad.close();
 });
+
+test("on a phone, a tap in a block shows its handle, whose menu moves it up and down", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 760 },
+    screen: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await setUpAdmin(page);
+  await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
+  await page.getByRole("button", { name: "New page" }).click();
+  const editor = page.locator(".bn-editor");
+  await editor.click();
+  await page.keyboard.type("Apples");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Pears");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Plums");
+  const paragraphs = editor.locator("[data-content-type='paragraph']");
+  const handle = page.locator(".bn-side-menu [draggable]");
+
+  // Typing hides the handle; a tap in a block shows it beside that block.
+  await expect(handle).toBeHidden();
+  await paragraphs.filter({ hasText: "Pears" }).tap();
+  await expect(handle).toBeVisible();
+  const pears = (await paragraphs.filter({ hasText: "Pears" }).boundingBox())!;
+  await expect
+    .poll(async () => {
+      const box = (await handle.boundingBox())!;
+      return Math.round(box.y + box.height / 2 - (pears.y + pears.height / 2));
+    })
+    .toBe(0);
+
+  await handle.tap();
+  await page.getByRole("menuitem", { name: "Move up" }).tap();
+  await expect(paragraphs).toHaveText(["Pears", "Apples", "Plums"]);
+
+  await paragraphs.filter({ hasText: "Apples" }).tap();
+  await handle.tap();
+  await page.getByRole("menuitem", { name: "Move down" }).tap();
+  await expect(paragraphs).toHaveText(["Pears", "Plums", "Apples"]);
+  await context.close();
+});

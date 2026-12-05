@@ -51,7 +51,7 @@ import { linkBlockMenuItems, linkMenuItems } from "./linkMenu";
 import { inlineMathTyping, leaveInlineMath, mathArrowKeys, type MathChip, setChipLatex, setMathContext } from "./math";
 import { KeyboardToolbar } from "./KeyboardToolbar";
 import { MathEditor } from "./MathEditor";
-import { PageSideMenu } from "./blockMenu";
+import { PageSideMenu, TapSideMenu } from "./blockMenu";
 import { codeHighlighting } from "./codeBlocks";
 import { textStart } from "./textStart";
 import { DICTIONARY, THEMES } from "./look";
@@ -370,6 +370,7 @@ function Editor({
         getItems={(query) => linkBlockMenuItems(editor, store, space, page, query)}
       />
       {phone && editable && <KeyboardToolbar editor={editor} />}
+      {phone && editable && <TapSideMenu />}
       {numbering !== "" && <style>{numbering}</style>}
       {tocBlock !== null && <TocSettingsDialog editor={editor} block={tocBlock} onClose={() => setTocBlock(null)} />}
       {mathChip && (
