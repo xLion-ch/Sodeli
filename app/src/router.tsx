@@ -4,6 +4,7 @@ import { getSession } from "./auth/session";
 import { desktop, needsServer } from "./desktop";
 import { DesktopLogin } from "./screens/DesktopLogin";
 import { ForgotPassword } from "./screens/ForgotPassword";
+import { NewPageScreen, ShareScreen } from "./screens/Capture";
 import { Home } from "./screens/Home";
 import { ImageScreen } from "./screens/ImageScreen";
 import { Join } from "./screens/Join";
@@ -67,6 +68,31 @@ const settingsRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { section?: string } =>
     typeof search.section === "string" && search.section !== "" ? { section: search.section } : {},
   component: Settings,
+});
+
+/** The installed web app's shortcut New page (manifest.webmanifest). */
+const newPageRoute = createRoute({
+  getParentRoute: () => loggedInRoute,
+  path: "/new",
+  component: NewPageScreen,
+});
+
+/** What another app shared into the installed web app, as the service worker passes it on (public/sw.js). */
+const shareRoute = createRoute({
+  getParentRoute: () => loggedInRoute,
+  path: "/share",
+  validateSearch: (search: Record<string, unknown>): { title?: string; text?: string; url?: string } => {
+    const shared: { title?: string; text?: string; url?: string } = {};
+    for (const name of ["title", "text", "url"] as const) {
+      // The router reads "42" or "true" as JSON, which text may well be.
+      const value = search[name];
+      if (typeof value === "string" ? value !== "" : typeof value === "number" || typeof value === "boolean") {
+        shared[name] = String(value);
+      }
+    }
+    return shared;
+  },
+  component: ShareScreen,
 });
 
 const tasksRoute = createRoute({
@@ -193,7 +219,7 @@ const sharedPageRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  loggedInRoute.addChildren([homeRoute, pageRoute, imageRoute, settingsRoute, tasksRoute]),
+  loggedInRoute.addChildren([homeRoute, pageRoute, imageRoute, settingsRoute, tasksRoute, newPageRoute, shareRoute]),
   loginRoute,
   joinRoute,
   forgotRoute,

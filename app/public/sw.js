@@ -3,6 +3,8 @@
 // (UiAction), so one copy serves them all. Meanwhile it asks the server for the page again, which answers a 304 while
 // the build is the same (its ETag); a new build replaces the copy, and the open pages hear of it and offer to reload
 // (src/pageUpdate.ts). Pages tell builds apart by <meta name="sodeli-build"> (vite.config.ts). The API is never touched.
+// It takes what another app shares into the installed web app, the manifest's share target, a POST to /share, and
+// passes it on to the app's /share as its query, where the app asks where its page goes (src/screens/Capture.tsx).
 // It also shows tasks' reminders, which the server sends as Web Push (src/reminders/push.ts), and opens the task's
 // page when one is clicked. The desktop app ships the page itself and has no service worker.
 
@@ -21,6 +23,10 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
+  if (request.method === "POST" && new URL(request.url).pathname === SHARE) {
+    event.respondWith(shared(request));
+    return;
+  }
   if (request.mode !== "navigate" || request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname === "/api" || url.pathname.startsWith("/api/")) return;
@@ -50,6 +56,23 @@ self.addEventListener("message", (event) => {
     }),
   );
 });
+
+const SHARE = "/share";
+
+/** A share's title, text and link, from the form the system posts, as the query of the app's /share. */
+async function shared(request) {
+  const query = new URLSearchParams();
+  try {
+    const form = await request.formData();
+    for (const name of ["title", "text", "url"]) {
+      const value = form.get(name);
+      if (typeof value === "string" && value !== "") query.set(name, value);
+    }
+  } catch {
+    // Not a form: the app's /share then has nothing, and goes home.
+  }
+  return Response.redirect(`${SHARE}?${query}`, 303);
+}
 
 let refreshing = null;
 

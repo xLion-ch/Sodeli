@@ -112,6 +112,8 @@ Owners and editors share a page by link: whoever has it sees the page and its su
 
 The web app installs like an app, and then opens without the server too. On an iPhone, open the server in Safari, then Share › Add to Home Screen, with Open as Web App on. On Android, Chrome offers Install app in its menu. It keeps its own data, apart from the browser's, so it asks for the login once. Its icons are `app/public/app-icons/`, drawn from `app/resources/icon-square.svg` by `npm run icons`.
 
+On Android, a long press on its icon offers New page and Tasks, and other apps share links and text into it: the page picker asks where the new page goes. iOS has neither.
+
 ### Reminders of tasks
 
 A task (a check list item) with a due date reminds of itself: at its time, or at 9:00 on its day. Browsers get the reminder as Web Push, once they turn it on in the settings (Reminders); the desktop app shows it by itself while a window is open. The server sends Web Push when the cron calls it (see The cron above), and answers how many reminders it sent.

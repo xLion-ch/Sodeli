@@ -78,3 +78,52 @@ test("leaves the page as it was where there's no safe area", async ({ page }) =>
   await expect(header).toHaveCSS("padding-top", "0px");
   await expect(page.locator("[data-status-bar]")).toHaveCSS("height", "0px");
 });
+
+test("offers New page and Tasks as shortcuts, and makes a page of what's shared, where the picker says", async ({
+  page,
+  request,
+}) => {
+  const manifest = (await (await request.get("/manifest.webmanifest")).json()) as {
+    shortcuts: { name: string; url: string }[];
+    share_target: { action: string; method: string };
+  };
+  expect(manifest.shortcuts.map(({ name, url }) => [name, url])).toEqual([
+    ["New page", "/new"],
+    ["Tasks", "/tasks"],
+  ]);
+  expect(manifest.share_target).toMatchObject({ action: "/share", method: "POST" });
+
+  await setUpAdmin(page);
+  const title = page.getByRole("textbox", { name: "Title" });
+
+  // The shortcut New page: a page, open in its place.
+  await page.goto("/new");
+  await expect(page).toHaveURL(/\/spaces\/[^/]+\/pages\/[^/]+$/);
+  await title.fill("Garden");
+
+  // A share, posted as Android's Chrome posts it, which the service worker passes on.
+  await page.evaluate("navigator.serviceWorker.ready.then(() => true)");
+  await page.reload();
+  await page.evaluate(`(() => {
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = "/share";
+    for (const [name, value] of [["title", "Plums"], ["text", "Ripe in August"], ["url", "https://example.com/plums"]]) {
+      const input = document.createElement("input");
+      input.name = name;
+      input.value = value;
+      form.append(input);
+    }
+    document.body.append(form);
+    form.submit();
+  })()`);
+  const picker = page.getByRole("dialog", { name: "Where does it go?" });
+  await expect(picker).toBeVisible();
+  await picker.getByRole("option", { name: "Garden" }).click();
+  await expect(title).toHaveValue("Plums");
+  await expect(page.locator(".bn-editor")).toContainText("Ripe in August");
+  await expect(page.locator(".bn-editor a[href='https://example.com/plums']")).toBeVisible();
+  const tree = page.getByRole("tree", { name: "Pages" });
+  await tree.getByRole("button", { name: "Show subpages" }).click();
+  await expect(tree.locator("[data-depth='1']")).toHaveText("Plums");
+});
