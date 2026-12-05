@@ -6,6 +6,7 @@ import { language, t } from "../../i18n";
 import { desktopRemindersOn, setDesktopRemindersOn } from "../../reminders/desktopReminders";
 import { disablePush, enablePush, type PushState, pushState } from "../../reminders/push";
 import { changeAccountSettings, loadAccountSettings } from "../../store/accountSettings";
+import { personalSpace } from "../../store/favorites";
 import { loadServerConfig } from "../../store/serverConfig";
 import { useLocalQuery, useStore } from "../../store/useStore";
 import { SettingsSection } from "./SettingsSection";
@@ -29,12 +30,15 @@ function EmailReminders() {
   const session = useSession();
   const config = useLocalQuery(loadServerConfig, []);
   const settings = useLocalQuery(loadAccountSettings, []);
+  // Where the settings go, which the first sync tells: until then, a change would go nowhere.
+  const personal = useLocalQuery(personalSpace, []);
   if (!config?.mail || config.reminders === null || !settings) return null;
   return (
     <Switch
       label={t("reminders.email")}
       description={t("reminders.emailText", { email: session?.user.email ?? "" })}
       checked={settings.emailReminders}
+      disabled={!personal}
       onChange={(event) => void changeAccountSettings(store, { emailReminders: event.currentTarget.checked, language })}
     />
   );
