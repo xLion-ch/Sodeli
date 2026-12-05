@@ -6,6 +6,7 @@ import {
   linkingPages,
   listPages,
   movePage,
+  movePageToEnd,
   type Page,
   purgePage,
   type PageNode,
@@ -64,6 +65,25 @@ describe("pages", () => {
     await renamePage(store, SPACE, a1, "A1");
 
     expect(await tree()).toEqual([["A", ["A1"]], "B"]);
+  });
+
+  it("moves a page to the end of another's subpages, or of the top, but never into itself", async () => {
+    store = await LocalStore.openNamed(NAME);
+    const ids: Record<string, string> = {};
+    for (const title of ["A", "B", "C"]) {
+      ids[title] = await createPage(store, SPACE, null);
+      await renamePage(store, SPACE, ids[title], title);
+    }
+    const b1 = await createPage(store, SPACE, ids.B!);
+    await renamePage(store, SPACE, b1, "B1");
+    await movePageToEnd(store, SPACE, ids.A!, ids.B!);
+    expect(await tree()).toEqual([["B", ["B1", "A"]], "C"]);
+
+    await movePageToEnd(store, SPACE, ids.B!, b1);
+    expect(await tree()).toEqual([["B", ["B1", "A"]], "C"]);
+
+    await movePageToEnd(store, SPACE, ids.A!, null);
+    expect(await tree()).toEqual([["B", ["B1"]], "C", "A"]);
   });
 
   it("moves pages between siblings and under others, but never into themselves", async () => {

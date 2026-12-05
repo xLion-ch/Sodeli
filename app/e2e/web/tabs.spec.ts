@@ -73,6 +73,28 @@ test("moves a tab by dragging it, and keeps the order", async ({ page }) => {
   await expect(tabs(page)).toHaveText(["Garden", "Travel", "Recipes"]);
 });
 
+test("moves a tab left and right from its menu, where dragging doesn't work", async ({ page }) => {
+  await setUpAdmin(page);
+  await newPage(page, "Recipes");
+  await page.getByRole("button", { name: "New tab" }).click();
+  await newPage(page, "Travel");
+  await page.getByRole("button", { name: "New tab" }).click();
+  await newPage(page, "Garden");
+  const menu = page.locator("[data-context-menu]");
+  const tab = (title: string) => page.locator("[data-tab]").filter({ hasText: title });
+
+  await tab("Recipes").click({ button: "right" });
+  await expect(menu.getByRole("menuitem", { name: "Move left" })).toBeDisabled();
+  await menu.getByRole("menuitem", { name: "Move right" }).click();
+  await expect(tabs(page)).toHaveText(["Travel", "Recipes", "Garden"]);
+
+  await tab("Garden").click({ button: "right" });
+  await expect(menu.getByRole("menuitem", { name: "Move right" })).toBeDisabled();
+  await menu.getByRole("menuitem", { name: "Move left" }).click();
+  await expect(tabs(page)).toHaveText(["Travel", "Garden", "Recipes"]);
+  await expect(tab("Garden").getByRole("tab")).toHaveAttribute("aria-selected", "true");
+});
+
 test("shows a tab where it was scrolled to as it was left", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 700 });
   await setUpAdmin(page);

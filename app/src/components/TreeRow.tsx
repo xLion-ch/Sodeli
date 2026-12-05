@@ -6,6 +6,7 @@ import {
   IconChevronRight,
   IconDots,
   IconExternalLink,
+  IconFolderSymlink,
   IconPencil,
   IconPlus,
   IconStar,
@@ -17,10 +18,11 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type DragEvent, useContext, useRef, useState } from "react";
 import { t } from "../i18n";
 import { setFavorite } from "../store/favorites";
-import { isWithin, PAGE_TITLE_MAX, type PageNode, renamePage, trashPage } from "../store/pages";
+import { isWithin, movePageToEnd, PAGE_TITLE_MAX, type PageNode, renamePage, trashPage } from "../store/pages";
 import { useStore } from "../store/useStore";
 import { ContextMenu } from "./ContextMenu";
 import { PageIcon } from "./PageIcon";
+import { PagePicker } from "./PagePicker";
 import { pageTitle } from "./pageTitle";
 import { type Drop, type RowRef, sameRow, type TreeContext } from "./pageTrees";
 import { OpenInTab } from "./useTabs";
@@ -50,7 +52,8 @@ export function TreeHeading({ label, open, onToggle }: { label: string; open: bo
 /**
  * A page in a tree of the sidebar, with its subpages below it while it's expanded: open it with a click, and, where
  * its space may be changed, create subpages in it, rename it, move it by dragging (onto the upper or lower edge of a
- * row to go before or after it, onto its middle to go inside), and move it into the trash. Anyone stars it.
+ * row to go before or after it, onto its middle to go inside) or with Move to… and a page picker, where dragging
+ * doesn't work, and move it into the trash. Anyone stars it.
  */
 export function TreeRow({
   node,
@@ -68,6 +71,7 @@ export function TreeRow({
   const navigate = useNavigate();
   const openInTab = useContext(OpenInTab);
   const [renaming, setRenaming] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [hovered, setHovered] = useState(false);
   const row: RowRef = { space: node.space, id: node.id, favorite };
   const editable = context.editable(node.space);
@@ -144,6 +148,9 @@ export function TreeRow({
         <>
           <Menu.Item leftSection={<IconPencil size={16} />} onClick={() => setRenaming(true)}>
             {t("pages.rename")}
+          </Menu.Item>
+          <Menu.Item leftSection={<IconFolderSymlink size={16} />} onClick={() => setMoving(true)}>
+            {t("pages.moveTo")}
           </Menu.Item>
           <Menu.Divider />
           <Menu.Item color="red" leftSection={<IconTrash size={16} />} onClick={() => void trash()}>
@@ -282,6 +289,20 @@ export function TreeRow({
           )}
         </Group>
       </ContextMenu>
+      {editable && (
+        <PagePicker
+          opened={moving}
+          title={t("pages.moveToTitle", { title: pageTitle(node) })}
+          spaces={[node.space]}
+          // Not into itself, nor below it.
+          exclude={(space, id) => isWithin(context.pages(space) ?? [], id, node.id)}
+          onPick={({ parent }) => {
+            if (parent) context.toggle({ space: node.space, id: parent }, true);
+            void movePageToEnd(store, node.space, node.id, parent);
+          }}
+          onClose={() => setMoving(false)}
+        />
+      )}
       {open && node.children.length > 0 && (
         <div role="group">
           {node.children.map((child) => (

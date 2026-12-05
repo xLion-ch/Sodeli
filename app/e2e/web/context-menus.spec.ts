@@ -36,3 +36,44 @@ test("opens the same actions as the dots by a right-click: pages, tabs and datab
   await menu.getByRole("menuitem", { name: "Open as a page" }).click();
   await expect(title).toHaveValue("Carrots");
 });
+
+test("moves a page with Move to…, picking where it goes, from the tree and the favourites", async ({ page }) => {
+  await setUpAdmin(page);
+  const title = page.getByRole("textbox", { name: "Title" });
+  for (const name of ["Garden", "Kitchen", "Recipes"]) {
+    const before = page.url();
+    await page.getByRole("button", { name: "New page" }).click();
+    await expect(page).not.toHaveURL(before);
+    await title.fill(name);
+  }
+  const menu = page.locator("[data-context-menu]");
+  const tree = page.getByRole("tree", { name: "Pages" });
+  const row = (name: string) => tree.locator("[data-page][data-depth]").filter({ hasText: name });
+  const picker = page.getByRole("dialog", { name: /^Move/ });
+
+  // Into another page, found by typing, which expands to show it.
+  await row("Recipes").click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "Move to…" }).click();
+  await expect(picker.getByRole("option", { name: "Recipes" })).toHaveCount(0);
+  await picker.getByRole("textbox", { name: "Find a page" }).fill("kit");
+  await expect(picker.getByRole("option")).toHaveText(["Top level", "Kitchen"]);
+  await picker.getByRole("option", { name: "Kitchen" }).click();
+  await expect(picker).toBeHidden();
+  await expect(row("Recipes")).toHaveAttribute("data-depth", "1");
+
+  // Not into itself or below it: Kitchen's own subpage isn't offered.
+  await row("Kitchen").click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "Move to…" }).click();
+  await expect(picker.getByRole("option")).toHaveText(["Top level", "Garden"]);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(row("Kitchen")).toHaveAttribute("data-depth", "1");
+
+  // From the favourites, back to the top.
+  await page.getByRole("link", { name: "Recipes" }).click();
+  await page.getByRole("button", { name: "Add to favourites" }).click();
+  await page.locator("[data-favorite][data-depth]").filter({ hasText: "Recipes" }).click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "Move to…" }).click();
+  await picker.getByRole("option", { name: "Top level" }).click();
+  await expect(row("Recipes")).toHaveAttribute("data-depth", "0");
+});

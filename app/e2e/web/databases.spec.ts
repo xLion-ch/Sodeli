@@ -858,3 +858,27 @@ test("colours a table's rows by conditions, dates counted from today, and filter
   await page.getByRole("option", { name: "Tomorrow", exact: true }).click();
   await expect(page.locator("[data-database-table] tbody tr")).toHaveCount(0);
 });
+
+test("moves a card to another column of a board from its menu, where dragging doesn't work", async ({ page }) => {
+  await setUpAdmin(page);
+  await newDatabase(page, "Garden");
+  await addProperty(page, "Status", "Select");
+  await addRow(page, "Plant tulips");
+  const table = page.locator("[data-database-table] tbody tr");
+  await table.first().getByRole("button", { name: "Status" }).click();
+  await page.getByRole("textbox", { name: "Find or create an option" }).fill("Doing");
+  await page.keyboard.press("Enter");
+  await page.getByRole("textbox", { name: "Find or create an option" }).press("Escape");
+
+  await page.getByRole("button", { name: "Add a view" }).click();
+  await page.getByRole("menuitem", { name: "Board" }).click();
+  const doing = page.locator('[data-lane="Doing"]');
+  const none = page.locator('[data-lane="No Status"]');
+  await expect(doing.locator("[data-card]")).toHaveCount(1);
+  await doing.locator('[data-card="Plant tulips"]').click({ button: "right", position: { x: 4, y: 4 } });
+  const menu = page.locator("[data-context-menu]");
+  await expect(menu.getByRole("menuitem", { name: "Doing" })).toHaveCount(0);
+  await menu.getByRole("menuitem", { name: "No Status" }).click();
+  await expect(none.locator("[data-card]")).toHaveCount(1);
+  await expect(doing.locator("[data-card]")).toHaveCount(0);
+});

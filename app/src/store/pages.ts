@@ -183,6 +183,23 @@ export async function movePage(
   await store.write(space, id, "page", { parent, position });
 }
 
+/** Moves a page to the end of `parent`'s subpages (null: the top of the space), with movePage's refusals. */
+export async function movePageToEnd(
+  store: LocalStore,
+  space: string,
+  id: string,
+  parent: string | null,
+): Promise<void> {
+  const pages = await listPages(store, space);
+  if (parent !== null && isWithin(pages, parent, id)) return;
+  if (parent !== null && pages.find((page) => page.id === parent)?.kind === "database") return;
+  const position = endOf(
+    pages.filter((page) => page.id !== id),
+    parent,
+  );
+  await store.write(space, id, "page", { parent, position });
+}
+
 /** Moves a page, with its subpages, into the trash. */
 export async function trashPage(store: LocalStore, space: string, id: string): Promise<void> {
   await store.write(space, id, "page", { deleted: true, deletedAt: store.now() });

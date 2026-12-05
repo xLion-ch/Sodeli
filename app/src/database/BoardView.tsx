@@ -1,4 +1,4 @@
-import { Badge, Box, Button, Group, Paper, ScrollArea, Stack, Text, UnstyledButton } from "@mantine/core";
+import { Badge, Box, Button, Group, Menu, Paper, ScrollArea, Stack, Text, UnstyledButton } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { usePageRoute } from "../store/viewing";
@@ -27,7 +27,8 @@ import { inField, shownValues, useFocusHold, useValueDrag } from "./useValueDrag
  * Rows as cards in columns, one per option of a select (and one for none): dragging a card to another column sets
  * its option, and onto another card puts it before that one, where the view isn't sorted. A card's value dragged
  * onto another moves its column, and a column dragged by its name moves among the others: the select's options do.
- * A card's values are edited in place, a checkbox shown even unticked.
+ * A card's values are edited in place, a checkbox shown even unticked. Its menu moves it to another column too, where
+ * dragging doesn't work.
  */
 export function BoardView({
   data,
@@ -159,6 +160,9 @@ export function BoardView({
                     dragged.current = row.id;
                   }}
                   onDrop={() => void drop(lane.id, row)}
+                  // Where dragging doesn't work: from its menu, to the end of another column.
+                  moves={lanes.filter((other) => other.id !== lane.id)}
+                  onMove={(to) => void setCell(store, row.space, row.id, property.id, to === "" ? null : to)}
                 />
               ))}
               {editable && (
@@ -190,6 +194,8 @@ function Card({
   hold,
   onDragStart,
   onDrop,
+  moves,
+  onMove,
 }: {
   data: DatabaseData;
   row: Row;
@@ -199,6 +205,9 @@ function Card({
   hold: ReturnType<typeof useFocusHold>;
   onDragStart: () => void;
   onDrop: () => void;
+  /** The other columns, which the card's menu moves it to. */
+  moves: { id: string; name: string; color: string }[];
+  onMove: (lane: string) => void;
 }) {
   const navigate = useNavigate();
   const pageRoute = usePageRoute();
@@ -206,7 +215,26 @@ function Card({
   // Pressed in a value's field, the card doesn't drag: its text is selected.
   const [typing, setTyping] = useState(false);
   return (
-    <ContextMenu items={<RowMenuItems row={row} editable={editable} />}>
+    <ContextMenu
+      items={
+        <RowMenuItems row={row} editable={editable}>
+          {editable && moves.length > 0 && (
+            <>
+              <Menu.Label>{t("database.moveToColumn")}</Menu.Label>
+              {moves.map((lane) => (
+                <Menu.Item
+                  key={lane.id}
+                  leftSection={<Box w={10} h={10} bg={`${lane.color}.5`} style={{ borderRadius: "50%" }} />}
+                  onClick={() => onMove(lane.id)}
+                >
+                  {lane.name || t("database.unnamed")}
+                </Menu.Item>
+              ))}
+            </>
+          )}
+        </RowMenuItems>
+      }
+    >
       <Paper
         withBorder
         p="xs"

@@ -1,5 +1,15 @@
 import { ActionIcon, CloseButton, Group, Menu, ScrollArea, Text, Tooltip, UnstyledButton } from "@mantine/core";
-import { IconCheckbox, IconHome, IconPhoto, IconPlus, IconSettings, IconSquareX, IconX } from "@tabler/icons-react";
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconCheckbox,
+  IconHome,
+  IconPhoto,
+  IconPlus,
+  IconSettings,
+  IconSquareX,
+  IconX,
+} from "@tabler/icons-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { localFile } from "../store/files";
@@ -29,7 +39,7 @@ export function TabBar({ tabs }: { tabs: ReturnType<typeof useTabs> }) {
     <Group gap={4} wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
       <ScrollArea type="never" style={{ minWidth: 0 }}>
         <Group gap={4} wrap="nowrap" role="tablist" aria-label={t("tabs.label")}>
-          {state.tabs.map((tab) => (
+          {state.tabs.map((tab, index) => (
             <TabButton
               key={tab.id}
               tab={tab}
@@ -41,6 +51,9 @@ export function TabBar({ tabs }: { tabs: ReturnType<typeof useTabs> }) {
                 show(tab.id);
                 for (const other of state.tabs) if (other.id !== tab.id) close(other.id);
               }}
+              // Where dragging doesn't work: from the menu, a place at a time.
+              onMoveLeft={index > 0 ? () => move(tab.id, index - 1) : undefined}
+              onMoveRight={index < state.tabs.length - 1 ? () => move(tab.id, index + 1) : undefined}
               drop={drop?.id === tab.id && dragged !== tab.id ? drop.side : null}
               onDragStart={() => setDragged(tab.id)}
               onDragOver={(side) => {
@@ -71,6 +84,8 @@ function TabButton({
   onShow,
   onClose,
   onCloseOthers,
+  onMoveLeft,
+  onMoveRight,
   drop,
   onDragStart,
   onDragOver,
@@ -83,6 +98,8 @@ function TabButton({
   onShow: () => void;
   onClose: () => void;
   onCloseOthers: () => void;
+  onMoveLeft?: () => void;
+  onMoveRight?: () => void;
   /** Where a tab dragged over this one would land. */
   drop: "before" | "after" | null;
   onDragStart: () => void;
@@ -106,6 +123,13 @@ function TabButton({
             </Menu.Item>
             <Menu.Item leftSection={<IconSquareX size={16} />} onClick={onCloseOthers}>
               {t("tabs.closeOthers")}
+            </Menu.Item>
+            <Menu.Divider />
+            <Menu.Item leftSection={<IconArrowLeft size={16} />} disabled={!onMoveLeft} onClick={onMoveLeft}>
+              {t("tabs.moveLeft")}
+            </Menu.Item>
+            <Menu.Item leftSection={<IconArrowRight size={16} />} disabled={!onMoveRight} onClick={onMoveRight}>
+              {t("tabs.moveRight")}
             </Menu.Item>
           </>
         )

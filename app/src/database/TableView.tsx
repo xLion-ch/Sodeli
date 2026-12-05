@@ -2,7 +2,7 @@ import { ActionIcon, Button, Group, Menu, Popover, Table, Text, Tooltip, Unstyle
 import { IconDots, IconExternalLink, IconFileText, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { usePageRoute } from "../store/viewing";
-import { type KeyboardEvent, useContext, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { ContextMenu } from "../components/ContextMenu";
 import { OpenInTab } from "../components/useTabs";
 import { matches } from "../shortcuts/keys";
@@ -399,7 +399,7 @@ export function RowMenu({ row, editable }: { row: Row; editable: boolean }) {
 }
 
 /** A row's actions, in its menu and its right-click menu: open it, in a tab of its own too, move it into the trash. */
-export function RowMenuItems({ row, editable }: { row: Row; editable: boolean }) {
+export function RowMenuItems({ row, editable, children }: { row: Row; editable: boolean; children?: ReactNode }) {
   const store = useStore();
   const navigate = useNavigate();
   const pageRoute = usePageRoute();
@@ -418,6 +418,7 @@ export function RowMenuItems({ row, editable }: { row: Row; editable: boolean })
           {t("tabs.openInTab")}
         </Menu.Item>
       )}
+      {children}
       {editable && (
         <Menu.Item
           color="red"
