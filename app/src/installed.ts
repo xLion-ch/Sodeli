@@ -11,6 +11,15 @@ export const installed =
     (navigator as Navigator & { standalone?: boolean }).standalone === true);
 
 /**
+ * The installed web app on iOS or iPadOS, whose WebKit goes back and forward in the browser's history by a swipe from
+ * an edge, which the page can't reliably prevent.
+ */
+export const installedIos =
+  installed &&
+  typeof navigator !== "undefined" &&
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+/**
  * Whether the device is a phone: the screen's shorter side is under 600 px. Phones are at most about 440 px, the
  * smallest iPad 744 px. The screen's size, unlike the window's, doesn't change with rotation, Split View or a narrow
  * window, and unlike the pointer or the user agent it tells an iPad from a phone. What's for phones only depends on

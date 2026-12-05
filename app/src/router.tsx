@@ -1,7 +1,17 @@
-import { createRootRoute, createRoute, createRouter, isRedirect, Outlet, redirect } from "@tanstack/react-router";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  isRedirect,
+  Outlet,
+  redirect,
+  type RouterHistory,
+} from "@tanstack/react-router";
 import { api, ApiError } from "./api/client";
 import { getSession } from "./auth/session";
 import { desktop, needsServer } from "./desktop";
+import { installedIos } from "./installed";
 import { DesktopLogin } from "./screens/DesktopLogin";
 import { ForgotPassword } from "./screens/ForgotPassword";
 import { NewPageScreen, ShareScreen } from "./screens/Capture";
@@ -230,7 +240,20 @@ const routeTree = rootRoute.addChildren([
   sharedRoute.addChildren([sharedIndexRoute, sharedPageRoute]),
 ]);
 
-export const router = createRouter({ routeTree });
+/**
+ * The installed web app on iOS keeps its history in memory and only replaces the browser's entry, so that the browser
+ * has no page before or after the one shown: WebKit's own swipes from the edges then have nowhere to go, and the app's
+ * (useEdgeSwipe) are the only ones. The address still follows, so a reload opens the same page.
+ */
+function appHistory(): RouterHistory | undefined {
+  if (!installedIos) return undefined;
+  const { pathname, search, hash } = window.location;
+  const history = createMemoryHistory({ initialEntries: [pathname + search + hash] });
+  history.subscribe(({ location }) => window.history.replaceState(null, "", location.href));
+  return history;
+}
+
+export const router = createRouter({ routeTree, history: appHistory() });
 
 declare module "@tanstack/react-router" {
   interface Register {
