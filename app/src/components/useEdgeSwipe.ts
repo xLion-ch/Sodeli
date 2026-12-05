@@ -7,10 +7,11 @@ const EDGE = 30;
 const DISTANCE = 50;
 /**
  * Where iOS's own swipes go back and forward a page in an installed web app: a touch that starts this close to either
- * edge is the app's alone (preventDefault), and a tap there is clicked by hand, since preventing the touch prevents its
- * click.
+ * edge is the app's alone (preventDefault, as it starts and as it moves), and a tap there is clicked by hand, since
+ * preventing the touch prevents its click. As wide as the app's own edge, so that no swipe the app takes is the
+ * system's too.
  */
-const SYSTEM_EDGE = 20;
+const SYSTEM_EDGE = EDGE;
 /** How far a finger may move and still tap. */
 const TAP = 10;
 
@@ -63,6 +64,13 @@ export function useEdgeSwipe(enabled: boolean, opened: boolean, onOpen: () => vo
       if (taken) event.preventDefault();
       start = { x, y: touch.clientY, left: x <= EDGE, right: x >= width - EDGE, taken };
     };
+    // WebKit may still start its own swipe once the finger moves, unless that's prevented too.
+    const onMove = (event: TouchEvent) => {
+      if (start?.taken && event.cancelable) event.preventDefault();
+    };
+    const onCancel = () => {
+      start = null;
+    };
     const onEnd = (event: TouchEvent) => {
       const touch = event.changedTouches[0];
       if (!start || !touch) return;
@@ -90,9 +98,13 @@ export function useEdgeSwipe(enabled: boolean, opened: boolean, onOpen: () => vo
       else if (from.right && outline && !outline.opened) outline.open();
     };
     document.addEventListener("touchstart", onStart, { passive: false });
+    document.addEventListener("touchmove", onMove, { passive: false });
     document.addEventListener("touchend", onEnd, { passive: true });
+    document.addEventListener("touchcancel", onCancel, { passive: true });
     return () => {
       document.removeEventListener("touchstart", onStart);
+      document.removeEventListener("touchmove", onMove);
+      document.removeEventListener("touchcancel", onCancel);
       document.removeEventListener("touchend", onEnd);
     };
   }, [enabled, opened, onOpen, onClose]);

@@ -55,18 +55,23 @@ test("in the installed web app, a swipe from the left edge opens the sidebar, an
   await swipe(page, { x: 250, y: 400 }, { x: 40, y: 405 });
   await expect(sync).not.toBeInViewport();
 
-  // A touch at the very edge is the app's, so that iOS doesn't also go back a page; one further in isn't.
+  // A touch near the edge is the app's, as it starts and as it moves, so that iOS doesn't also go back a page: as far
+  // in as the app's own swipe starts. One further in isn't.
   const prevented = (x: number) =>
     page.evaluate(`(() => {
       const touch = new Touch({ identifier: 1, target: document.body, clientX: ${x}, clientY: 400 });
-      const event = new TouchEvent("touchstart", { touches: [touch], changedTouches: [touch], cancelable: true, bubbles: true });
-      document.body.dispatchEvent(event);
-      document.body.dispatchEvent(new TouchEvent("touchend", { changedTouches: [touch], bubbles: true }));
-      return event.defaultPrevented;
+      const moved = new Touch({ identifier: 1, target: document.body, clientX: ${x} + 5, clientY: 400 });
+      const start = new TouchEvent("touchstart", { touches: [touch], changedTouches: [touch], cancelable: true, bubbles: true });
+      const move = new TouchEvent("touchmove", { touches: [moved], changedTouches: [moved], cancelable: true, bubbles: true });
+      document.body.dispatchEvent(start);
+      document.body.dispatchEvent(move);
+      document.body.dispatchEvent(new TouchEvent("touchend", { changedTouches: [moved], bubbles: true }));
+      return [start.defaultPrevented, move.defaultPrevented];
     })()`);
-  expect(await prevented(5)).toBe(true);
-  expect(await prevented(100)).toBe(false);
-  expect(await prevented(385)).toBe(true);
+  expect(await prevented(5)).toEqual([true, true]);
+  expect(await prevented(25)).toEqual([true, true]);
+  expect(await prevented(100)).toEqual([false, false]);
+  expect(await prevented(365)).toEqual([true, true]);
 
   // A tap there still clicks what's under it: the burger, which opens the sidebar.
   const burger = page.getByRole("button", { name: "Show or hide the sidebar" });
@@ -415,6 +420,17 @@ test("the installed web app on a phone has a bar at the foot and the page's back
   const header = page.locator("[data-header-slot]");
   const title = page.getByRole("textbox", { name: "Title" });
   await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(52);
+
+  // The sidebar has neither Search nor Tasks, which the bar has, and covers the bar while it's open.
+  await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
+  const navbar = page.locator(".mantine-AppShell-navbar");
+  await expect(navbar.locator("[data-sync]")).toBeInViewport();
+  await expect(navbar.getByRole("button", { name: "Search" })).toHaveCount(0);
+  await expect(navbar.getByRole("link", { name: "Tasks" })).toHaveCount(0);
+  await expect(bar).not.toBeInViewport();
+  await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
   await expect(bar).toBeInViewport({ ratio: 1 });
 
   // A new page, whose title the header shows.

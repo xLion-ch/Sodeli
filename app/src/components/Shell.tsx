@@ -85,7 +85,8 @@ export function Shell({ session, children }: { session: Session; children: React
       <AppShell
         header={shellSafeArea.header}
         navbar={{ width: 280, breakpoint: "sm", collapsed: { mobile: !opened, desktop: hidden } }}
-        footer={phoneApp ? { height: plusSafeArea(rem(56), "bottom") } : undefined}
+        // AppShell adds the Home indicator's safe area to the bar itself. It slides away while the sidebar is open.
+        footer={phoneApp ? { height: rem(50), collapsed: opened } : undefined}
         padding="md"
       >
         <AppShell.Header style={shellSafeArea.headerStyle}>
@@ -117,17 +118,20 @@ export function Shell({ session, children }: { session: Session; children: React
           </AppShell.Section>
           <AppShell.Section mt="xs">
             <SpaceSwitcher />
-            <Search />
-            <NavLink
-              renderRoot={(props) => <Link to="/tasks" {...props} />}
-              label={t("tasks.title")}
-              leftSection={<IconCheckbox size={16} stroke={1.5} />}
-              rightSection={<DueCount />}
-              active={pathname === "/tasks"}
-              variant="light"
-              py={6}
-              style={{ borderRadius: "var(--mantine-radius-sm)" }}
-            />
+            {/* On a phone's installed web app, the bar at the foot has Search and Tasks. */}
+            <Search withLink={!phoneApp} />
+            {!phoneApp && (
+              <NavLink
+                renderRoot={(props) => <Link to="/tasks" {...props} />}
+                label={t("tasks.title")}
+                leftSection={<IconCheckbox size={16} stroke={1.5} />}
+                rightSection={<DueCount />}
+                active={pathname === "/tasks"}
+                variant="light"
+                py={6}
+                style={{ borderRadius: "var(--mantine-radius-sm)" }}
+              />
+            )}
           </AppShell.Section>
           <AppShell.Section grow component={ScrollArea} mt="md">
             <Favorites />
@@ -142,10 +146,13 @@ export function Shell({ session, children }: { session: Session; children: React
         <AppShell.Main
           style={
             phoneApp
-              ? // Above the bar at the foot, which keeps out of the Home indicator itself.
+              ? // Above the bar at the foot and the Home indicator below it.
                 {
                   ...shellSafeArea.mainStyle,
-                  paddingBottom: "calc(var(--app-shell-footer-offset, 0rem) + var(--app-shell-padding))",
+                  paddingBottom: plusSafeArea(
+                    "var(--app-shell-footer-offset, 0rem) + var(--app-shell-padding)",
+                    "bottom",
+                  ),
                 }
               : shellSafeArea.mainStyle
           }
@@ -154,7 +161,14 @@ export function Shell({ session, children }: { session: Session; children: React
         </AppShell.Main>
         {phoneApp && (
           <AppShell.Footer
-            style={{ paddingBottom: safeArea.bottom, paddingLeft: safeArea.left, paddingRight: safeArea.right }}
+            style={{
+              paddingLeft: safeArea.left,
+              paddingRight: safeArea.right,
+              // AppShell slides it down by its height only, which would leave the Home indicator's part in sight.
+              transform: opened ? "translateY(100%)" : undefined,
+              transition: "transform 150ms ease",
+            }}
+            inert={opened}
           >
             <BottomNav />
           </AppShell.Footer>

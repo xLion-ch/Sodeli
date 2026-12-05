@@ -22,9 +22,10 @@ import { SearchInput } from "./SearchInput";
  * Search, in the sidebar and with Mod+K (Cmd+K on Apple's systems, Ctrl+K elsewhere): the pages of every space on
  * this device whose title or text has every word typed, found in the local store, so it works offline. Arrows choose a
  * result, Enter opens it. Home has the same search on the page itself (SearchPanel, `inline`), where Mod+K goes to its
- * field instead.
+ * field instead. Without `withLink`, as on a phone's installed web app, whose bar at the foot opens it (BottomNav), only
+ * the dialog.
  */
-export function Search() {
+export function Search({ withLink = true }: { withLink?: boolean }) {
   const [opened, { open, close }] = useDisclosure();
   useShortcut("search", open);
   useEffect(() => {
@@ -34,19 +35,21 @@ export function Search() {
 
   return (
     <>
-      <NavLink
-        component="button"
-        label={t("search.title")}
-        leftSection={<IconSearch size={16} stroke={1.5} />}
-        rightSection={
-          <Kbd size="xs" visibleFrom="sm">
-            {format("Mod+K", apple)}
-          </Kbd>
-        }
-        onClick={open}
-        py={6}
-        style={{ borderRadius: "var(--mantine-radius-sm)" }}
-      />
+      {withLink && (
+        <NavLink
+          component="button"
+          label={t("search.title")}
+          leftSection={<IconSearch size={16} stroke={1.5} />}
+          rightSection={
+            <Kbd size="xs" visibleFrom="sm">
+              {format("Mod+K", apple)}
+            </Kbd>
+          }
+          onClick={open}
+          py={6}
+          style={{ borderRadius: "var(--mantine-radius-sm)" }}
+        />
+      )}
       {/* On a phone, full screen, with a heading whose arrow closes it (theme.ts). */}
       <Modal
         opened={opened}
