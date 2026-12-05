@@ -10,7 +10,7 @@ import { deriveKeys, isSealed, makeCheck, newSalt } from "./cipher";
 import { isSealedSnapshot } from "./files";
 import { generateKey } from "./key";
 import { forgetKey, keepKey, loadKeys, readKey, takeKey } from "./keyStore";
-import { loadRewrites, type RewriteContext, runRewrites, startRewrite } from "./rewrite";
+import { loadRewrites, type RewriteContext, runRewrites, shareStrayPages, startRewrite, strayPages } from "./rewrite";
 
 /**
  * Encryption end to end against the fake server: what leaves a device is sealed, what arrives is
@@ -276,6 +276,58 @@ describe("encryption", () => {
     expect(isSealed(again.find((record) => record.id === "sub")?.fields.title)).toBe(true);
     expect(isSealed(server.files.get(`personal/${file}`)?.name)).toBe(true);
     expect(server.log).toEqual([]);
+  });
+
+  it("shares a row made sealed by a device that didn't know its database had become a calendar's", async () => {
+    const key = await turnOn();
+    await a.write("personal", "db", "page", { title: "Tasks", parent: null, position: "V" });
+    await sync(a);
+    await takeKey(b, key, server.encryption.salt!, server.encryption.check!);
+    await sync(b);
+
+    // a shows the database as a calendar; b, not knowing yet, adds a row to it, with a block: both sealed.
+    await startRewrite(context(a), { kind: "share-page", space: "personal", page: "db" });
+    await a.write("personal", "cal", "calendar", { database: "db", name: "Tasks", position: "V" });
+    await sync(a);
+    await b.write("personal", "row", "page", { title: "Project A3", parent: "db", position: "V" });
+    await b.write("personal", "note", "block", { page: "row", parent: null, position: "V", content: "Slides" });
+    await push(b, server);
+    const fields = async (id: string) =>
+      (await server.records("personal", null)).records.find((record) => record.id === id)?.fields;
+    expect(isSealed((await fields("row"))?.title)).toBe(true);
+
+    // Once b pulls the database plain, it shares the row, with its block; then nothing's left.
+    await sync(b);
+    expect(strayPages(await b.all("personal"))).toEqual(["row"]);
+    await shareStrayPages(context(b));
+    expect(await fields("row")).toMatchObject({ title: "Project A3", plain: true });
+    expect(await fields("note")).toMatchObject({ content: "Slides" });
+    expect(strayPages(await b.all("personal"))).toEqual([]);
+    await sync(a);
+    expect(strayPages(await a.all("personal"))).toEqual([]);
+    await shareStrayPages(context(a));
+    expect(await loadRewrites(a)).toEqual([]);
+  });
+
+  it("leaves a page sealed under a sealed one, and one in a link's plain subtree, as they are", () => {
+    const page = (id: string, parent: string | null, plain?: boolean, purged?: boolean) => ({
+      space: "personal",
+      id,
+      type: "page",
+      fields: { parent, ...(plain === undefined ? {} : { plain }), ...(purged ? { purged } : {}) },
+      stamps: {},
+    });
+    expect(
+      strayPages([
+        page("top", null),
+        page("sub", "top"),
+        page("shared", "top", true),
+        page("shared-sub", "shared", true),
+        page("left", "shared"),
+        page("under-left", "left"),
+        page("purged", "shared", undefined, true),
+      ]),
+    ).toEqual(["left"]);
   });
 
   it("turns off, everything in plaintext again, and forgets the key", async () => {

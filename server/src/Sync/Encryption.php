@@ -100,7 +100,7 @@ final readonly class Encryption
             return false;
         }
         if ($page === null) {
-            return self::truthy($fields['plain'] ?? null);
+            return self::isPlainValue($fields['plain'] ?? null);
         }
         if (!is_string($page)) {
             return false;
@@ -109,7 +109,7 @@ final readonly class Encryption
             $records += $this->load($spaceId, [$page]);
         }
 
-        return ($records[$page]['type'] ?? null) === 'page' && self::truthy($records[$page]['fields']['plain'] ?? null);
+        return ($records[$page]['type'] ?? null) === 'page' && self::isPlainValue($records[$page]['fields']['plain'] ?? null);
     }
 
     /**
@@ -168,7 +168,8 @@ final readonly class Encryption
         return $records;
     }
 
-    private static function truthy(mixed $value): bool
+    /** Whether a page's `plain` says so: true, or, in time, a reason (app/src/store/derived.ts's isPlainValue()). */
+    public static function isPlainValue(mixed $value): bool
     {
         return $value !== null && $value !== false && $value !== '' && $value !== 0;
     }

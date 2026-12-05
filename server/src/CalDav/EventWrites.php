@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Sodeli\CalDav;
 
+use Sodeli\Sync\Encryption;
 use Sodeli\Sync\Position;
 use Sodeli\Sync\Role;
 use Sodeli\Sync\ServerWrites;
@@ -60,6 +61,11 @@ final readonly class EventWrites
         }
         $existing = $record === null ? null : Row::fromFields($rowId, $record['fields']);
         [$set, $blocks] = $this->changes($calendar, $database, $existing ?? new Row($rowId, '', 'V', []), $event, true);
+        // A new row under a plain database is plain too, as a device makes it (app/src/store/derived.ts): readable here,
+        // in an encrypted space, and kept so by the devices that edit it.
+        if ($record === null && Encryption::isPlainValue($this->store->record($calendar->space, $calendar->database)['fields']['plain'] ?? null)) {
+            $set['plain'] = true;
+        }
         if ($record === null || $record['fields']['parent'] !== $calendar->database) {
             $set['parent'] = $calendar->database;
             $last = $database->rows === [] ? null : $database->rows[count($database->rows) - 1]->position;

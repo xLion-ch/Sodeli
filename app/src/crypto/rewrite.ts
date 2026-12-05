@@ -192,6 +192,12 @@ async function runStep(
       // its pages' flags would go behind the properties, views and calendars the server takes only after them.
       const pages = await keptPlainOf(context, job, spaceId, records);
       await writeWhole(store, job, spaceId, shown(records, pages), pages);
+      // A page's own flag before its subpages': half pulled by another device, a sealed subpage under a plain page
+      // would be taken for one left behind (strayPages()), and shared again.
+      if (job.kind === "share-page" || job.kind === "seal-page") {
+        const root = records.filter((record) => record.type === "page" && record.id === job.page);
+        if (progress.after === null) await writeWhole(store, job, spaceId, root, pages);
+      }
       const rest = records.filter((record) => !isIn(record, pages));
       let after = progress.after;
       for (;;) {
@@ -334,6 +340,38 @@ export function subtree(records: StoredRecord[], page: string): Set<string> {
   const pages = new Set([page]);
   for (const id of pages) for (const child of children.get(id) ?? []) pages.add(child);
   return pages;
+}
+
+/**
+ * The pages sealed under a plain one, which a calendar or a link would show but the server can't read: made on a device
+ * that didn't know yet that their parent had become plain. Pages in the trash too, not purged ones. Only the topmost
+ * of each subtree, whose share-page job takes its subpages along: theirs is sealed.
+ */
+export function strayPages(records: StoredRecord[]): string[] {
+  const pages = new Map<string, StoredRecord>();
+  for (const record of records) if (record.type === "page") pages.set(record.id, record);
+  const stray: string[] = [];
+  for (const page of pages.values()) {
+    if (page.fields.purged === true || isPlainValue(page.fields.plain)) continue;
+    const parent = typeof page.fields.parent === "string" ? pages.get(page.fields.parent) : undefined;
+    if (parent && isPlainValue(parent.fields.plain)) stray.push(page.id);
+  }
+  return stray.sort();
+}
+
+/**
+ * Shares the pages left sealed under plain ones in the encrypted spaces this device has the key of (strayPages()),
+ * each with its subpages, once no rewrite waits here: one under way could leave such pages for a moment.
+ */
+export async function shareStrayPages(context: RewriteContext): Promise<void> {
+  const { store } = context;
+  if (isRewriting() || (await loadRewrites(store)).length > 0 || (await loadKeys(store)) === null) return;
+  for (const space of await store.spaces()) {
+    if (space.encrypted !== true) continue;
+    for (const page of strayPages(await store.all(space.id))) {
+      await startRewrite(context, { kind: "share-page", space: space.id, page });
+    }
+  }
 }
 
 /** Pages before everything else, then by id: the order records are rewritten in, and resumed by. */

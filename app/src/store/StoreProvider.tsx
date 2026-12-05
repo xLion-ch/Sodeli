@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { t } from "../i18n";
 import { rewriteContext } from "../components/encryption/useEncryption";
 import { loadKeys } from "../crypto/keyStore";
-import { loadRewrites, runRewrites, startRewrite } from "../crypto/rewrite";
+import { loadRewrites, runRewrites, shareStrayPages, startRewrite } from "../crypto/rewrite";
 import { recoverJournals } from "../editor/pageSync";
 import { apiServer } from "./apiServer";
 import { deleteOtherAccounts } from "./db";
@@ -83,16 +83,21 @@ export function StoreProvider({ userId, children }: { userId: number; children: 
 
 /**
  * Rewrites in the background (crypto/rewrite.ts): one left unfinished goes on as the app opens and after each sync
- * that went through, and a page moved in an encrypted space, out of a plain subtree or into one, is rewritten to
- * match.
+ * that went through, a page moved in an encrypted space, out of a plain subtree or into one, is rewritten to match,
+ * and a page left sealed under a plain one is shared.
  */
 function startRewrites(store: LocalStore, syncer: Syncer): () => void {
   const context = rewriteContext(store, syncer);
   // The keys in memory, for files and versions opened as they arrive (crypto/keyring.ts).
   void loadKeys(store);
+  // Then, with none left, pages left sealed under plain ones are shared (crypto/rewrite.ts's strayPages()).
   const resume = () =>
     void loadRewrites(store).then((rewrites) => {
-      if (rewrites.length > 0) void runRewrites(context).catch(() => {});
+      if (rewrites.length > 0)
+        void runRewrites(context)
+          .then(() => shareStrayPages(context))
+          .catch(() => {});
+      else void shareStrayPages(context).catch(() => {});
     });
   resume();
   let last = syncer.status().kind;

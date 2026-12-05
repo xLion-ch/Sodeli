@@ -26,6 +26,21 @@ final class CalDavWritesTest extends CalDavTestCase
         self::assertSame(412, $this->dav('PUT', $this->calendar() . self::UID . '.ics', self::ics(self::UID, 'Again', 'DTSTART;VALUE=DATE:20261210'), ['If-None-Match' => '*'])->getStatusCode());
     }
 
+    public function testMakesARowPlainUnderAPlainDatabase(): void
+    {
+        $this->dav('PUT', $this->calendar() . 'before.ics', self::ics('before', 'Before', 'DTSTART;VALUE=DATE:20261210'));
+        self::assertArrayNotHasKey('plain', $this->fields('before'));
+        $this->push([['db', 'page', ['plain' => true]], ['r1', 'page', ['deleted' => true]]]);
+
+        $response = $this->dav('PUT', $this->calendar() . self::UID . '.ics', self::ics(self::UID, 'Project A3', 'DTSTART:20261207T160000Z'), ['If-None-Match' => '*']);
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+        self::assertTrue($this->fields(self::UID)['plain']);
+        // A row that was there keeps what it is: the devices make it plain, which can read it.
+        self::assertSame(204, $this->dav('PUT', $this->calendar() . 'r1.ics', self::ics('r1', 'Buy milk', 'DTSTART;VALUE=DATE:20261201'))->getStatusCode());
+        self::assertArrayNotHasKey('plain', $this->fields('r1'));
+    }
+
     public function testTheCalendarsOwnValuesWin(): void
     {
         $this->push([['cal', 'calendar', ['values' => ['status' => 'closed', 'done' => true, 'gone' => 'x']]]]);
