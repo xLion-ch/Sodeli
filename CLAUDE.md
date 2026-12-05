@@ -5,18 +5,19 @@ Pages, notes and databases on the user's own server.
 - `app/`: React 19, TypeScript, Vite, Mantine 9, Tabler Icons, BlockNote. Built into **one self-contained `index.html`**, served by the server and shipped in an Electron desktop app (macOS, Windows, Linux).
 - `server/`: PHP 8.3+, Slim 4, MySQL. Serves that `index.html` at every path and the API at `/api`.
 
-[README.md](README.md) covers setup, servers, accounts, encryption, releases and credits. The desktop app, its CI and releases follow [PDFLion](https://github.com/xLion-ch/PDFLion)'s conventions.
+The desktop app, its CI and releases follow [PDFLion](https://github.com/xLion-ch/PDFLion)'s conventions.
 
 ## Ground rules
 
 - **Never commit** unless asked. Leave changes in the working tree and suggest a commit message.
 - **Never name Claude as a co-author**, in commits or pull requests.
 - When something needs a decision, stop and ask, then add the outcome to Decisions below.
-- **Keep this file short**: only what the code and README don't say, one line per point. Details go in README.
+- **Keep this file short**: only what the code doesn't say, one line per point.
+- **Never reference a Markdown file**, here or in anything else you write: no README, no docs, no other `.md`.
 - Check library APIs against the installed sources (`app/node_modules`, `server/vendor`), never from memory; for Electron, check `@platform` in `electron.d.ts`.
 - Follow each desktop platform's conventions. Code is written on a Mac: report anything Windows- or Linux-specific as unverified.
 - The server runs on a shared webspace: PHP, MySQL, Apache, FTP. No SSH, Node, long-running processes, WebSockets or cron.
-- Every third-party project goes into `app/src/credits.ts` and README's Credits, with link and licence. Nothing GPL or AGPL without a decision.
+- Every third-party project goes into `app/src/credits.ts`, with link and licence. Nothing GPL or AGPL without a decision.
 
 ## Commands
 
@@ -52,12 +53,13 @@ Run the checks of every side you changed before calling work done.
 - Icons: a Tabler icon in a theme colour. No covers.
 - Code blocks: Shiki on its JavaScript engine (no WebAssembly in the CSP), with a fixed set of grammars in the build (`editor/codeBlocks.ts`).
 - Swipes in the installed web app replace the system's back and forward: from the left edge, the sidebar on the home screen or a first-level page, else back in history; from the right edge, the outline.
+- The installed web app on an iPad behaves as the desktop app does: what's for phones is for phones only, a screen whose shorter side is under 600 px. The edge swipes stay below `sm`, iPads included.
 - Outline: a rail of marks at a page's right edge that opens on hover or click, pinned open per device; a drawer on narrow screens. Depth counts levels from the page's shallowest heading.
 - Reminders by hand-written Web Push and by email (PHPMailer), sent when an outside cron calls the server. Calendars by hand-written CalDAV, for any client.
 - Nightly backup: the cron writes the admin's backup as a folder into `var/backup/`, tables only, over several calls from its first after midnight (PHP's time zone); files stay in `var/files/`. A read-only WebDAV at `/backup/`, with a login in `config.php`, shows both as the ZIP's layout, for a NAS to sync.
 - Servers update themselves from GitHub releases signed by the approved release job; every push to `main` waits for approval to become a release.
 - The web app opens from its service worker's copy; a newer build waits for a reload.
-- Accounts, logins, resets, devices, links and the cron work as README's Accounts and logins and The cron describe; change them only by decision.
-- Encryption: optional per account, with a key the server never sees, for spaces no one else is a member of, except pages shared by link and calendars. The format stays; README says what a hostile server can still do.
+- Accounts, logins, resets, devices, links and the cron work as they do now; change them only by decision.
+- Encryption: optional per account, with a key the server never sees, for spaces no one else is a member of, except pages shared by link and calendars. The format stays.
 - Logging out asks first and deletes the account's data from the device; a logout by the server keeps it until the next login. The desktop app deletes it on another server, after asking.
 - Licence: Apache-2.0. BlockNote (MPL-2.0) and PHPMailer (LGPL-2.1) are the only copyleft dependencies.

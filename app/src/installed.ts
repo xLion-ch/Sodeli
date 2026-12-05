@@ -13,8 +13,8 @@ export const installed =
 /**
  * Whether the device is a phone: the screen's shorter side is under 600 px. Phones are at most about 440 px, the
  * smallest iPad 744 px. The screen's size, unlike the window's, doesn't change with rotation, Split View or a narrow
- * window, and unlike the pointer or the user agent it tells an iPad from a phone (docs/MOBILE.md). What's for phones
- * only depends on this; an iPad, a narrow desktop window and the desktop app behave as the desktop does.
+ * window, and unlike the pointer or the user agent it tells an iPad from a phone. What's for phones only depends on
+ * this; an iPad, a narrow desktop window and the desktop app behave as the desktop does.
  */
 export const phone =
   typeof window !== "undefined" && !desktop && Math.min(window.screen.width, window.screen.height) < 600;
