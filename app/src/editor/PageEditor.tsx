@@ -27,6 +27,7 @@ import { OpenInTab } from "../components/useTabs";
 import { InlineDatabaseView } from "../database/InlineDatabaseView";
 import { loadAccountSettings } from "../store/accountSettings";
 import { createDatabase } from "../store/databases";
+import { phone } from "../installed";
 import { useFileServer, usePageRoute } from "../store/viewing";
 import { type BlockState, loadBlocks, toDocument } from "../store/blocks";
 import { DEFAULT_CONFIG, isFileBlock, loadServerConfig } from "../store/serverConfig";
@@ -48,6 +49,7 @@ import {
 import { copyLine, cutLine, lineKey, pasteLine } from "./lineClipboard";
 import { linkBlockMenuItems, linkMenuItems } from "./linkMenu";
 import { inlineMathTyping, leaveInlineMath, mathArrowKeys, type MathChip, setChipLatex, setMathContext } from "./math";
+import { KeyboardToolbar } from "./KeyboardToolbar";
 import { MathEditor } from "./MathEditor";
 import { PageSideMenu } from "./blockMenu";
 import { codeHighlighting } from "./codeBlocks";
@@ -367,6 +369,7 @@ function Editor({
         suggestionMenuComponent={SuggestionList}
         getItems={(query) => linkBlockMenuItems(editor, store, space, page, query)}
       />
+      {phone && editable && <KeyboardToolbar editor={editor} />}
       {numbering !== "" && <style>{numbering}</style>}
       {tocBlock !== null && <TocSettingsDialog editor={editor} block={tocBlock} onClose={() => setTocBlock(null)} />}
       {mathChip && (

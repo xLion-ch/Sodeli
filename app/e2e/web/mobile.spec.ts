@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { resetDatabase, setUpAdmin } from "../support/helpers";
+import { logIn, resetDatabase, setUpAdmin } from "../support/helpers";
 
 test.beforeEach(() => resetDatabase());
 
@@ -182,4 +182,78 @@ test("on a phone, nothing is wider than the screen: the page doesn't scroll side
   await page.getByRole("button", { name: "New database" }).click();
   await page.getByRole("textbox", { name: "Title" }).fill("Books");
   await expect.poll(async () => (await wide()).scroll).toBeLessThanOrEqual((await wide()).width);
+});
+
+test("on a phone, a toolbar formats the text while it has the focus; not on an iPad", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 760 },
+    screen: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await setUpAdmin(page);
+  const toolbar = page.getByRole("toolbar", { name: "Formatting" });
+  await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
+  await page.getByRole("button", { name: "New page" }).click();
+  await expect(toolbar).toBeHidden();
+
+  const editor = page.locator(".bn-editor");
+  await editor.click();
+  await expect(toolbar).toBeVisible();
+  await expect(toolbar).toBeInViewport({ ratio: 1 });
+  await page.keyboard.type("Plums");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowLeft");
+  await toolbar.getByRole("button", { name: "Bold" }).tap();
+  await expect(editor.locator("strong")).toHaveText("Plums");
+  await expect(toolbar.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-pressed", "true");
+
+  // A task, then another below it, indented under it and out again.
+  await page.keyboard.press("ArrowRight");
+  await toolbar.getByRole("button", { name: "Checkbox" }).tap();
+  await expect(editor.locator("[data-content-type='checkListItem']")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Pears");
+  await toolbar.getByRole("button", { name: "Indent" }).tap();
+  await expect(editor.locator(".bn-block-group .bn-block-group [data-content-type='checkListItem']")).toHaveText(
+    "Pears",
+  );
+  await toolbar.getByRole("button", { name: "Outdent" }).tap();
+  await expect(editor.locator(".bn-block-group .bn-block-group")).toHaveCount(0);
+
+  // A link, typed into the toolbar, on the selected word.
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowLeft");
+  await toolbar.getByRole("button", { name: "Link" }).tap();
+  await toolbar.getByRole("textbox", { name: "Address" }).fill("https://example.com/pears");
+  await toolbar.getByRole("button", { name: "Set link" }).tap();
+  await expect(editor.locator("a[href='https://example.com/pears']")).toHaveText("Pears");
+
+  // The slash menu, and undo.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await toolbar.getByRole("button", { name: "Insert a block" }).tap();
+  await expect(page.locator(".bn-suggestion-menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.type("Apples");
+  await toolbar.getByRole("button", { name: "Undo" }).tap();
+  await expect(editor).not.toContainText("Apples");
+
+  // Gone once the text loses the focus.
+  await page.getByRole("textbox", { name: "Title" }).click();
+  await expect(toolbar).toBeHidden();
+  await context.close();
+
+  // An iPad, even as narrow as a phone in Split View, has none.
+  const ipad = await browser.newContext({
+    viewport: { width: 375, height: 1000 },
+    screen: { width: 820, height: 1180 },
+    hasTouch: true,
+  });
+  const tablet = await ipad.newPage();
+  await logIn(tablet);
+  await tablet.getByRole("button", { name: "Show or hide the sidebar" }).click();
+  await tablet.getByRole("button", { name: "New page" }).click();
+  await tablet.locator(".bn-editor").click();
+  await tablet.keyboard.type("Quinces");
+  await expect(tablet.getByRole("toolbar", { name: "Formatting" })).toHaveCount(0);
+  await ipad.close();
 });
