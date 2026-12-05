@@ -51,7 +51,7 @@ export function CalendarPasswordsSection() {
   }, [loads]);
 
   return (
-    <SettingsSection title={t("calendarPasswords.title")} text={t("calendarPasswords.text")}>
+    <SettingsSection id="calendarPasswords" title={t("calendarPasswords.title")} text={t("calendarPasswords.text")}>
       {error && (
         <Alert color="red" icon={<IconAlertCircle />}>
           {error}

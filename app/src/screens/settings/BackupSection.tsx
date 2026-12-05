@@ -45,7 +45,7 @@ export function BackupSection() {
   const missing = (count: number) => (count > 0 ? t("backup.missing", { count: String(count) }) : null);
 
   return (
-    <SettingsSection title={t("backup.title")} text={t("backup.text")}>
+    <SettingsSection id="backup" title={t("backup.title")} text={t("backup.text")}>
       {message && (
         <Alert
           color={message.ok ? "teal" : "red"}

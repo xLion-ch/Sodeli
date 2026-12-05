@@ -42,7 +42,7 @@ export function PasskeysSection() {
   };
 
   return (
-    <SettingsSection title={t("passkeys.title")} text={t("passkeys.text")}>
+    <SettingsSection id="passkeys" title={t("passkeys.title")} text={t("passkeys.text")}>
       {error && (
         <Alert color="red" icon={<IconAlertCircle />}>
           {error}

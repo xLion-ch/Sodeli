@@ -32,7 +32,7 @@ export function DevicesSection() {
   }, [loads]);
 
   return (
-    <SettingsSection title={t("devices.title")} text={t("devices.text")}>
+    <SettingsSection id="devices" title={t("devices.title")} text={t("devices.text")}>
       {error && (
         <Alert color="red" icon={<IconAlertCircle />}>
           {error}

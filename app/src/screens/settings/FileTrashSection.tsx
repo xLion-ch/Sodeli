@@ -59,7 +59,7 @@ export function FileTrashSection() {
   const total = files?.reduce((sum, file) => sum + file.size, 0) ?? 0;
 
   return (
-    <SettingsSection title={t("fileTrash.title")} text={t("fileTrash.text")}>
+    <SettingsSection id="fileTrash" title={t("fileTrash.title")} text={t("fileTrash.text")}>
       {error && (
         <Alert color="red" icon={<IconAlertCircle />}>
           {error}

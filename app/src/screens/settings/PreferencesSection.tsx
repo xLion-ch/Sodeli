@@ -13,7 +13,7 @@ export function PreferencesSection() {
   const personal = useLocalQuery(personalSpace, []);
   if (!settings) return null;
   return (
-    <SettingsSection title={t("preferences.title")} text={t("preferences.text")}>
+    <SettingsSection id="preferences" title={t("preferences.title")} text={t("preferences.text")}>
       <Input.Wrapper label={t("preferences.recentPages")} description={t("preferences.recentPagesText")}>
         <SegmentedControl
           mt={6}

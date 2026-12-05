@@ -56,7 +56,7 @@ export function TwoFactorSection() {
   };
 
   return (
-    <SettingsSection title={t("twoFactor.title")} text={t("twoFactor.text")}>
+    <SettingsSection id="twoFactor" title={t("twoFactor.title")} text={t("twoFactor.text")}>
       {error && (
         <Alert color="red" icon={<IconAlertCircle />}>
           {error}

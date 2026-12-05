@@ -65,7 +65,7 @@ export function ServerSection() {
 
   if (!status) {
     return (
-      <SettingsSection title={t("serverSettings.title")} text={t("serverSettings.text")}>
+      <SettingsSection id="serverSettings" title={t("serverSettings.title")} text={t("serverSettings.text")}>
         {error ? (
           <Alert color="red" icon={<IconAlertCircle />}>
             {error}
@@ -82,7 +82,7 @@ export function ServerSection() {
   const obstacle = status.obstacle;
 
   return (
-    <SettingsSection title={t("serverSettings.title")} text={t("serverSettings.text")}>
+    <SettingsSection id="serverSettings" title={t("serverSettings.title")} text={t("serverSettings.text")}>
       <div id="server" data-server-version={status.version}>
         <Text fw={500}>{t("serverSettings.version", { version: status.version })}</Text>
         {!available && !underWay && obstacle !== "dev" && (

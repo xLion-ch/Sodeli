@@ -41,7 +41,7 @@ export function EncryptionSection() {
     });
 
   return (
-    <SettingsSection title={t("encryption.title")} text={t("encryption.text")}>
+    <SettingsSection id="encryption" title={t("encryption.title")} text={t("encryption.text")}>
       <Group justify="space-between">
         <Badge color={account.state === "off" ? "gray" : "teal"} variant="light" data-encryption-state={account.state}>
           {t(`encryption.state.${account.state}` as TextId)}

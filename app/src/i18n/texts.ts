@@ -452,6 +452,7 @@ const en = {
     "The server can't be reached, so the changes are still waiting. Try again later, or log out anyway and lose them.",
   "common.cancel": "Cancel",
   "settings.title": "Settings",
+  "settings.back": "Back to the settings",
   "devices.title": "Devices",
   "devices.text":
     "Every browser and app logged in to your account. Log out a device you no longer use or have lost. One that hasn't been online for 90 days is logged out by itself.",
@@ -1596,6 +1597,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Der Server ist nicht erreichbar, die Änderungen warten also noch. Versuche es später nochmals, oder melde dich trotzdem ab und verliere sie.",
     "common.cancel": "Abbrechen",
     "settings.title": "Einstellungen",
+    "settings.back": "Zurück zu den Einstellungen",
     "devices.title": "Geräte",
     "devices.text":
       "Jeder Browser und jede App, die bei deinem Konto angemeldet ist. Melde ein Gerät ab, das du nicht mehr brauchst oder verloren hast. Eines, das 90 Tage nicht online war, wird von selbst abgemeldet.",
@@ -2763,6 +2765,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Le serveur est injoignable, les modifications attendent donc toujours. Réessayez plus tard, ou déconnectez-vous quand même et perdez-les.",
     "common.cancel": "Annuler",
     "settings.title": "Réglages",
+    "settings.back": "Retour aux réglages",
     "devices.title": "Appareils",
     "devices.text":
       "Chaque navigateur et application connectés à votre compte. Déconnectez un appareil que vous n'utilisez plus ou que vous avez perdu. Celui qui n'a pas été en ligne depuis 90 jours est déconnecté de lui-même.",
@@ -3926,6 +3929,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Il server non è raggiungibile, quindi le modifiche sono ancora in attesa. Riprova più tardi, oppure esci comunque e perdile.",
     "common.cancel": "Annulla",
     "settings.title": "Impostazioni",
+    "settings.back": "Torna alle impostazioni",
     "devices.title": "Dispositivi",
     "devices.text":
       "Ogni browser e app connessi al tuo account. Disconnetti un dispositivo che non usi più o che hai perso. Uno che non è stato online per 90 giorni viene disconnesso da sé.",

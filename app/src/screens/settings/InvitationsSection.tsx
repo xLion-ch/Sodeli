@@ -66,7 +66,7 @@ export function InvitationsSection() {
   };
 
   return (
-    <SettingsSection title={t("invitations.title")} text={t("invitations.text")}>
+    <SettingsSection id="invitations" title={t("invitations.title")} text={t("invitations.text")}>
       <Group align="flex-end" gap="sm">
         <TextInput
           label={t("invitations.note")}

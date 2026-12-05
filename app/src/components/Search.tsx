@@ -4,6 +4,7 @@ import { IconSearch } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
+import { phone } from "../installed";
 import { format } from "../shortcuts/keys";
 import { apple, useShortcut } from "../shortcuts/useShortcut";
 import { searchPages, type SearchResult } from "../store/search";
@@ -39,7 +40,16 @@ export function Search() {
         py={6}
         style={{ borderRadius: "var(--mantine-radius-sm)" }}
       />
-      <Modal opened={opened} onClose={close} withCloseButton={false} size="lg" padding={0} yOffset="10vh">
+      {/* On a phone, full screen, with a heading whose arrow closes it (theme.ts). */}
+      <Modal
+        opened={opened}
+        onClose={close}
+        withCloseButton={phone}
+        title={phone ? t("search.title") : undefined}
+        size="lg"
+        padding={0}
+        yOffset="10vh"
+      >
         {opened && <SearchPanel onDone={close} />}
       </Modal>
     </>

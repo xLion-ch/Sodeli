@@ -18,7 +18,7 @@ import { SettingsSection } from "./SettingsSection";
  */
 export function RemindersSection() {
   return (
-    <SettingsSection title={t("reminders.title")} text={t("reminders.text")}>
+    <SettingsSection id="reminders" title={t("reminders.title")} text={t("reminders.text")}>
       {desktop ? <DesktopReminders /> : <WebReminders />}
       <EmailReminders />
     </SettingsSection>

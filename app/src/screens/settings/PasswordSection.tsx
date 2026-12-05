@@ -14,7 +14,7 @@ export function PasswordSection() {
   const [changed, setChanged] = useState(false);
 
   return (
-    <SettingsSection title={t("password.title")} text={t("password.text")}>
+    <SettingsSection id="password" title={t("password.title")} text={t("password.text")}>
       {changed && (
         <Alert color="teal" icon={<IconCheck />} data-password-changed>
           {t("password.changed")}

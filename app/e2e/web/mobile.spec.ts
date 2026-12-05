@@ -300,3 +300,55 @@ test("on a phone, a tap in a block shows its handle, whose menu moves it up and 
   await expect(paragraphs).toHaveText(["Pears", "Plums", "Apples"]);
   await context.close();
 });
+
+test("on a phone, dialogs fill the screen and close by an arrow at the left; settings are a list of screens", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 760 },
+    screen: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await setUpAdmin(page);
+
+  await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
+  const search = page.getByRole("dialog", { name: "Search" });
+  await expect(search).toBeVisible();
+  await expect.poll(async () => (await search.boundingBox())?.width).toBe(390);
+  await expect.poll(async () => (await search.boundingBox())?.height).toBe(760);
+  const close = search.locator(".mantine-Modal-close");
+  expect((await close.boundingBox())!.x).toBeLessThan(50);
+  await close.click();
+  await expect(search).toBeHidden();
+
+  // Settings: a list, each section a screen of its own, which back leaves.
+  await page.goto("/settings");
+  const password = page.locator("[data-settings-section='password']");
+  await expect(password).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change password" })).toHaveCount(0);
+  await password.click();
+  await expect(page).toHaveURL(/\/settings\?section=password$/);
+  await expect(page.getByRole("heading", { name: "Password", exact: true })).toBeVisible();
+  await expect(page.locator("[data-settings-section]")).toHaveCount(0);
+  await page.goBack();
+  await expect(password).toBeVisible();
+  await password.click();
+  await page.getByRole("button", { name: "Back to the settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await context.close();
+
+  // An iPad: the desktop's dialogs and settings.
+  const ipad = await browser.newContext({
+    viewport: { width: 744, height: 1000 },
+    screen: { width: 744, height: 1133 },
+    hasTouch: true,
+  });
+  const tablet = await ipad.newPage();
+  await logIn(tablet);
+  await tablet.goto("/settings");
+  await expect(tablet.getByRole("heading", { name: "Password", exact: true })).toBeVisible();
+  await expect(tablet.locator("[data-settings-section]")).toHaveCount(0);
+  await ipad.close();
+});

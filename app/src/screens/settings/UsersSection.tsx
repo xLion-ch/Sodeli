@@ -80,7 +80,7 @@ export function UsersSection() {
   };
 
   return (
-    <SettingsSection title={t("users.title")} text={t("users.text")}>
+    <SettingsSection id="users" title={t("users.title")} text={t("users.text")}>
       {link && (
         <Alert color="teal" title={t("users.resetLinkMade", { name: link.name })}>
           <Stack gap="xs">

@@ -5,6 +5,7 @@ import { desktop } from "./desktop";
  * than in a browser's tab or the desktop app. iOS tells by `navigator.standalone`, the others by the display mode.
  */
 export const installed =
+  typeof window !== "undefined" &&
   !desktop &&
   (window.matchMedia?.("(display-mode: standalone)").matches === true ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true);
@@ -15,7 +16,8 @@ export const installed =
  * window, and unlike the pointer or the user agent it tells an iPad from a phone (docs/MOBILE.md). What's for phones
  * only depends on this; an iPad, a narrow desktop window and the desktop app behave as the desktop does.
  */
-export const phone = !desktop && Math.min(window.screen.width, window.screen.height) < 600;
+export const phone =
+  typeof window !== "undefined" && !desktop && Math.min(window.screen.width, window.screen.height) < 600;
 
 /** Puts `sodeli-phone` on the root element of a phone, for the CSS that's for phones only. */
 export function markPhone(): void {
