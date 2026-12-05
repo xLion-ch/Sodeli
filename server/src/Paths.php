@@ -97,6 +97,12 @@ final readonly class Paths
         return $this->root . '/var/files';
     }
 
+    /** The backup the cron makes each night (Backup\NightlyBackup), which BackupDav serves. */
+    public function backup(): string
+    {
+        return $this->root . '/var/backup';
+    }
+
     /** CalDAV's requests and answers, while config.php's caldav.record is on (CalDav\Recorder). */
     public function calDavRecordings(): string
     {

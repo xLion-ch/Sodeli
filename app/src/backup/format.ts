@@ -29,13 +29,24 @@ export interface ServerManifest {
 /** A file that isn't a backup, or not of the kind expected, or of a newer version. */
 export class NotABackup extends Error {}
 
-/** A backup's files, by path. Throws NotABackup for a file that isn't a ZIP. */
+/**
+ * A backup's files, by path. Throws NotABackup for a file that isn't a ZIP. A ZIP of a folder that holds the backup,
+ * such as the copy a sync tool makes of the server's nightly one, reads as the backup in it.
+ */
 export async function readBackup(archive: Uint8Array): Promise<Map<string, Uint8Array>> {
+  let files: Map<string, Uint8Array>;
   try {
-    return new Map((await unzip(archive)).map((file) => [file.path, file.data]));
+    files = new Map((await unzip(archive)).map((file) => [file.path, file.data]));
   } catch {
     throw new NotABackup();
   }
+  if (files.has(MANIFEST)) return files;
+  const inner = [...files.keys()].find((path) => /^[^/]+\/[^/]+$/.test(path) && path.endsWith(`/${MANIFEST}`));
+  if (!inner) return files;
+  const folder = inner.slice(0, -MANIFEST.length);
+  return new Map(
+    [...files].filter(([path]) => path.startsWith(folder)).map(([path, data]) => [path.slice(folder.length), data]),
+  );
 }
 
 /** The files of a backup by path, and its manifest, checked to be of the kind expected. */

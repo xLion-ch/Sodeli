@@ -54,6 +54,7 @@ Run the checks of every side you changed before calling work done.
 - Swipes in the installed web app replace the system's back and forward: from the left edge, the sidebar on the home screen or a first-level page, else back in history; from the right edge, the outline.
 - Outline: a rail of marks at a page's right edge that opens on hover or click, pinned open per device; a drawer on narrow screens. Depth counts levels from the page's shallowest heading.
 - Reminders by hand-written Web Push and by email (PHPMailer), sent when an outside cron calls the server. Calendars by hand-written CalDAV, for any client.
+- Nightly backup: the cron writes the admin's backup as a folder into `var/backup/`, tables only, over several calls from its first after midnight (PHP's time zone); files stay in `var/files/`. A read-only WebDAV at `/backup/`, with a login in `config.php`, shows both as the ZIP's layout, for a NAS to sync.
 - Servers update themselves from GitHub releases signed by the approved release job; every push to `main` waits for approval to become a release.
 - The web app opens from its service worker's copy; a newer build waits for a reload.
 - Accounts, logins, resets, devices, links and the cron work as README's Accounts and logins and The cron describe; change them only by decision.

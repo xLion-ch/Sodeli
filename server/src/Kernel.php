@@ -14,6 +14,7 @@ use Sodeli\Database\ConnectionFactory;
 use Sodeli\Database\Migrator;
 use Sodeli\Http\Action\AppFileAction;
 use Sodeli\Http\Action\BackupAction;
+use Sodeli\Http\Action\BackupDavAction;
 use Sodeli\Http\Action\CalDavCalendarAction;
 use Sodeli\Http\Action\CalDavCollectionAction;
 use Sodeli\Http\Action\CalDavEventAction;
@@ -80,6 +81,7 @@ use Sodeli\Http\ErrorHandler;
 use Sodeli\Http\JsonErrorRenderer;
 use Sodeli\Http\Middleware\AdminMiddleware;
 use Sodeli\Http\Middleware\AuthenticateMiddleware;
+use Sodeli\Http\Middleware\BackupDavMiddleware;
 use Sodeli\Http\Middleware\CalDavMiddleware;
 use Sodeli\Http\Middleware\CalDavRecorderMiddleware;
 use Sodeli\Http\Middleware\MaintenanceMiddleware;
@@ -214,6 +216,14 @@ final class Kernel
             $dav->map(['OPTIONS', 'PROPFIND', 'PROPPATCH', 'REPORT'], '/calendars/{calendar}[/]', CalDavCalendarAction::class);
             $dav->map(['OPTIONS', 'GET', 'HEAD', 'PROPFIND', 'PUT', 'DELETE', 'MOVE'], '/calendars/{calendar}/{event}', CalDavEventAction::class);
         })->add(CalDavMiddleware::class)->add(CalDavRecorderMiddleware::class);
+
+        // The nightly backup, read-only, for a sync tool, by Basic Auth with config.php's backup.webdav. Every method,
+        // so that those that would write are refused as WebDAV refuses them (405), not by the app's page.
+        $app->map(
+            ['OPTIONS', 'PROPFIND', 'GET', 'HEAD', 'PUT', 'POST', 'PATCH', 'DELETE', 'PROPPATCH', 'MKCOL', 'COPY', 'MOVE', 'LOCK', 'UNLOCK'],
+            '/backup[/{path:.*}]',
+            BackupDavAction::class,
+        )->add(BackupDavMiddleware::class);
 
         self::appFiles($app);
 

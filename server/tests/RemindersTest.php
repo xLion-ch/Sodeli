@@ -95,7 +95,7 @@ final class RemindersTest extends DatabaseTestCase
         self::assertSame(401, $this->request('GET', '/api/reminders/run?token=wrong-but-long-enough')->getStatusCode());
         $run = $this->request('POST', '/api/reminders/run', ['Authorization' => 'Bearer ' . self::TOKEN]);
         self::assertSame(200, $run->getStatusCode(), (string) $run->getBody());
-        self::assertSame(['reminders' => 1, 'sent' => 1, 'failed' => 0, 'emailed' => 0, 'update' => 'none'], self::json($run));
+        self::assertSame(['reminders' => 1, 'sent' => 1, 'failed' => 0, 'emailed' => 0, 'update' => 'none', 'backup' => 'done'], self::json($run));
         self::assertCount(1, $this->transport->sent);
         self::assertSame(self::ENDPOINT, $this->transport->sent[0]['url']);
         self::assertSame(
@@ -199,7 +199,11 @@ final class RemindersTest extends DatabaseTestCase
     /** @return array<mixed> */
     private function runReminders(): array
     {
-        return self::json($this->request('GET', '/api/reminders/run', ['Authorization' => 'Bearer ' . self::TOKEN]));
+        $run = self::json($this->request('GET', '/api/reminders/run', ['Authorization' => 'Bearer ' . self::TOKEN]));
+        // The nightly backup's (NightlyBackupTest).
+        unset($run['backup']);
+
+        return $run;
     }
 
     /** @param array<string, string> $override */

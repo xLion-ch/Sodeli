@@ -22,6 +22,8 @@ final readonly class Config
         public ?string $cronToken = null,
         /** How emails are sent; null when config.php names no sender: then none are. */
         public ?MailConfig $mail = null,
+        /** The login of the nightly backup's WebDAV (Backup\BackupDav); null for no WebDAV. */
+        public ?BackupDavConfig $backupDav = null,
         /** Whether CalDAV's requests and answers are written to var/caldav/ (CalDav\Recorder), to see what a client sends. */
         public bool $recordCalDav = false,
         /**
@@ -57,6 +59,7 @@ final readonly class Config
             // reminders_token is its name from before the cron did more than reminders.
             cronToken: self::secret($values['cron_token'] ?? null) ?? self::secret($values['reminders_token'] ?? null),
             mail: MailConfig::fromArray($values['mail'] ?? null),
+            backupDav: BackupDavConfig::fromArray($values['backup'] ?? null),
             recordCalDav: is_array($values['caldav'] ?? null) && ($values['caldav']['record'] ?? false) === true,
             updateFeed: is_string($values['update_feed'] ?? null) && $values['update_feed'] !== '' ? $values['update_feed'] : null,
             updateKey: is_string($values['update_key'] ?? null) && $values['update_key'] !== '' ? $values['update_key'] : null,

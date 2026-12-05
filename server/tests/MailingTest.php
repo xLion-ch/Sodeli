@@ -195,7 +195,7 @@ final class MailingTest extends DatabaseTestCase
 
         $run = self::json($this->request('GET', '/api/reminders/run', ['Authorization' => 'Bearer ' . self::TOKEN]));
 
-        self::assertSame(['reminders' => 1, 'sent' => 0, 'failed' => 0, 'emailed' => 1, 'update' => 'none'], $run);
+        self::assertSame(['reminders' => 1, 'sent' => 0, 'failed' => 0, 'emailed' => 1, 'update' => 'none', 'backup' => 'done'], $run);
         self::assertCount(1, $this->mail->sent);
         self::assertSame(['grace@example.com', 'Rappel : Buy milk'], [$this->mail->sent[0]->to, $this->mail->sent[0]->subject]);
         self::assertStringContainsString("Dans « Groceries » :\nhttps://sodeli.test/spaces/{$space}/pages/page1\n", $this->mail->sent[0]->body);
