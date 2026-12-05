@@ -352,3 +352,49 @@ test("on a phone, dialogs fill the screen and close by an arrow at the left; set
   await expect(tablet.locator("[data-settings-section]")).toHaveCount(0);
   await ipad.close();
 });
+
+test("on a phone, tree rows, menu items and icon buttons are about 44 px, as touch screens want; not on an iPad", async ({
+  browser,
+}) => {
+  const sizes = async (
+    screen: { width: number; height: number },
+    viewport: { width: number; height: number },
+    first: boolean,
+  ) => {
+    const context = await browser.newContext({ viewport, screen, hasTouch: true });
+    const page = await context.newPage();
+    if (first) await setUpAdmin(page);
+    else await logIn(page);
+    const tree = page.getByRole("tree", { name: "Pages" });
+    await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
+    if (first) {
+      await page.getByRole("button", { name: "New page" }).click();
+      await page.getByRole("textbox", { name: "Title" }).fill("Garden");
+      await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
+      await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
+    }
+    const row = tree.locator("[data-depth]").first();
+    await expect(row).toBeVisible();
+    const dots = tree.getByRole("button", { name: "Actions for Garden" });
+    await dots.click();
+    const item = page.getByRole("menuitem", { name: "Rename" });
+    await expect(item).toBeVisible();
+    const result = {
+      row: (await row.boundingBox())!.height,
+      dots: (await dots.boundingBox())!.height,
+      item: (await item.boundingBox())!.height,
+    };
+    await context.close();
+    return result;
+  };
+
+  const phone = await sizes({ width: 390, height: 844 }, { width: 390, height: 760 }, true);
+  expect(phone.row).toBeGreaterThanOrEqual(44);
+  expect(phone.item).toBeGreaterThanOrEqual(44);
+  expect(phone.dots).toBeGreaterThanOrEqual(40);
+
+  const ipad = await sizes({ width: 744, height: 1133 }, { width: 744, height: 1000 }, false);
+  expect(ipad.row).toBeLessThan(40);
+  expect(ipad.item).toBeLessThan(40);
+  expect(ipad.dots).toBeLessThan(30);
+});

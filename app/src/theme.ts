@@ -3,6 +3,7 @@ import { DatePicker, DatePickerInput } from "@mantine/dates";
 import { IconChevronLeft } from "@tabler/icons-react";
 import { createElement } from "react";
 import "./dates.css";
+import "./phone.css";
 import { phone } from "./installed";
 import { plusSafeArea } from "./safeArea";
 

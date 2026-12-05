@@ -1,0 +1,25 @@
+/*
+ * A phone's touch targets, about 44 px, as iOS's and Android's guidelines ask: the root has sodeli-phone on a phone
+ * only (installed.ts), never on an iPad or a desktop. Mantine's sizes grow rather than each component's, so that an
+ * icon button keeps its size's name and the larger ones stay as they are.
+ */
+.sodeli-phone .mantine-ActionIcon-root {
+  --ai-size-xs: calc(2rem * var(--mantine-scale));
+  --ai-size-sm: calc(2.5rem * var(--mantine-scale));
+  --ai-size-md: calc(2.75rem * var(--mantine-scale));
+  --ai-size-lg: calc(2.75rem * var(--mantine-scale));
+}
+
+.sodeli-phone .mantine-CloseButton-root {
+  --cb-size-xs: calc(2rem * var(--mantine-scale));
+  --cb-size-sm: calc(2.5rem * var(--mantine-scale));
+  --cb-size-md: calc(2.75rem * var(--mantine-scale));
+  --cb-size-lg: calc(2.75rem * var(--mantine-scale));
+}
+
+/* Menu items, the sidebar's links, and the rows of its trees. */
+.sodeli-phone .mantine-Menu-item,
+.sodeli-phone .mantine-NavLink-root,
+.sodeli-phone [role="treeitem"] > [data-depth] {
+  min-height: calc(2.75rem * var(--mantine-scale));
+}
