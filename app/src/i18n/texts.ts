@@ -371,7 +371,7 @@ const en = {
     "Sent. If none appeared, allow Sodeli's notifications in the system's settings (on a Mac: System Settings › Notifications › Sodeli).",
   "reminders.testUnsupported": "This system doesn't show Sodeli's notifications.",
   "reminders.unconfigured":
-    "This server sends no reminders yet: its admin sets reminders_token in config.php, and a cron service that calls it (README).",
+    "This server sends no reminders yet: its admin sets reminders_token in config.php, and a cron service that calls it.",
   "reminders.unsupported":
     "This browser can't take reminders. On an iPhone or iPad, add Sodeli to the Home Screen and open it from there.",
   "reminders.blocked": "Notifications are blocked for Sodeli in this browser's settings.",
@@ -1515,7 +1515,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Gesendet. Erschien keine, erlaube Sodelis Mitteilungen in den Einstellungen des Systems (auf dem Mac: Systemeinstellungen › Mitteilungen › Sodeli).",
     "reminders.testUnsupported": "Dieses System zeigt keine Mitteilungen von Sodeli.",
     "reminders.unconfigured":
-      "Dieser Server sendet noch keine Erinnerungen: Die Administration setzt reminders_token in config.php und einen Cron-Dienst, der ihn aufruft (README).",
+      "Dieser Server sendet noch keine Erinnerungen: Die Administration setzt reminders_token in config.php und einen Cron-Dienst, der ihn aufruft.",
     "reminders.unsupported":
       "Dieser Browser kann keine Erinnerungen empfangen. Füge Sodeli auf iPhone oder iPad zum Home-Bildschirm hinzu und öffne es von dort.",
     "reminders.blocked": "Mitteilungen sind für Sodeli in den Einstellungen dieses Browsers blockiert.",
@@ -2687,7 +2687,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Envoyée. Si rien n'est apparu, autorisez les notifications de Sodeli dans les réglages du système (sur un Mac : Réglages Système › Notifications › Sodeli).",
     "reminders.testUnsupported": "Ce système n'affiche pas les notifications de Sodeli.",
     "reminders.unconfigured":
-      "Ce serveur n'envoie pas encore de rappels : son administrateur définit reminders_token dans config.php, et un service cron qui l'appelle (README).",
+      "Ce serveur n'envoie pas encore de rappels : son administrateur définit reminders_token dans config.php, et un service cron qui l'appelle.",
     "reminders.unsupported":
       "Ce navigateur ne peut pas recevoir de rappels. Sur iPhone ou iPad, ajoutez Sodeli à l'écran d'accueil et ouvrez-le depuis là.",
     "reminders.blocked": "Les notifications sont bloquées pour Sodeli dans les réglages de ce navigateur.",
@@ -3854,7 +3854,7 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
       "Inviata. Se non è apparsa, consenti le notifiche di Sodeli nelle impostazioni del sistema (su un Mac: Impostazioni di Sistema › Notifiche › Sodeli).",
     "reminders.testUnsupported": "Questo sistema non mostra le notifiche di Sodeli.",
     "reminders.unconfigured":
-      "Questo server non invia ancora promemoria: l'amministratore imposta reminders_token in config.php e un servizio cron che lo chiami (README).",
+      "Questo server non invia ancora promemoria: l'amministratore imposta reminders_token in config.php e un servizio cron che lo chiami.",
     "reminders.unsupported":
       "Questo browser non può ricevere promemoria. Su iPhone o iPad, aggiungi Sodeli alla schermata Home e aprilo da lì.",
     "reminders.blocked": "Le notifiche sono bloccate per Sodeli nelle impostazioni di questo browser.",

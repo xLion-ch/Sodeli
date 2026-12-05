@@ -211,7 +211,7 @@ final class InstallTest extends AppTestCase
     {
         $dsn = getenv('SODELI_TEST_DSN');
         if (!is_string($dsn) || $dsn === '') {
-            self::markTestSkipped('SODELI_TEST_DSN is not set (see README.md)');
+            self::markTestSkipped('SODELI_TEST_DSN is not set');
         }
         preg_match_all('/(host|port|dbname)=([^;]+)/', $dsn, $parts, PREG_SET_ORDER);
         $values = array_column($parts, 2, 1);

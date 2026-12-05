@@ -20,7 +20,7 @@ final class MigratorTest extends TestCase
     {
         $dsn = getenv('SODELI_TEST_DSN');
         if (!is_string($dsn) || $dsn === '') {
-            self::markTestSkipped('SODELI_TEST_DSN is not set (see README.md)');
+            self::markTestSkipped('SODELI_TEST_DSN is not set');
         }
         $this->pdo = ConnectionFactory::connect(
             $dsn,

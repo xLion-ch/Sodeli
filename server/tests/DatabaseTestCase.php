@@ -26,7 +26,7 @@ abstract class DatabaseTestCase extends AppTestCase
     {
         $dsn = getenv('SODELI_TEST_DSN');
         if (!is_string($dsn) || $dsn === '') {
-            self::markTestSkipped('SODELI_TEST_DSN is not set (see README.md)');
+            self::markTestSkipped('SODELI_TEST_DSN is not set');
         }
         parent::setUp();
         $this->putInstallCode();
