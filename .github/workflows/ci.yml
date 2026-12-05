@@ -154,9 +154,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # The end-to-end tests (app/e2e): the web app in Chromium and the desktop app in Electron, under Xvfb, against the
-  # server on a MySQL service, from the app job's build. Split into shards by Playwright, each a job with a database of
-  # its own, since the tests run one at a time.
+  # The end-to-end tests (app/e2e): the web app in Chromium, on a phone and an iPad in WebKit and Chromium, and the
+  # desktop app in Electron, under Xvfb, against the server on a MySQL service, from the app job's build. Split into
+  # shards by Playwright, each a job with a database of its own, since the tests run one at a time.
   e2e:
     name: e2e (${{ matrix.shard }}/3)
     needs: app
@@ -212,12 +212,12 @@ jobs:
           name: app-build
           path: app
 
-      # Chromium for the web tests, and what Electron needs on Linux: its sandbox helper must be setuid root, as the
+      # Chromium and WebKit for the web tests (an iPhone's and an iPad's), and what Electron needs on Linux: its sandbox helper must be setuid root, as the
       # .deb installs it, since the app sandboxes every renderer. Electron 45 has no install script any more and
       # downloads its binary when first loaded, so it's downloaded here first, for the helper to exist.
       - name: Prepare the browsers
         run: |
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
           npx --no install-electron
           sudo apt-get install -y -qq --no-install-recommends xvfb
           sudo chown root:root node_modules/electron/dist/chrome-sandbox

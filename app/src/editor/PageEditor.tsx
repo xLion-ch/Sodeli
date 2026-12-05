@@ -37,7 +37,7 @@ import { type DueChip, setChipDate, setDueContext } from "./dueDates";
 import { DUE_TRIGGER, dueMenuItems, dueMenuOpens } from "./dueMenu";
 import { DuePicker } from "./DuePicker";
 import { EditorFiles, imagePath, setEditorFiles, setImageOpener } from "./files";
-import { FileFormattingToolbar, UploadOnlyFilePanel } from "./fileUi";
+import { FileFormattingToolbar, PhoneFileFormattingToolbar, UploadOnlyFilePanel } from "./fileUi";
 import { InlineDatabases, setInlineDatabases } from "./inlineDatabases";
 import {
   imageFiles,
@@ -350,7 +350,7 @@ function Editor({
       }}
     >
       <SideMenuController sideMenu={PageSideMenu} />
-      <FormattingToolbarController formattingToolbar={FileFormattingToolbar} />
+      <FormattingToolbarController formattingToolbar={phone ? PhoneFileFormattingToolbar : FileFormattingToolbar} />
       <FilePanelController filePanel={UploadOnlyFilePanel} />
       <SuggestionMenuController triggerCharacter="/" getItems={slashItems} suggestionMenuComponent={SuggestionList} />
       <SuggestionMenuController

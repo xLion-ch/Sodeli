@@ -347,6 +347,7 @@ test("on a phone, dialogs fill the screen and close by an arrow at the left; set
   });
   const tablet = await ipad.newPage();
   await logIn(tablet);
+  await expect(tablet.locator("[data-sync]")).toBeAttached();
   await tablet.goto("/settings");
   await expect(tablet.getByRole("heading", { name: "Password", exact: true })).toBeVisible();
   await expect(tablet.locator("[data-settings-section]")).toHaveCount(0);

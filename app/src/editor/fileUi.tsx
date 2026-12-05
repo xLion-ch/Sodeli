@@ -47,6 +47,14 @@ export function FileFormattingToolbar(props: FormattingToolbarProps) {
   );
 }
 
+/**
+ * A phone's: the toolbar only for a file's block. Its text has the toolbar above the keyboard (KeyboardToolbar), which
+ * BlockNote's own, above the keyboard on touch screens too, would double.
+ */
+export function PhoneFileFormattingToolbar(props: FormattingToolbarProps) {
+  return useSelectedFile() ? <FileFormattingToolbar {...props} /> : null;
+}
+
 /** The selected block's file, if it's one of the space's. */
 function useSelectedFile() {
   const editor = useBlockNoteEditor();

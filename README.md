@@ -32,11 +32,11 @@ npm run dev:desktop                     # the same in Electron
 ```sh
 cd server && composer test && composer stan && composer cs
 cd app && npm run lint && npm test && npm run build
-cd app && npm run e2e                   # Playwright, web and desktop, on docker compose's sodeli_test, in the
+cd app && npm run e2e                   # Playwright, web, phones and desktop, on docker compose's sodeli_test, in the
                                         # background: SODELI_E2E_FOREGROUND=1 shows the desktop app's windows
 ```
 
-The end-to-end tests run a PHP server of their own on port 8181, with a `config.php` they write to `app/e2e/.tmp/`, and empty the test database before each test, writing their install code into `server/var/install-code-of-the-end-to-end-tests`. The installer's test runs a second one on port 8182, without a `config.php`. `SODELI_E2E_DB_HOST`, `_PORT`, `_NAME`, `_USER` and `_PASSWORD` point them at another MySQL. The first run needs Chromium: `npx playwright install chromium`.
+The end-to-end tests run a PHP server of their own on port 8181, with a `config.php` they write to `app/e2e/.tmp/`, and empty the test database before each test, writing their install code into `server/var/install-code-of-the-end-to-end-tests`. The installer's test runs a second one on port 8182, without a `config.php`. `SODELI_E2E_DB_HOST`, `_PORT`, `_NAME`, `_USER` and `_PASSWORD` point them at another MySQL. The first run needs Chromium and WebKit: `npx playwright install chromium webkit`. The projects `mobile-iphone` (WebKit) and `mobile-pixel` (Chromium) go through a few flows on a phone, `mobile-ipad` (WebKit) checks that an iPad, upright and as narrow as Split View, has the desktop's layout; each sets the screen's size, which tells a phone from an iPad.
 
 The server's database tests (the migrator's, and every test of the API that needs the database) run against MySQL when these are set, and are skipped otherwise:
 
