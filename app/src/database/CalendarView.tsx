@@ -10,8 +10,20 @@ import { type CellValue, type DatabaseData, type DateValue, type Row, setCell } 
 import { useStore } from "../store/useStore";
 import { type Column, valueOf } from "./columns";
 import { RowMenuItems } from "./TableView";
-import { addDays, dayString, daysBetween, daysOf, instant, monthWeeks, parseDay, shiftDate, weekOf } from "./dates";
+import {
+  addDays,
+  dayString,
+  daysBetween,
+  daysOf,
+  hasTime,
+  instant,
+  monthWeeks,
+  parseDay,
+  shiftDate,
+  weekOf,
+} from "./dates";
 import { WeekView } from "./WeekView";
+import { phone } from "../installed";
 
 /** What a calendar shows at once: a month, or a week. */
 export type CalendarSpan = "month" | "week";
@@ -19,7 +31,7 @@ export type CalendarSpan = "month" | "week";
 /**
  * Rows on a month's calendar, by a date column, on every day from its start to its end: dragging one to another day
  * moves its date, keeping its times and its length, and a day's "+" makes a row on it. A week is an hour grid
- * (WeekView).
+ * (WeekView). On a phone, a month is an agenda instead: its days with rows, as a list.
  */
 export function CalendarView({
   data,
@@ -114,6 +126,14 @@ export function CalendarView({
       </Group>
       {span === "week" ? (
         <WeekView days={weeks[0]!} placed={placed} property={property.id} editable={editable} newRow={newRow} />
+      ) : phone ? (
+        <Agenda
+          days={weeks.flat().filter((day) => day.slice(0, 7) === month.slice(0, 7))}
+          today={today}
+          placed={placed}
+          editable={editable}
+          onNew={(day) => void newRow({ [property.id]: { start: day, end: null } })}
+        />
       ) : (
         <SimpleGrid
           cols={7}
@@ -209,6 +229,104 @@ export function CalendarView({
             );
           })}
         </SimpleGrid>
+      )}
+    </Stack>
+  );
+}
+
+/**
+ * A month on a phone: each of its days with rows, under the day's date, today's marked, and the rows on it, which
+ * open at a tap; a row with a time shows it. A day's "+" makes a row on it, and New one on today, or the month's first.
+ */
+function Agenda({
+  days,
+  today,
+  placed,
+  editable,
+  onNew,
+}: {
+  /** The month's days. */
+  days: string[];
+  today: string;
+  placed: { row: Row; value: DateValue; first: string; last: string }[];
+  editable: boolean;
+  onNew: (day: string) => void;
+}) {
+  const navigate = useNavigate();
+  const pageRoute = usePageRoute();
+  const heading = new Intl.DateTimeFormat(language, { weekday: "long", day: "numeric", month: "long" });
+  const time = new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" });
+  const shown = days
+    .map((day) => ({ day, items: placed.filter((item) => item.first <= day && day <= item.last) }))
+    .filter(({ items }) => items.length > 0);
+  return (
+    <Stack gap="sm" data-agenda>
+      {shown.length === 0 && (
+        <Text size="sm" c="dimmed" py="xs">
+          {t("database.noRowsThisMonth")}
+        </Text>
+      )}
+      {shown.map(({ day, items }) => (
+        <Stack key={day} gap={4} data-day={day}>
+          <Group justify="space-between" wrap="nowrap">
+            <Text
+              size="sm"
+              fw={600}
+              c={day === today ? "var(--mantine-primary-color-filled)" : undefined}
+              tt="capitalize"
+            >
+              {heading.format(parseDay(day))}
+            </Text>
+            {editable && (
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                aria-label={t("database.newRowOn", { day })}
+                onClick={() => onNew(day)}
+              >
+                <IconPlus size={16} />
+              </ActionIcon>
+            )}
+          </Group>
+          {items.map(({ row, value, first }) => (
+            <ContextMenu key={row.id} items={<RowMenuItems row={row} editable={editable} />}>
+              <UnstyledButton
+                data-event={row.title}
+                onClick={() => void navigate(pageRoute(row.space, row.id))}
+                px="sm"
+                py={8}
+                style={{
+                  borderRadius: "var(--mantine-radius-sm)",
+                  background: "var(--mantine-primary-color-light)",
+                  color: "var(--mantine-primary-color-light-color)",
+                }}
+              >
+                <Group gap="sm" wrap="nowrap">
+                  {hasTime(value.start) && first === day && (
+                    <Text size="sm" style={{ flex: "none" }}>
+                      {time.format(instant(value.start))}
+                    </Text>
+                  )}
+                  <Text size="sm" truncate>
+                    {pageTitle(row)}
+                  </Text>
+                </Group>
+              </UnstyledButton>
+            </ContextMenu>
+          ))}
+        </Stack>
+      ))}
+      {editable && (
+        <Button
+          variant="subtle"
+          color="gray"
+          size="xs"
+          leftSection={<IconPlus size={14} />}
+          style={{ alignSelf: "flex-start" }}
+          onClick={() => onNew(days.includes(today) ? today : days[0]!)}
+        >
+          {t("database.newRow")}
+        </Button>
       )}
     </Stack>
   );

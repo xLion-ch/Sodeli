@@ -882,3 +882,87 @@ test("moves a card to another column of a board from its menu, where dragging do
   await expect(none.locator("[data-card]")).toHaveCount(1);
   await expect(doing.locator("[data-card]")).toHaveCount(0);
 });
+
+test("on a phone, a table's rows are cards, a board shows a column at a time, a month is an agenda", async ({
+  page,
+  browser,
+}) => {
+  await setUpAdmin(page);
+  await newDatabase(page, "Garden");
+  await addProperty(page, "Status", "Select");
+  await addProperty(page, "Due", "Date");
+  await addRow(page, "Plant tulips");
+  await addRow(page, "Prune roses");
+  const tulips = page.locator('[data-database-table] tbody tr[data-row="Plant tulips"]');
+  await tulips.getByRole("button", { name: "Status" }).click();
+  await page.getByRole("textbox", { name: "Find or create an option" }).fill("Doing");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
+
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 760 },
+    screen: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  const phone = await context.newPage();
+  await logIn(phone);
+  await phone.getByRole("button", { name: "Show or hide the sidebar" }).click();
+  await phone.locator("[data-page][data-depth]").getByRole("link", { name: "Garden" }).click();
+
+  // Cards, each with its title and its first properties.
+  const cards = phone.locator("[data-cards] [data-card]");
+  await expect(cards).toHaveCount(2);
+  await expect(phone.locator("[data-database-table]")).toHaveCount(0);
+  await expect(cards.filter({ hasText: "Plant tulips" })).toContainText("Status");
+  await expect(cards.filter({ hasText: "Plant tulips" })).toContainText("Doing");
+
+  // Filters in a drawer from the foot of the screen.
+  await phone.getByRole("button", { name: "Filter" }).click();
+  const sheet = phone.getByRole("dialog", { name: "Filter" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Add a filter" }).click();
+  await sheet.getByRole("textbox", { name: "Value" }).fill("roses");
+  await expect(cards).toHaveCount(1);
+  await sheet.getByRole("button", { name: "Remove the filter" }).click();
+  await phone.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+
+  // The view's setting: the table on phones too, which the other device sees as well.
+  await phone.locator("[data-phone-layout]").click();
+  await phone.getByRole("menuitem", { name: "Table" }).click();
+  await expect(phone.locator("[data-database-table]")).toBeVisible();
+  await phone.locator("[data-phone-layout]").click();
+  await phone.getByRole("menuitem", { name: "Cards" }).click();
+  await expect(cards).toHaveCount(2);
+
+  // A board: one column, the first with cards, then the next by the control or a swipe.
+  await phone.getByRole("button", { name: "Add a view" }).click();
+  await phone.getByRole("menuitem", { name: "Board" }).click();
+  const lanes = phone.locator("[data-lane]");
+  await expect(lanes).toHaveCount(1);
+  await expect(lanes).toHaveAttribute("data-lane", "No Status");
+  await expect(phone.getByRole("menu")).toBeHidden();
+  const cdp = await context.newCDPSession(phone);
+  const box = (await lanes.boundingBox())!;
+  const y = box.y + 20;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 300, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 120, y: y + 5 }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(lanes).toHaveAttribute("data-lane", "Doing");
+  await phone
+    .locator("[data-board-lanes]")
+    .getByText(/^No Status/)
+    .click();
+  await expect(lanes).toHaveAttribute("data-lane", "No Status");
+
+  // A month: an agenda of the days with rows.
+  await phone.getByRole("button", { name: "Add a view" }).click();
+  await phone.getByRole("menuitem", { name: "Calendar" }).click();
+  const agenda = phone.locator("[data-agenda]");
+  await expect(agenda).toContainText("No rows this month");
+  await agenda.getByRole("button", { name: "New", exact: true }).click();
+  await expect(agenda.locator("[data-event]")).toHaveCount(1);
+  await expect(agenda.locator("[data-day]")).toHaveCount(1);
+  await context.close();
+});

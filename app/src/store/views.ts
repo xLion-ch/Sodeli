@@ -79,6 +79,8 @@ export interface View {
   widths: Record<string, number>;
   /** A table's or a list's rows' colours. */
   rowColors: ColorRule[];
+  /** Whether a table shows as the table on phones too, rather than its rows as cards (CardsView). */
+  phoneTable: boolean;
 }
 
 export const VIEW_NAME_MAX = 200;
@@ -99,8 +101,22 @@ export function readWidths(value: unknown): Record<string, number> {
 }
 
 function toView(record: StoredRecord): View {
-  const { database, name, layout, position, deleted, filters, sorts, hidden, group, date, image, widths, rowColors } =
-    record.fields;
+  const {
+    database,
+    name,
+    layout,
+    position,
+    deleted,
+    filters,
+    sorts,
+    hidden,
+    group,
+    date,
+    image,
+    widths,
+    rowColors,
+    phoneTable,
+  } = record.fields;
   return {
     id: record.id,
     space: record.space,
@@ -117,6 +133,7 @@ function toView(record: StoredRecord): View {
     image: typeof image === "string" ? image : null,
     widths: readWidths(widths),
     rowColors: Array.isArray(rowColors) ? rowColors.filter(isColorRule) : [],
+    phoneTable: phoneTable === true,
   };
 }
 
@@ -183,6 +200,7 @@ export async function updateView(
       | "image"
       | "widths"
       | "rowColors"
+      | "phoneTable"
       | "deleted"
     >
   >,

@@ -19,6 +19,7 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useShortcut } from "../shortcuts/useShortcut";
+import { phone } from "../installed";
 import { language, t } from "../i18n";
 import type { TextId } from "../i18n/texts";
 import { addRow, type CellValue, loadDatabase } from "../store/databases";
@@ -37,6 +38,7 @@ import {
   VIEW_NAME_MAX,
 } from "../store/views";
 import { BoardView } from "./BoardView";
+import { CardsView } from "./CardsView";
 import { CalendarsDialog } from "./CalendarsDialog";
 import { type CalendarSpan, CalendarView } from "./CalendarView";
 import { columnsOf, columnType } from "./columns";
@@ -158,8 +160,11 @@ export function DatabaseView({
       image: null,
       widths: {},
       rowColors: [],
+      phoneTable: false,
     };
   const span: CalendarSpan = spans[view.id] === "week" ? "week" : "month";
+  // A table on a phone shows its rows as cards, unless the view says otherwise.
+  const cards = view.layout === "table" && phone && !view.phoneTable;
   const columns = columnsOf(data);
   const shown = columns.filter((column) => column.kind === "title" || !view.hidden.includes(column.key));
   const rows = searchRows(
@@ -196,11 +201,11 @@ export function DatabaseView({
   };
 
   /**
-   * The top's New: in a table, a row above the others, its title to type; elsewhere a row as the layout's own New
+   * The top's New: in a table, a row above the others, its title to type; elsewhere, cards included, a row as the layout's own New
    * makes it (on a calendar, today), whose page opens.
    */
   const newOnTop = async () => {
-    if (view.layout === "table") {
+    if (view.layout === "table" && !cards) {
       setAddedOnTop(await newRow({}, { before: null, after: rows[0]?.id ?? null }));
       return;
     }
@@ -363,7 +368,17 @@ export function DatabaseView({
           />
         }
       />
-      {view.layout === "table" && (
+      {cards && (
+        <CardsView
+          data={data}
+          columns={shown}
+          rows={rows}
+          colors={colors}
+          editable={editable}
+          newRow={() => newRow()}
+        />
+      )}
+      {view.layout === "table" && !cards && (
         <TableView
           data={data}
           columns={shown}

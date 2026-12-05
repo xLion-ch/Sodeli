@@ -8,7 +8,6 @@ import {
   Group,
   Menu,
   NumberInput,
-  Popover,
   Select,
   Stack,
   Switch,
@@ -25,13 +24,17 @@ import {
   IconEyeOff,
   IconFilter,
   IconGripVertical,
+  IconLayoutCards,
   IconLayoutKanban,
+  IconTable,
   IconPalette,
   IconPhoto,
   IconPlus,
   IconX,
 } from "@tabler/icons-react";
 import { pageTitle } from "../components/pageTitle";
+import { PopoverSheet } from "../components/PopoverSheet";
+import { phone } from "../installed";
 import { t } from "../i18n";
 import type { TextId } from "../i18n/texts";
 import { type ReactNode, useState } from "react";
@@ -45,7 +48,7 @@ import { TYPE_ICONS } from "./types";
 import { useColumnDrag } from "./useColumnDrag";
 
 type Change = (
-  set: Partial<Pick<View, "filters" | "sorts" | "hidden" | "group" | "date" | "image" | "rowColors">>,
+  set: Partial<Pick<View, "filters" | "sorts" | "hidden" | "group" | "date" | "image" | "rowColors" | "phoneTable">>,
 ) => void;
 
 const IN_PLACE = { withinPortal: false } as const;
@@ -153,8 +156,39 @@ export function ViewToolbar({
           onChange={(image) => onChange({ image })}
         />
       )}
-      <Popover position="bottom-end" shadow="md" width={420}>
-        <Popover.Target>
+      {phone && view.layout === "table" && (
+        <Menu position="bottom-end">
+          <Menu.Target>
+            <Button
+              variant="subtle"
+              color="gray"
+              size="xs"
+              leftSection={view.phoneTable ? <IconTable size={14} /> : <IconLayoutCards size={14} />}
+              disabled={!editable}
+              data-phone-layout
+            >
+              {t("database.onPhones")}: {view.phoneTable ? t("database.phoneTable") : t("database.phoneCards")}
+            </Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {[false, true].map((table) => (
+              <Menu.Item
+                key={String(table)}
+                rightSection={view.phoneTable === table ? <IconCheck size={14} /> : undefined}
+                onClick={() => onChange({ phoneTable: table })}
+              >
+                {table ? t("database.phoneTable") : t("database.phoneCards")}
+              </Menu.Item>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
+      )}
+      <PopoverSheet
+        position="bottom-end"
+        shadow="md"
+        width={420}
+        title={t("database.filter")}
+        target={
           <Button
             variant={view.filters.length ? "light" : "subtle"}
             color={view.filters.length ? undefined : "gray"}
@@ -164,13 +198,16 @@ export function ViewToolbar({
           >
             {t("database.filter")}
           </Button>
-        </Popover.Target>
-        <Popover.Dropdown>
-          <FilterEditor data={data} filters={view.filters} columns={columns} editable={editable} onChange={onChange} />
-        </Popover.Dropdown>
-      </Popover>
-      <Popover position="bottom-end" shadow="md" width={340}>
-        <Popover.Target>
+        }
+      >
+        <FilterEditor data={data} filters={view.filters} columns={columns} editable={editable} onChange={onChange} />
+      </PopoverSheet>
+      <PopoverSheet
+        position="bottom-end"
+        shadow="md"
+        width={340}
+        title={t("database.sort")}
+        target={
           <Button
             variant={view.sorts.length ? "light" : "subtle"}
             color={view.sorts.length ? undefined : "gray"}
@@ -180,14 +217,17 @@ export function ViewToolbar({
           >
             {t("database.sort")}
           </Button>
-        </Popover.Target>
-        <Popover.Dropdown>
-          <SortEditor sorts={view.sorts} columns={columns} editable={editable} onChange={onChange} />
-        </Popover.Dropdown>
-      </Popover>
+        }
+      >
+        <SortEditor sorts={view.sorts} columns={columns} editable={editable} onChange={onChange} />
+      </PopoverSheet>
       {(view.layout === "table" || view.layout === "list") && (
-        <Popover position="bottom-end" shadow="md" width={460}>
-          <Popover.Target>
+        <PopoverSheet
+          position="bottom-end"
+          shadow="md"
+          width={460}
+          title={t("database.rowColors")}
+          target={
             <Button
               variant={view.rowColors.length ? "light" : "subtle"}
               color={view.rowColors.length ? undefined : "gray"}
@@ -197,20 +237,23 @@ export function ViewToolbar({
             >
               {t("database.rowColors")}
             </Button>
-          </Popover.Target>
-          <Popover.Dropdown>
-            <RowColorEditor
-              data={data}
-              rules={view.rowColors}
-              columns={columns}
-              editable={editable}
-              onChange={onChange}
-            />
-          </Popover.Dropdown>
-        </Popover>
+          }
+        >
+          <RowColorEditor
+            data={data}
+            rules={view.rowColors}
+            columns={columns}
+            editable={editable}
+            onChange={onChange}
+          />
+        </PopoverSheet>
       )}
-      <Popover position="bottom-end" shadow="md" width={300}>
-        <Popover.Target>
+      <PopoverSheet
+        position="bottom-end"
+        shadow="md"
+        width={300}
+        title={t("database.properties")}
+        target={
           <Button
             variant="subtle"
             color="gray"
@@ -220,11 +263,10 @@ export function ViewToolbar({
           >
             {t("database.properties")}
           </Button>
-        </Popover.Target>
-        <Popover.Dropdown>
-          <ShownColumns data={data} view={view} columns={columns} editable={editable} onChange={onChange} />
-        </Popover.Dropdown>
-      </Popover>
+        }
+      >
+        <ShownColumns data={data} view={view} columns={columns} editable={editable} onChange={onChange} />
+      </PopoverSheet>
     </Group>
   );
 }

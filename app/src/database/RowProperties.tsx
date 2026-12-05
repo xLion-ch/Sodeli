@@ -1,6 +1,7 @@
-import { Button, Group, Popover, Stack, Text, UnstyledButton } from "@mantine/core";
+import { Button, Group, Stack, Text, UnstyledButton } from "@mantine/core";
 import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
+import { PopoverSheet } from "../components/PopoverSheet";
 import { t } from "../i18n";
 import { addProperty, type DatabaseData, loadDatabase, moveColumn } from "../store/databases";
 import { useLocalQuery, useStore } from "../store/useStore";
@@ -111,8 +112,14 @@ function PropertyName({
   );
   if (!editable) return label;
   return (
-    <Popover opened={opened} onChange={onOpen} position="bottom-start" shadow="md" trapFocus>
-      <Popover.Target>
+    <PopoverSheet
+      opened={opened}
+      onChange={onOpen}
+      position="bottom-start"
+      shadow="md"
+      trapFocus
+      title={name}
+      target={
         <UnstyledButton
           onClick={() => onOpen(!opened)}
           aria-label={t("database.propertySettings", { name })}
@@ -122,10 +129,9 @@ function PropertyName({
         >
           {label}
         </UnstyledButton>
-      </Popover.Target>
-      <Popover.Dropdown>
-        <PropertyEditor data={data} column={column} />
-      </Popover.Dropdown>
-    </Popover>
+      }
+    >
+      <PropertyEditor data={data} column={column} />
+    </PopoverSheet>
   );
 }

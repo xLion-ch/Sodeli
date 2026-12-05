@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Menu, Popover, Table, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Button, Group, Menu, Table, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconDots, IconExternalLink, IconFileText, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { usePageRoute } from "../store/viewing";
@@ -9,6 +9,7 @@ import { matches } from "../shortcuts/keys";
 import { apple } from "../shortcuts/useShortcut";
 import "./table.css";
 import { pageTitle } from "../components/pageTitle";
+import { PopoverSheet } from "../components/PopoverSheet";
 import { t } from "../i18n";
 import { addProperty, addRow, type DatabaseData, moveColumn, type OptionColor, type Row } from "../store/databases";
 import { trashPage } from "../store/pages";
@@ -358,8 +359,14 @@ export function Header({
   );
   if (!editable || column.kind === "title") return label;
   return (
-    <Popover opened={opened} onChange={onOpen} position="bottom-start" shadow="md" trapFocus>
-      <Popover.Target>
+    <PopoverSheet
+      opened={opened}
+      onChange={onOpen}
+      position="bottom-start"
+      shadow="md"
+      trapFocus
+      title={name || t("database.unnamed")}
+      target={
         <UnstyledButton
           ref={target}
           onClick={() => onOpen(!opened)}
@@ -368,11 +375,10 @@ export function Header({
         >
           {label}
         </UnstyledButton>
-      </Popover.Target>
-      <Popover.Dropdown>
-        <PropertyEditor data={data} column={column} />
-      </Popover.Dropdown>
-    </Popover>
+      }
+    >
+      <PropertyEditor data={data} column={column} />
+    </PopoverSheet>
   );
 }
 
