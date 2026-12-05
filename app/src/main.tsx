@@ -13,7 +13,7 @@ import { LogoutModal } from "./components/LogoutModal";
 import { PageUpdateNotice } from "./components/PageUpdateNotice";
 import { desktop } from "./desktop";
 import { language } from "./i18n";
-import { installed, preventZoom } from "./installed";
+import { installed, markPhone, phone, preventZoom } from "./installed";
 import { watchForNewerPage } from "./pageUpdate";
 import { router } from "./router";
 import { StatusBarBackdrop } from "./components/StatusBarBackdrop";
@@ -30,6 +30,7 @@ if (serviceWorker) {
 }
 
 if (installed) preventZoom();
+if (phone) markPhone();
 
 // The desktop app's menu sends the page to its paths, such as Settings….
 desktop?.onNavigate((path) => void router.navigate({ to: path }));

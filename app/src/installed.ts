@@ -10,6 +10,19 @@ export const installed =
     (navigator as Navigator & { standalone?: boolean }).standalone === true);
 
 /**
+ * Whether the device is a phone: the screen's shorter side is under 600 px. Phones are at most about 440 px, the
+ * smallest iPad 744 px. The screen's size, unlike the window's, doesn't change with rotation, Split View or a narrow
+ * window, and unlike the pointer or the user agent it tells an iPad from a phone (docs/MOBILE.md). What's for phones
+ * only depends on this; an iPad, a narrow desktop window and the desktop app behave as the desktop does.
+ */
+export const phone = !desktop && Math.min(window.screen.width, window.screen.height) < 600;
+
+/** Puts `sodeli-phone` on the root element of a phone, for the CSS that's for phones only. */
+export function markPhone(): void {
+  document.documentElement.classList.add("sodeli-phone");
+}
+
+/**
  * The installed web app doesn't zoom, as an app doesn't: neither by pinching nor by a double tap, nor as iOS does when
  * a field with small text takes the focus. A browser's tab still zooms, for whoever needs it.
  */
