@@ -113,6 +113,20 @@ test('takes a time typed after "!", with a date or without', async ({ page }) =>
   await expect(dues.nth(2)).toHaveText("Tomorrow, 08:15");
 });
 
+test('opens the date picker from "!" for another date', async ({ page }) => {
+  await setUpAdmin(page);
+  await newPage(page, "Trips");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("[] Book train !");
+  await page.getByRole("option", { name: "Other date…" }).click();
+  const dues = page.locator(".bn-editor [data-due]");
+  await expect(dues).toHaveText(["Today"]);
+  const picker = page.locator("[data-due-picker]");
+  await expect(picker).toBeVisible();
+  await picker.getByLabel("Include time").check();
+  await expect(dues).toHaveText(["Today, 09:00"]);
+});
+
 test("tells where reminders come from when the server sends none", async ({ page }) => {
   await setUpAdmin(page);
   await page.goto("/settings");

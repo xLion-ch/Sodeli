@@ -1,9 +1,10 @@
 import type { DefaultReactSuggestionItem } from "@blocknote/react";
 import type { SuggestionMenuOptions } from "@blocknote/core/extensions";
-import { IconCalendarDue } from "@tabler/icons-react";
+import { IconCalendarDue, IconCalendarEvent } from "@tabler/icons-react";
 import { addDays, compose, dayString, parseDay } from "../database/dates";
 import { language, t } from "../i18n";
 import { formatDue } from "../store/due";
+import { editInsertedDue } from "./dueDates";
 import type { Schema } from "./schema";
 
 /** What, typed in a task after a space, offers due dates. */
@@ -20,7 +21,8 @@ export const dueMenuOpens: NonNullable<SuggestionMenuOptions["shouldOpen"]> = (t
 /**
  * The due dates "!" offers: today, tomorrow and in a week, and a date typed after it, as "2026-12-24" or "24.12." /
  * "24.12.2026", each with a time if one is typed too ("14:00", "9:30"): "!14:00" is today at 14:00, "!29.1. 14:00" the
- * next 29 January at 14:00. Picking one puts it into the text; the block becomes a task if it isn't one.
+ * next 29 January at 14:00. Picking one puts it into the text; the block becomes a task if it isn't one. "Other date…"
+ * puts in the date typed, else today, and opens its picker (DuePicker), as a click on it would.
  */
 export function dueMenuItems(editor: Schema["BlockNoteEditor"], query: string): DefaultReactSuggestionItem[] {
   const now = new Date();
@@ -39,14 +41,30 @@ export function dueMenuItems(editor: Schema["BlockNoteEditor"], query: string): 
   // A date or time on its way ("24", "24.1", "14:") keeps the menu open: BlockNote closes one that finds nothing.
   const typing = /^[\d.:\s-]*$/.test(query.trim());
   const day = new Intl.DateTimeFormat(language, { weekday: "short", day: "numeric", month: "short" });
-  return options
-    .filter((option, index) => (typed && index === 0) || typing || option.name.toLocaleLowerCase().includes(needle))
-    .map(({ title, due, date }) => ({
-      title,
-      subtext: day.format(parseDay(date)),
-      icon: <IconCalendarDue size={18} />,
-      onItemClick: () => insertDue(editor, due),
-    }));
+  const other = t("due.other");
+  return [
+    ...options
+      .filter((option, index) => (typed && index === 0) || typing || option.name.toLocaleLowerCase().includes(needle))
+      .map(({ title, due, date }) => ({
+        title,
+        subtext: day.format(parseDay(date)),
+        icon: <IconCalendarDue size={18} />,
+        onItemClick: () => insertDue(editor, due),
+      })),
+    ...(typing || other.toLocaleLowerCase().includes(needle)
+      ? [
+          {
+            title: other,
+            icon: <IconCalendarEvent size={18} />,
+            onItemClick: () => {
+              const due = compose(typed ?? today, time);
+              insertDue(editor, due);
+              editInsertedDue(editor, due);
+            },
+          },
+        ]
+      : []),
+  ];
 }
 
 /** Puts a due date at the cursor, and makes its block a task. */

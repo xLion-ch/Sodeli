@@ -35,6 +35,31 @@ export function chipOf(element: HTMLElement, date: string): DueChip | null {
   return index < 0 ? null : { block, index, date, anchor: element };
 }
 
+/**
+ * Opens the picker of the due date just put in before the cursor, once BlockNote has drawn its chip, which it does
+ * outside React's render: the next frame, or a few later.
+ */
+export function editInsertedDue(editor: Schema["BlockNoteEditor"], date: string): void {
+  const block = editor.getTextCursorPosition().block.id;
+  const index = editor.transact((tr) => {
+    const { $from } = tr.selection;
+    let count = 0;
+    $from.parent.forEach((node, offset) => {
+      if (node.type.name === "dueDate" && offset < $from.parentOffset) count++;
+    });
+    return count - 1;
+  });
+  if (index < 0) return;
+  let frames = 10;
+  const open = () => {
+    const content = editor.domElement?.querySelector(`[data-id="${CSS.escape(block)}"] .bn-block-content`);
+    const anchor = content?.querySelectorAll<HTMLElement>("[data-due]")[index];
+    if (anchor) dueContext(editor)?.edit({ block, index, date, anchor });
+    else if (--frames > 0) requestAnimationFrame(open);
+  };
+  requestAnimationFrame(open);
+}
+
 /** Sets a chip's date, or removes the chip (null), by its block's content, so that it holds however it was redrawn. */
 export function setChipDate(editor: Schema["BlockNoteEditor"], chip: DueChip, date: string | null): void {
   const block = editor.getBlock(chip.block);
