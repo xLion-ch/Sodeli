@@ -72,6 +72,25 @@ export interface StoredFile {
   refused?: string;
 }
 
+/**
+ * A change the sync sent to the server or received from it, for the sync history: which record, and which of its
+ * fields, without their values. Only the last SYNC_LOG_LIMIT stay.
+ */
+export interface SyncLogEntry {
+  /** The history's own order, from IndexedDB. */
+  seq?: number;
+  direction: "sent" | "received";
+  /** When this device sent or received it, in milliseconds. */
+  at: number;
+  space: string;
+  record: string;
+  type: string;
+  fields: string[];
+  hlc: string;
+}
+
+export const SYNC_LOG_LIMIT = 200;
+
 export type Migration = (db: IDBDatabase, transaction: IDBTransaction) => void;
 
 export const MIGRATIONS: readonly Migration[] = [
@@ -106,6 +125,10 @@ export const MIGRATIONS: readonly Migration[] = [
   // 6: records by the files they use (their field `files`, a list of ids), for whether a file is in plain pages.
   (_db, transaction) => {
     transaction.objectStore("records").createIndex("files", "fields.files", { multiEntry: true });
+  },
+  // 7: the sync history, the changes sent and received in order, by space.
+  (db) => {
+    db.createObjectStore("syncLog", { keyPath: "seq", autoIncrement: true }).createIndex("space", "space");
   },
 ];
 

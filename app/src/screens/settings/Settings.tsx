@@ -16,6 +16,7 @@ import { PreferencesSection } from "./PreferencesSection";
 import { RemindersSection } from "./RemindersSection";
 import { ServerSection } from "./ServerSection";
 import { type SettingsLayout, SettingsLayoutContext } from "./settingsLayout";
+import { SyncHistorySection } from "./SyncHistorySection";
 import { TwoFactorSection } from "./TwoFactorSection";
 import { UsersSection } from "./UsersSection";
 
@@ -53,6 +54,7 @@ export function Settings() {
           <TwoFactorSection />
           <EncryptionSection />
           <DevicesSection />
+          <SyncHistorySection />
           <CalendarPasswordsSection />
           <RemindersSection />
           <FileTrashSection />

@@ -11,7 +11,15 @@ describe("openDatabase", () => {
     const db = await openDatabase(NAME);
 
     expect(db.version).toBe(MIGRATIONS.length);
-    expect([...db.objectStoreNames].sort()).toEqual(["files", "meta", "outbox", "records", "spaces", "versions"]);
+    expect([...db.objectStoreNames].sort()).toEqual([
+      "files",
+      "meta",
+      "outbox",
+      "records",
+      "spaces",
+      "syncLog",
+      "versions",
+    ]);
     await transact(db, ["records", "outbox"], "readonly", (transaction) => {
       expect([...transaction.objectStore("records").indexNames].sort()).toEqual([
         "files",

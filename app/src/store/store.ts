@@ -5,6 +5,8 @@ import {
   result,
   type StoredRecord,
   type StoredSpace,
+  SYNC_LOG_LIMIT,
+  type SyncLogEntry,
   transact,
 } from "./db";
 import { derivedFields, isPlainValue } from "./derived";
@@ -248,16 +250,19 @@ export class LocalStore {
   }
 
   /**
-   * Deletes a space from this device, everything of it: its records, its changes waiting to be pushed, its versions
-   * and its files. For a space the account left, or was taken out of, whose server refuses it now.
+   * Deletes a space from this device, everything of it: its records, its changes waiting to be pushed, its versions,
+   * its files and its sync history. For a space the account left, or was taken out of, whose server refuses it now.
    */
   async forgetSpace(space: string): Promise<void> {
-    await transact(this.db, ["spaces", "records", "outbox", "versions", "files"], "readwrite", async (transaction) => {
+    const stores = ["spaces", "records", "outbox", "versions", "files", "syncLog"];
+    await transact(this.db, stores, "readwrite", async (transaction) => {
       transaction.objectStore("spaces").delete(space);
       const records = transaction.objectStore("records");
       for (const key of await result(records.index("space").getAllKeys(space))) records.delete(key);
       const outbox = transaction.objectStore("outbox");
       for (const key of await result(outbox.index("space").getAllKeys(space))) outbox.delete(key);
+      const log = transaction.objectStore("syncLog");
+      for (const key of await result(log.index("space").getAllKeys(space))) log.delete(key);
       // Their keys are [space, id], and every [space, id] sorts between [space] and [space, []].
       const inSpace = IDBKeyRange.bound([space], [space, []]);
       transaction.objectStore("versions").delete(inSpace);
@@ -306,13 +311,28 @@ export class LocalStore {
     });
   }
 
-  /** Removes the changes the server confirmed from the outbox. */
+  /** Removes the changes the server confirmed from the outbox, into the sync history. */
   async confirm(seqs: number[]): Promise<void> {
-    await transact(this.db, ["outbox"], "readwrite", (transaction) => {
+    const at = this.now();
+    await transact(this.db, ["outbox", "syncLog"], "readwrite", async (transaction) => {
       const outbox = transaction.objectStore("outbox");
-      for (const seq of seqs) outbox.delete(seq);
+      const sent: OutboxEntry[] = [];
+      for (const seq of seqs) {
+        const entry = (await result(outbox.get(seq))) as OutboxEntry | undefined;
+        if (entry) sent.push(entry);
+        outbox.delete(seq);
+      }
+      await log(transaction, "sent", at, sent);
     });
     this.changed();
+  }
+
+  /** The sync history: the last SYNC_LOG_LIMIT changes sent and received, the latest first. */
+  async syncLog(): Promise<SyncLogEntry[]> {
+    const entries = await transact(this.db, ["syncLog"], "readonly", (transaction) =>
+      result(transaction.objectStore("syncLog").getAll() as IDBRequest<SyncLogEntry[]>),
+    );
+    return entries.reverse();
   }
 
   /**
@@ -428,7 +448,7 @@ export class LocalStore {
 
   /**
    * Applies changes pulled from the server, and moves the space's cursor on, in one transaction: either both happen,
-   * or neither does and the same changes come again. The clock moves past every stamp it sees, so that a change made
+   * or neither does and the same changes come again. Other devices' changes go into the sync history. The clock moves past every stamp it sees, so that a change made
    * here afterwards wins over them.
    */
   async applyPulled(space: string, changes: Omit<Change, "space">[], cursor: number): Promise<void> {
@@ -444,13 +464,22 @@ export class LocalStore {
       }
       if (pages.size > 0) await this.beforePull(space, [...pages]);
     }
-    const changed = await transact(this.db, ["records", "spaces", "meta"], "readwrite", async (transaction) => {
+    const at = this.now();
+    const stores = ["records", "spaces", "meta", "syncLog"];
+    const changed = await transact(this.db, stores, "readwrite", async (transaction) => {
       const records = transaction.objectStore("records");
       const meta = transaction.objectStore("meta");
       const node = (await result(meta.get("node"))) as string;
       let clock = ((await result(meta.get("clock"))) as string | undefined) ?? null;
       const now = await this.serverNow(meta);
-      let changed = false;
+      // This device's own changes come back too: the history has them as sent already.
+      const received = changes.filter((change) => parse(change.hlc).node !== node);
+      let changed = await log(
+        transaction,
+        "received",
+        at,
+        received.map((change) => ({ ...change, space })),
+      );
       for (const change of changes) {
         clock = receive(clock, change.hlc, node, now);
         const record = (await result(records.get([space, change.record]))) as StoredRecord | undefined;
@@ -547,6 +576,28 @@ export class LocalStore {
       if ((await result(meta.get("node"))) === undefined) meta.put(newNode(), "node");
     });
   }
+}
+
+/**
+ * Adds changes to the sync history, and lets go of the oldest beyond SYNC_LOG_LIMIT. Answers whether it added any.
+ */
+async function log(
+  transaction: IDBTransaction,
+  direction: SyncLogEntry["direction"],
+  at: number,
+  changes: Change[],
+): Promise<boolean> {
+  if (changes.length === 0) return false;
+  const store = transaction.objectStore("syncLog");
+  for (const { space, record, type, set, hlc } of changes.slice(-SYNC_LOG_LIMIT)) {
+    store.add({ direction, at, space, record, type, fields: Object.keys(set), hlc } satisfies SyncLogEntry);
+  }
+  const excess = (await result(store.count())) - SYNC_LOG_LIMIT;
+  if (excess > 0) {
+    const oldest = (await result(store.getAllKeys(null, excess))) as number[];
+    store.delete(IDBKeyRange.upperBound(oldest[oldest.length - 1]!));
+  }
+  return true;
 }
 
 /** The page a record belongs to: a page itself, or a block's page. */
