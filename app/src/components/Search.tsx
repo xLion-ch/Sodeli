@@ -4,7 +4,10 @@ import { IconSearch } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
-import { phone } from "../installed";
+import { phone, phoneApp } from "../installed";
+import { isTrashed, listPages } from "../store/pages";
+import { recentlyOpened } from "./recentlyOpened";
+import { searchOpeners } from "./searchOpener";
 import { format } from "../shortcuts/keys";
 import { apple, useShortcut } from "../shortcuts/useShortcut";
 import { searchPages, type SearchResult } from "../store/search";
@@ -24,6 +27,10 @@ import { SearchInput } from "./SearchInput";
 export function Search() {
   const [opened, { open, close }] = useDisclosure();
   useShortcut("search", open);
+  useEffect(() => {
+    searchOpeners.add(open);
+    return () => void searchOpeners.delete(open);
+  }, [open]);
 
   return (
     <>
@@ -111,6 +118,22 @@ export function SearchPanel({ onDone, inline = false }: { onDone?: () => void; i
     if (first) openResult(first);
   };
   const words = results.query.split(/\s+/).filter(Boolean);
+  // The installed web app on a phone has no tabs: the pages last opened stand in for them before anything's typed.
+  const recent = useLocalQuery(
+    async (store) =>
+      phoneApp && !inline
+        ? (
+            await Promise.all(
+              recentlyOpened(store.name).map(async ({ space, page }) => {
+                const pages = await listPages(store, space);
+                const found = pages.find((candidate) => candidate.id === page);
+                return found && !isTrashed(pages, page) ? found : null;
+              }),
+            )
+          ).filter((page) => page !== null)
+        : [],
+    [inline],
+  );
   const names = new Map(spaces?.map((space) => [space.id, spaceLabel(space)]));
 
   return (
@@ -136,6 +159,35 @@ export function SearchPanel({ onDone, inline = false }: { onDone?: () => void; i
         }}
         style={inline ? undefined : { borderBottom: "1px solid var(--mantine-color-default-border)" }}
       />
+      {words.length === 0 && query === "" && recent && recent.length > 0 && (
+        <Stack gap={2} p="xs" role="listbox" aria-label={t("search.recent")} data-recent>
+          <Text size="xs" fw={600} c="dimmed" px="xs" pt={4}>
+            {t("search.recent")}
+          </Text>
+          {recent.map((page) => (
+            <UnstyledButton
+              key={`${page.space}/${page.id}`}
+              role="option"
+              aria-selected={false}
+              onClick={() => openResult({ page, snippet: null })}
+              p="xs"
+              style={{ borderRadius: "var(--mantine-radius-sm)" }}
+            >
+              <Group gap="xs" wrap="nowrap">
+                <PageIcon icon={page.icon} database={page.kind === "database"} />
+                <Text size="sm" fw={500} truncate style={{ flex: 1 }}>
+                  {pageTitle(page)}
+                </Text>
+                {(spaces?.length ?? 0) > 1 && (
+                  <Badge size="xs" variant="light" color="gray">
+                    {names.get(page.space)}
+                  </Badge>
+                )}
+              </Group>
+            </UnstyledButton>
+          ))}
+        </Stack>
+      )}
       {words.length > 0 && (
         <Stack
           gap={2}

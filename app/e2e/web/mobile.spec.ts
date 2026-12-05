@@ -399,3 +399,61 @@ test("on a phone, tree rows, menu items and icon buttons are about 44 px, as tou
   expect(ipad.item).toBeLessThan(40);
   expect(ipad.dots).toBeLessThan(30);
 });
+
+test("the installed web app on a phone has a bar at the foot and the page's back, title and menu in its header", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 760 },
+    screen: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, "standalone", { get: () => true }));
+  const page = await context.newPage();
+  await setUpAdmin(page);
+  const bar = page.getByRole("navigation", { name: "Navigation" });
+  const header = page.locator("[data-header-slot]");
+  const title = page.getByRole("textbox", { name: "Title" });
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(bar).toBeInViewport({ ratio: 1 });
+
+  // A new page, whose title the header shows.
+  await bar.getByRole("link", { name: "New page" }).click();
+  await expect(page).toHaveURL(/\/pages\//);
+  await title.fill("Garden");
+  await expect(header.locator("[data-header-title]")).toHaveText("Garden");
+  const garden = page.url();
+
+  // Its menu: the star, among the page's buttons, which the page itself no longer shows.
+  await expect(page.locator("[data-page-path]")).toBeHidden();
+  await header.getByRole("button", { name: "Actions for Garden" }).click();
+  await page.getByRole("menuitem", { name: "Add to favourites" }).click();
+  await expect(page.locator("[data-favorite][data-depth]")).toHaveCount(1);
+
+  // Tasks and Home, and back.
+  await bar.getByRole("link", { name: "Tasks" }).click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(bar.getByRole("link", { name: "Tasks" })).toHaveAttribute("aria-current", "page");
+  await bar.getByRole("link", { name: "Home" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await bar.getByRole("link", { name: "Tasks" }).click();
+  await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
+  await page.locator("[data-favorite][data-depth]").getByRole("link", { name: "Garden" }).click();
+  await expect(page).toHaveURL(garden);
+  await header.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/tasks$/);
+
+  // Search offers the pages last opened before anything's typed.
+  await bar.getByRole("button", { name: "Search" }).click();
+  const search = page.getByRole("dialog", { name: "Search" });
+  await expect(search.getByRole("listbox", { name: "Opened recently" }).getByRole("option")).toHaveText(["Garden"]);
+  await search.getByRole("option", { name: "Garden" }).click();
+  await expect(search).toBeHidden();
+  await expect(page).toHaveURL(garden);
+
+  // No tabs to open a page in.
+  await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
+  await page.locator("[data-page][data-depth]").filter({ hasText: "Garden" }).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Open in a new tab" })).toHaveCount(0);
+  await context.close();
+});

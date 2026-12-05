@@ -19,6 +19,12 @@ export const installed =
 export const phone =
   typeof window !== "undefined" && !desktop && Math.min(window.screen.width, window.screen.height) < 600;
 
+/**
+ * The installed web app on a phone, which has a bar of its own at the foot (BottomNav) in place of the tabs, and its
+ * header the page's back, title and menu.
+ */
+export const phoneApp = installed && phone;
+
 /** Puts `sodeli-phone` on the root element of a phone, for the CSS that's for phones only. */
 export function markPhone(): void {
   document.documentElement.classList.add("sodeli-phone");

@@ -8,6 +8,7 @@ import {
   NavLink,
   ScrollArea,
   Stack,
+  rem,
   Text,
   UnstyledButton,
   useMantineTheme,
@@ -15,15 +16,15 @@ import {
 import { useDisclosure, useLocalStorage, useMediaQuery } from "@mantine/hooks";
 import { IconCheckbox, IconChevronDown, IconFileZip, IconLogout, IconSettings } from "@tabler/icons-react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { type ReactNode, useCallback, useEffect } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { requestLogout } from "../auth/logout";
 import type { Session } from "../auth/session";
 import { desktop } from "../desktop";
 import { useExport } from "../export/useExport";
-import { installed } from "../installed";
+import { installed, phoneApp } from "../installed";
 import { t } from "../i18n";
 import { router } from "../router";
-import { shellSafeArea } from "../safeArea";
+import { plusSafeArea, safeArea, shellSafeArea } from "../safeArea";
 import { startDesktopReminders } from "../reminders/desktopReminders";
 import { renewPush } from "../reminders/push";
 import { loadServerConfig } from "../store/serverConfig";
@@ -44,6 +45,8 @@ import { ServerNotices } from "./ServerNotices";
 import { SidebarFooter } from "./SyncStatus";
 import { TabBar } from "./TabBar";
 import { useEdgeSwipe } from "./useEdgeSwipe";
+import { BottomNav } from "./BottomNav";
+import { HeaderSlot } from "./headerSlot";
 import { OpenInTab, useTabs } from "./useTabs";
 
 /**
@@ -51,7 +54,9 @@ import { OpenInTab, useTabs } from "./useTabs";
  * account, the search, the tasks (TasksScreen), its favourites, the space and its page tree, and the main area. On
  * narrow screens the sidebar folds away behind the header's burger; on wide ones Mod+\ hides it, and the burger brings
  * it back; on narrow ones it closes again once something opens from it, and in the installed web app, swipes from the
- * edges open it, go back or open the page's outline (useEdgeSwipe). The app's keyboard shortcuts start here (src/shortcuts).
+ * edges open it, go back or open the page's outline (useEdgeSwipe). The installed web app on a phone has no tabs but a
+ * bar at the foot (BottomNav), and a page's back, title and menu in the header (HeaderSlot). The app's keyboard
+ * shortcuts start here (src/shortcuts).
  */
 export function Shell({ session, children }: { session: Session; children: ReactNode }) {
   const [opened, { toggle, open, close }] = useDisclosure();
@@ -71,12 +76,16 @@ export function Shell({ session, children }: { session: Session; children: React
   // The installed web app, as apps do: a swipe from the left edge opens it (or goes back from a page below the first
   // level), one to the left closes it.
   useEdgeSwipe(installed && !wide, opened, open, close);
+  // The installed web app on a phone: no tabs, which nothing would show, but a screen's own header, and a bar at the
+  // foot (BottomNav).
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
 
   return (
-    <OpenInTab value={tabs.open}>
+    <OpenInTab value={phoneApp ? null : tabs.open}>
       <AppShell
         header={shellSafeArea.header}
         navbar={{ width: 280, breakpoint: "sm", collapsed: { mobile: !opened, desktop: hidden } }}
+        footer={phoneApp ? { height: plusSafeArea(rem(56), "bottom") } : undefined}
         padding="md"
       >
         <AppShell.Header style={shellSafeArea.headerStyle}>
@@ -88,7 +97,11 @@ export function Shell({ session, children }: { session: Session; children: React
               size="sm"
               aria-label={t("shell.toggleSidebar")}
             />
-            <TabBar tabs={tabs} />
+            {phoneApp ? (
+              <Group ref={setSlot} gap={4} wrap="nowrap" style={{ flex: 1, minWidth: 0 }} data-header-slot />
+            ) : (
+              <TabBar tabs={tabs} />
+            )}
           </Group>
         </AppShell.Header>
 
@@ -126,7 +139,26 @@ export function Shell({ session, children }: { session: Session; children: React
           </AppShell.Section>
         </AppShell.Navbar>
 
-        <AppShell.Main style={shellSafeArea.mainStyle}>{children}</AppShell.Main>
+        <AppShell.Main
+          style={
+            phoneApp
+              ? // Above the bar at the foot, which keeps out of the Home indicator itself.
+                {
+                  ...shellSafeArea.mainStyle,
+                  paddingBottom: "calc(var(--app-shell-footer-offset, 0rem) + var(--app-shell-padding))",
+                }
+              : shellSafeArea.mainStyle
+          }
+        >
+          <HeaderSlot value={slot}>{children}</HeaderSlot>
+        </AppShell.Main>
+        {phoneApp && (
+          <AppShell.Footer
+            style={{ paddingBottom: safeArea.bottom, paddingLeft: safeArea.left, paddingRight: safeArea.right }}
+          >
+            <BottomNav />
+          </AppShell.Footer>
+        )}
         <ExportShortcut />
         <ShellShortcuts tabs={tabs} toggleSidebar={toggleSidebar} showSidebar={showSidebar} />
         <ShortcutsDialog />

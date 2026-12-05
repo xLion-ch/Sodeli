@@ -30,10 +30,13 @@ import {
   IconCheck,
   IconDots,
   IconListNumbers,
+  IconStar,
+  IconStarFilled,
 } from "@tabler/icons-react";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { Link, useParams, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { History } from "../components/History";
 import { FileProblemAlert } from "../components/FileProblemAlert";
 import { PageLock } from "../components/encryption/PageLock";
@@ -42,6 +45,9 @@ import { PageOutline } from "../components/PageOutline";
 import { OUTLINE_ROOM, useOutline } from "../components/outline";
 import { useSwipePage } from "../components/useEdgeSwipe";
 import { FavoriteButton } from "../components/FavoriteButton";
+import { HeaderSlot } from "../components/headerSlot";
+import { noteOpened } from "../components/recentlyOpened";
+import { phoneApp } from "../installed";
 import { TitleIcon } from "../components/TitleIcon";
 import { PageIcon } from "../components/PageIcon";
 import { RestoreVersionButton } from "../components/RestoreVersionButton";
@@ -99,6 +105,11 @@ export function PageScreen() {
     [space, id],
   );
 
+  // The pages last opened, which a phone's search offers in place of tabs (recentlyOpened.ts).
+  useEffect(() => noteOpened(store.name, { space, page: id }), [store, space, id]);
+  const headerSlot = useContext(HeaderSlot);
+  const favorite = useLocalQuery((store) => isFavorite(store, space, id), [space, id]);
+
   // Opening a page makes its space the sidebar's, once: the sidebar may then switch to another while it stays open.
   const opened = useRef<string | null>(null);
   const editorFocus = useRef<EditorFocus | null>(null);
@@ -143,7 +154,24 @@ export function PageScreen() {
   const withOutline = state.page.kind === "page";
   return (
     <Box style={{ paddingRight: withOutline && wide && outline.pinned ? OUTLINE_ROOM : undefined }}>
-      <Group justify="space-between" gap="sm" wrap="nowrap" mb="md">
+      {phoneApp && headerSlot
+        ? createPortal(
+            <PhoneHeader
+              space={space}
+              page={state.page}
+              trashed={state.trashed}
+              subpages={state.subpages}
+              editable={editable}
+              favorite={favorite ?? false}
+              outline={withOutline ? outline.toggle : null}
+              onLinks={openLinks}
+              onHistory={openHistory}
+              onPdf={openPdf}
+            />,
+            headerSlot,
+          )
+        : null}
+      <Group justify="space-between" gap="sm" wrap="nowrap" mb="md" display={phoneApp ? "none" : undefined}>
         <PagePath space={space} ancestors={state.ancestors} page={state.page} />
         <Group gap={6} wrap="nowrap">
           <PageLock space={space} page={id} />
@@ -289,6 +317,109 @@ export function PageScreen() {
         )}
       </Container>
     </Box>
+  );
+}
+
+/**
+ * The installed web app's header on a phone, for a page: back, as the system's would, the page's title, and one menu
+ * of what the page's buttons do elsewhere: its star, its links, its outline, its history, its exports and its options.
+ */
+function PhoneHeader({
+  space,
+  page,
+  trashed,
+  subpages,
+  editable,
+  favorite,
+  outline,
+  onLinks,
+  onHistory,
+  onPdf,
+}: {
+  space: string;
+  page: Page;
+  trashed: boolean;
+  subpages: boolean;
+  editable: boolean;
+  favorite: boolean;
+  /** Opens the outline, for a page of blocks. */
+  outline: (() => void) | null;
+  onLinks: () => void;
+  onHistory: () => void;
+  onPdf: () => void;
+}) {
+  const store = useStore();
+  const exporter = useExport();
+  useRouterState({ select: (state) => state.location.href });
+  return (
+    <>
+      {router.history.canGoBack() && (
+        <ActionIcon variant="subtle" color="gray" aria-label={t("nav.back")} onClick={() => router.history.back()}>
+          <IconChevronLeft size={22} />
+        </ActionIcon>
+      )}
+      <Group gap={6} wrap="nowrap" style={{ flex: 1, minWidth: 0 }} aria-current="page" data-header-title>
+        <PageIcon icon={page.icon} database={page.kind === "database"} />
+        <Text fw={500} truncate>
+          {pageTitle(page)}
+        </Text>
+      </Group>
+      <PageLock space={space} page={page.id} />
+      <Menu position="bottom-end">
+        <Menu.Target>
+          <ActionIcon variant="subtle" color="gray" aria-label={t("pages.actions", { title: pageTitle(page) })}>
+            <IconDots size={20} />
+          </ActionIcon>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {!trashed && (
+            <Menu.Item
+              leftSection={
+                favorite ? <IconStarFilled size={16} color="var(--mantine-color-yellow-5)" /> : <IconStar size={16} />
+              }
+              onClick={() => void setFavorite(store, space, page.id, !favorite)}
+            >
+              {favorite ? t("favorites.remove") : t("favorites.add")}
+            </Menu.Item>
+          )}
+          {!trashed && (
+            <Menu.Item leftSection={<IconLink size={16} />} onClick={onLinks}>
+              {t("links.title")}
+            </Menu.Item>
+          )}
+          {outline && (
+            <Menu.Item leftSection={<IconListTree size={16} />} onClick={outline}>
+              {t("outline.title")}
+            </Menu.Item>
+          )}
+          <Menu.Item leftSection={<IconHistory size={16} />} onClick={onHistory}>
+            {t("history.title")}
+          </Menu.Item>
+          {outline && editable && (
+            <Menu.Item
+              leftSection={<IconListNumbers size={16} />}
+              rightSection={page.numberHeadings ? <IconCheck size={14} /> : null}
+              onClick={() => void setNumberHeadings(store, space, page.id, !page.numberHeadings)}
+            >
+              {t("pages.numberHeadings")}
+            </Menu.Item>
+          )}
+          <Menu.Divider />
+          <Menu.Label>{t("export.title")}</Menu.Label>
+          <Menu.Item leftSection={<IconFileText size={16} />} onClick={() => void exporter.page(space, page.id, false)}>
+            {t("export.page")}
+          </Menu.Item>
+          {subpages && (
+            <Menu.Item leftSection={<IconFolder size={16} />} onClick={() => void exporter.page(space, page.id, true)}>
+              {t("export.withSubpages")}
+            </Menu.Item>
+          )}
+          <Menu.Item leftSection={<IconFileTypePdf size={16} />} onClick={onPdf}>
+            {t("pdf.menu")}
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+    </>
   );
 }
 
