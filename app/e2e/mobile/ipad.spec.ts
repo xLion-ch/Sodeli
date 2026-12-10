@@ -47,3 +47,21 @@ for (const [name, viewport] of [
     await context.close();
   });
 }
+
+test("leaves room for the window's controls left of the tabs, as an app on the Home Screen", async ({
+  browser,
+  contextOptions,
+}) => {
+  const context = await browser.newContext(contextOptions);
+  const page = await context.newPage();
+  await setUpAdmin(page);
+  const tabs = page.getByRole("tablist");
+  expect((await tabs.boundingBox())!.x).toBeLessThan(72);
+
+  // As iOS tells the Home Screen's web app.
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, "standalone", { get: () => true }));
+  await page.reload();
+  await expect(page.locator("[data-header]")).toHaveCSS("padding-left", "72px");
+  expect((await tabs.boundingBox())!.x).toBeGreaterThanOrEqual(72);
+  await context.close();
+});

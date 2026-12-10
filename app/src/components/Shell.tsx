@@ -21,7 +21,7 @@ import { requestLogout } from "../auth/logout";
 import type { Session } from "../auth/session";
 import { desktop } from "../desktop";
 import { useExport } from "../export/useExport";
-import { installed, phoneApp } from "../installed";
+import { installed, ipadApp, phoneApp, WINDOW_CONTROLS_WIDTH } from "../installed";
 import { t } from "../i18n";
 import { router } from "../router";
 import { plusSafeArea, safeArea, shellSafeArea } from "../safeArea";
@@ -90,7 +90,15 @@ export function Shell({ session, children }: { session: Session; children: React
         padding="md"
       >
         <AppShell.Header style={shellSafeArea.headerStyle}>
-          <Group h="100%" px="md" gap="sm" wrap="nowrap">
+          <Group
+            h="100%"
+            px="md"
+            // Right of the window's controls on an iPad.
+            pl={ipadApp ? WINDOW_CONTROLS_WIDTH : undefined}
+            gap="sm"
+            wrap="nowrap"
+            data-header
+          >
             <Burger
               opened={wide ? !hidden : opened}
               onClick={toggleSidebar}

@@ -34,6 +34,15 @@ export const phone =
  */
 export const phoneApp = installed && phone;
 
+/**
+ * The installed web app on an iPad, whose window controls iPadOS draws over the top left of the page, where the
+ * header's burger and tabs would be.
+ */
+export const ipadApp = installedIos && !phone;
+
+/** The room the header leaves at its left for an iPad's window controls (ipadApp). */
+export const WINDOW_CONTROLS_WIDTH = 72;
+
 /** Puts `sodeli-phone` on the root element of a phone, for the CSS that's for phones only. */
 export function markPhone(): void {
   document.documentElement.classList.add("sodeli-phone");
