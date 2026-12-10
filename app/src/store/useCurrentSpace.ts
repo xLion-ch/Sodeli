@@ -3,8 +3,9 @@ import { listSpaces, type Space } from "./spaces";
 import { useLocalQuery, useStore } from "./useStore";
 
 /**
- * The space the sidebar shows, remembered per account on this device (localStorage, a convenience only): the
- * personal one until another is picked, and again when the one picked is gone.
+ * The current space, which new pages without a place of their own go into: the one of the page last opened, or the
+ * space last made, remembered per account on this device (localStorage, a convenience only). The personal one until
+ * then, and again when that one is gone.
  */
 export function useCurrentSpace(): {
   spaces: Space[] | undefined;

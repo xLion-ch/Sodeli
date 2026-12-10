@@ -36,10 +36,9 @@ test("backs up the account's spaces, and restores them as new ones", async ({ pa
   await expect(page.locator("[data-backup-message]")).toHaveText("Restored 1 space.");
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Switch space" }).click();
-  await expect(page.getByRole("menuitem", { name: "Personal" })).toHaveCount(2);
-  await page.getByRole("menuitem", { name: "Personal" }).last().click();
-  await expect(page.getByRole("navigation").getByRole("link", { name: "Trip" })).toBeVisible();
+  // Beside the personal space, a space of the same name with its pages.
+  await expect(page.getByRole("tree", { name: "Personal" })).toHaveCount(2);
+  await expect(page.getByRole("tree", { name: "Personal" }).last().getByRole("link", { name: "Trip" })).toBeVisible();
 
   // Something else is no backup.
   await page.goto("/settings?tab=data");

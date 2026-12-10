@@ -1,112 +1,72 @@
-import { Badge, Button, Group, Menu, Modal, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Box, Button, Group, Menu, Modal, Stack, Text, TextInput, Tooltip } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import {
-  IconCheck,
-  IconDoorExit,
-  IconIcons,
-  IconPencil,
-  IconPlus,
-  IconSelector,
-  IconStack2,
-  IconUsers,
-} from "@tabler/icons-react";
+import { IconDoorExit, IconDots, IconIcons, IconPencil, IconPlus, IconStack2, IconUsers } from "@tabler/icons-react";
 import { useState } from "react";
 import { t } from "../i18n";
 import { createSpace, renameSpace, setSpaceIcon, type Space, SPACE_NAME_MAX } from "../store/spaces";
 import { useCurrentSpace } from "../store/useCurrentSpace";
 import { useStore } from "../store/useStore";
 import { IconPickerPanel } from "./IconPicker";
-import { PageIcon } from "./PageIcon";
-import { spaceName } from "./spaceName";
 import { LeaveSpace } from "./LeaveSpace";
+import { PageIcon } from "./PageIcon";
+import { PageTree } from "./PageTree";
 import { SpaceMembers } from "./SpaceMembers";
+import { spaceName } from "./spaceName";
 
 /**
- * The sidebar's space, with its icon: which one the page tree shows, switched, created, renamed and given an icon (as
- * pages are, IconPickerPanel) from its menu, which also opens a shared space's members, and leaves one. All of it but
- * the members and leaving works offline: a new space is made on the server with its first push.
+ * The sidebar's spaces, each with its pages (PageTree), the personal one first: created from the + beside their
+ * heading, and renamed, given an icon (as pages are, IconPickerPanel), shown a shared one's members, and left from each
+ * one's menu. All of it but the members and leaving works offline: a new space is made on the server with its first
+ * push. New pages without a place of their own go into the space of the page last opened (useCurrentSpace).
  */
-export function SpaceSwitcher() {
+export function Spaces() {
   const store = useStore();
-  const { spaces, current, select } = useCurrentSpace();
+  const { spaces, select } = useCurrentSpace();
   const [editing, setEditing] = useState<{ kind: "create" } | { kind: "rename"; space: Space } | null>(null);
   // The space whose members are open, as the list has it now: its role may change while they're open.
   const [membersOf, setMembersOf] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<Space | null>(null);
   const [iconOf, setIconOf] = useState<Space | null>(null);
 
-  if (!spaces || !current) return null;
+  if (!spaces) return null;
   const members = spaces.find((space) => space.id === membersOf);
 
   return (
-    <>
-      <Menu position="bottom-start" width="target">
-        <Menu.Target>
-          <UnstyledButton
-            w="100%"
-            p="xs"
-            style={{ borderRadius: "var(--mantine-radius-md)" }}
-            aria-label={t("spaces.switch")}
-            data-space={current.id}
+    <Box data-spaces>
+      <Group justify="space-between" pr="xs" mb={4} wrap="nowrap">
+        <Text size="xs" fw={600} c="dimmed" px="xs">
+          {t("spaces.title")}
+        </Text>
+        <Tooltip label={t("spaces.new")} withArrow>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="sm"
+            onClick={() => setEditing({ kind: "create" })}
+            aria-label={t("spaces.new")}
           >
-            <Group gap="sm" wrap="nowrap">
-              <SpaceIcon space={current} />
-              <Text size="sm" fw={500} truncate style={{ flex: 1 }}>
-                {spaceName(current)}
-              </Text>
-              {current.role === "reader" && (
-                <Badge size="xs" variant="light" color="gray" style={{ flexShrink: 0 }}>
-                  {t("spaces.readOnly")}
-                </Badge>
-              )}
-              <IconSelector size={14} />
-            </Group>
-          </UnstyledButton>
-        </Menu.Target>
-        <Menu.Dropdown>
-          <Menu.Label>{t("spaces.title")}</Menu.Label>
-          {spaces.map((space) => (
-            <Menu.Item
-              key={space.id}
-              onClick={() => select(space.id)}
-              leftSection={<SpaceIcon space={space} />}
-              rightSection={space.id === current.id ? <IconCheck size={14} /> : null}
-            >
-              {spaceName(space)}
-            </Menu.Item>
-          ))}
-          <Menu.Divider />
-          {!current.personal && (
-            <Menu.Item leftSection={<IconUsers size={16} />} onClick={() => setMembersOf(current.id)}>
-              {t("spaces.members")}
-            </Menu.Item>
-          )}
-          {current.role === "owner" && (
-            <Menu.Item
-              leftSection={<IconPencil size={16} />}
-              onClick={() => setEditing({ kind: "rename", space: current })}
-            >
-              {t("spaces.rename")}
-            </Menu.Item>
-          )}
-          {current.role === "owner" && (
-            <Menu.Item leftSection={<IconIcons size={16} />} onClick={() => setIconOf(current)}>
-              {t("spaces.icon")}
-            </Menu.Item>
-          )}
-          <Menu.Item leftSection={<IconPlus size={16} />} onClick={() => setEditing({ kind: "create" })}>
-            {t("spaces.create")}
-          </Menu.Item>
-          {!current.personal && (
-            <>
-              <Menu.Divider />
-              <Menu.Item color="red" leftSection={<IconDoorExit size={16} />} onClick={() => setLeaving(current)}>
-                {t("spaces.leave")}
-              </Menu.Item>
-            </>
-          )}
-        </Menu.Dropdown>
-      </Menu>
+            <IconPlus size={14} />
+          </ActionIcon>
+        </Tooltip>
+      </Group>
+      <Stack gap="sm">
+        {spaces.map((space) => (
+          <PageTree
+            key={space.id}
+            space={space}
+            icon={<SpaceIcon space={space} />}
+            menu={
+              <SpaceMenu
+                space={space}
+                onMembers={() => setMembersOf(space.id)}
+                onRename={() => setEditing({ kind: "rename", space })}
+                onIcon={() => setIconOf(space)}
+                onLeave={() => setLeaving(space)}
+              />
+            }
+          />
+        ))}
+      </Stack>
       <Modal opened={iconOf !== null} onClose={() => setIconOf(null)} title={t("spaces.iconTitle")} size={372}>
         {iconOf && (
           <IconPickerPanel
@@ -140,7 +100,62 @@ export function SpaceSwitcher() {
           />
         )}
       </Modal>
-    </>
+    </Box>
+  );
+}
+
+/** A space's menu, beside its name: its members, renaming it and its icon (its owner), and leaving it. */
+function SpaceMenu({
+  space,
+  onMembers,
+  onRename,
+  onIcon,
+  onLeave,
+}: {
+  space: Space;
+  onMembers: () => void;
+  onRename: () => void;
+  onIcon: () => void;
+  onLeave: () => void;
+}) {
+  return (
+    <Menu position="bottom-end">
+      <Menu.Target>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          size="sm"
+          aria-label={t("spaces.actions", { name: spaceName(space) })}
+        >
+          <IconDots size={14} />
+        </ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown>
+        {!space.personal && (
+          <Menu.Item leftSection={<IconUsers size={16} />} onClick={onMembers}>
+            {t("spaces.members")}
+          </Menu.Item>
+        )}
+        {space.role === "owner" && (
+          <Menu.Item leftSection={<IconPencil size={16} />} onClick={onRename}>
+            {t("spaces.rename")}
+          </Menu.Item>
+        )}
+        {space.role === "owner" && (
+          <Menu.Item leftSection={<IconIcons size={16} />} onClick={onIcon}>
+            {t("spaces.icon")}
+          </Menu.Item>
+        )}
+        {!space.personal && (
+          <>
+            <Menu.Divider />
+            <Menu.Item color="red" leftSection={<IconDoorExit size={16} />} onClick={onLeave}>
+              {t("spaces.leave")}
+            </Menu.Item>
+          </>
+        )}
+      </Menu.Dropdown>
+    </Menu>
   );
 }
 
@@ -181,7 +196,7 @@ function SpaceNameForm({
 function SpaceIcon({ space }: { space: Space }) {
   return (
     <span style={{ display: "flex", flexShrink: 0 }} data-space-icon={space.icon ?? undefined}>
-      <PageIcon icon={space.icon} size={22} symbol={IconStack2} />
+      <PageIcon icon={space.icon} size={16} symbol={IconStack2} />
     </span>
   );
 }

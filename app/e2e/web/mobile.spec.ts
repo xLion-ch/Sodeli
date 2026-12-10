@@ -101,7 +101,7 @@ test("in the installed web app, a swipe from the left edge goes back from a subp
   // On a first-level page, the sidebar, from which a subpage.
   await swipe(page, { x: 5, y: 400 }, { x: 250, y: 410 });
   await expect(sync).toBeInViewport();
-  await page.getByRole("tree", { name: "Pages" }).getByRole("button", { name: "Actions for Garden" }).click();
+  await page.getByRole("tree", { name: "Personal" }).getByRole("button", { name: "Actions for Garden" }).click();
   await page.getByRole("menuitem", { name: "Add a subpage" }).click();
   await expect(page).not.toHaveURL(garden);
   await expect(sync).not.toBeInViewport();
@@ -129,7 +129,7 @@ test("on a touch screen, a tap in the sidebar isn't taken for a hover, which iOS
   const page = await context.newPage();
   await setUpAdmin(page);
   const burger = page.getByRole("button", { name: "Show or hide the sidebar" });
-  const tree = page.getByRole("tree", { name: "Pages" });
+  const tree = page.getByRole("tree", { name: "Personal" });
   const title = page.getByRole("textbox", { name: "Title" });
   // A tap at the middle of what's in the sidebar, once it has slid in.
   const tap = async (target: Locator) => {
@@ -381,7 +381,7 @@ test("on a phone, tree rows, menu items and icon buttons are about 44 px, as tou
     const page = await context.newPage();
     if (first) await setUpAdmin(page);
     else await logIn(page);
-    const tree = page.getByRole("tree", { name: "Pages" });
+    const tree = page.getByRole("tree", { name: "Personal" });
     await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
     if (first) {
       await page.getByRole("button", { name: "New page" }).click();

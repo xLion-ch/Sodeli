@@ -1,11 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
-import { logIn, resetDatabase, setUpAdmin } from "../support/helpers";
+import { createSpace, logIn, resetDatabase, setUpAdmin, spaceSection } from "../support/helpers";
 
 test.beforeEach(() => resetDatabase());
 
-async function newPage(page: Page, title: string): Promise<void> {
+/** Makes a page in a space, the personal one unless another is named. */
+async function newPage(page: Page, title: string, space = "Personal"): Promise<void> {
   const urlBefore = page.url();
-  await page.getByRole("button", { name: "New page" }).click();
+  await spaceSection(page, space).getByRole("button", { name: "New page" }).click();
   await expect(page).not.toHaveURL(urlBefore);
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 }
@@ -18,18 +19,14 @@ test("stars pages of any space into the account's favourites, on all its devices
   await page.getByRole("button", { name: "Add to favourites" }).click();
   await expect(page.getByRole("button", { name: "Remove from favourites" })).toBeVisible();
 
-  const switcher = page.getByRole("button", { name: "Switch space" });
-  await switcher.click();
-  await page.getByRole("menuitem", { name: "New space…" }).click();
-  await page.getByRole("textbox", { name: "Name" }).fill("Work");
-  await page.getByRole("button", { name: "Create space" }).click();
-  await newPage(page, "Plans");
+  await createSpace(page, "Work");
+  await newPage(page, "Plans", "Work");
   await page.getByRole("button", { name: "Add to favourites" }).click();
   await expect(favorites.getByRole("link")).toHaveText(["Diary", "Plans"]);
 
   // With its subpages, as a tree.
   const plans = page.url();
-  await page.getByRole("tree", { name: "Pages" }).getByRole("button", { name: "Actions for Plans" }).click();
+  await page.getByRole("tree", { name: "Work" }).getByRole("button", { name: "Actions for Plans" }).click();
   await page.getByRole("menuitem", { name: "Add a subpage" }).click();
   await expect(page).not.toHaveURL(plans);
   await page.getByRole("textbox", { name: "Title" }).fill("Q1");
@@ -45,7 +42,6 @@ test("stars pages of any space into the account's favourites, on all its devices
   // A favourite of another space opens from the sidebar.
   await favorites.getByRole("link", { name: "Diary" }).click();
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Diary");
-  await expect(switcher).toHaveText("Personal");
   await expect(favorites.getByRole("link")).toHaveText(["Diary", "Plans"]);
   await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
 
@@ -70,7 +66,7 @@ test("stars a page from its menu in the sidebar's tree, by its dots or a right c
   await expect(page.getByRole("button", { name: "Remove from favourites" })).toBeVisible();
   await expect(page.getByRole("menu")).toHaveCount(0);
 
-  await page.getByRole("tree", { name: "Pages" }).getByRole("link", { name: "Ideas" }).click({ button: "right" });
+  await page.getByRole("tree", { name: "Personal" }).getByRole("link", { name: "Ideas" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove from favourites" }).click();
   await expect(favorites.getByRole("link")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add to favourites" })).toBeVisible();
@@ -104,7 +100,7 @@ test("moves pages inside the favourites as in the page tree: into a page, and be
   const favorites = page.locator("[data-favorites]");
   const rows = favorites.locator("[data-favorite]");
   for (const title of ["Trips", "Rome", "Paris"]) await newPage(page, title);
-  await page.getByRole("tree", { name: "Pages" }).getByRole("link", { name: "Trips" }).click();
+  await page.getByRole("tree", { name: "Personal" }).getByRole("link", { name: "Trips" }).click();
   await page.getByRole("button", { name: "Add to favourites" }).click();
   await expect(favorites.getByRole("link")).toHaveText(["Trips"]);
 
@@ -130,22 +126,22 @@ test("folds the favourites and the pages away by their headings, until shown aga
   await newPage(page, "Ideas");
   await page.getByRole("button", { name: "Add to favourites" }).click();
   const favorites = page.getByRole("tree", { name: "Favourites" });
-  const pages = page.getByRole("tree", { name: "Pages" });
+  const pages = page.getByRole("tree", { name: "Personal" });
   await expect(favorites.getByRole("link", { name: "Ideas" })).toBeVisible();
 
   await page.getByRole("button", { name: "Favourites", exact: true }).click();
   await expect(favorites).toHaveCount(0);
   await expect(pages.getByRole("link", { name: "Ideas" })).toBeVisible();
-  await page.getByRole("button", { name: "Pages", exact: true }).click();
+  await page.getByRole("button", { name: "Personal", exact: true }).click();
   await expect(pages).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Pages", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Personal", exact: true })).toHaveAttribute("aria-expanded", "false");
 
   await page.reload();
-  await expect(page.getByRole("button", { name: "Pages", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Personal", exact: true })).toBeVisible();
   await expect(favorites).toHaveCount(0);
   await expect(pages).toHaveCount(0);
   await page.getByRole("button", { name: "Favourites", exact: true }).click();
-  await page.getByRole("button", { name: "Pages", exact: true }).click();
+  await page.getByRole("button", { name: "Personal", exact: true }).click();
   await expect(favorites.getByRole("link", { name: "Ideas" })).toBeVisible();
   await expect(pages.getByRole("link", { name: "Ideas" })).toBeVisible();
 });

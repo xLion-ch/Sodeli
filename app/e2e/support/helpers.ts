@@ -180,3 +180,24 @@ export async function launchDesktop(
   });
   return { app, page: await app.firstWindow(), userData };
 }
+
+/** A space's section in the sidebar, with its pages, by its name. */
+export function spaceSection(page: Page, name: string) {
+  return page.locator("[data-space]").filter({
+    has: page.locator("[data-tree-heading]").getByText(name, { exact: true }),
+  });
+}
+
+/** Picks `item` from a space's menu in the sidebar. */
+export async function spaceAction(page: Page, space: string, item: string): Promise<void> {
+  await page.getByRole("button", { name: `Actions for the space ${space}` }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
+/** Makes a space from the sidebar, which shows it then. */
+export async function createSpace(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "New space", exact: true }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill(name);
+  await page.getByRole("button", { name: "Create space" }).click();
+  await expect(spaceSection(page, name)).toBeVisible();
+}

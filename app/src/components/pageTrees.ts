@@ -126,10 +126,10 @@ function siblingsOf(
 }
 
 /**
- * A tree's heading in the sidebar, Favourites or Pages: clicking it folds the tree away, or shows it again, as
+ * A tree's heading in the sidebar, Favourites or a space's: clicking it folds the tree away, or shows it again, as
  * remembered on the device (TreeHeading): whether it's open, and a function to flip it.
  */
-export function useTreeOpen(name: "favorites" | "pages"): [boolean, () => void] {
+export function useTreeOpen(name: "favorites" | `space.${string}`): [boolean, () => void] {
   const [collapsed, setCollapsed] = useLocalStorage({ key: `sodeli.treeCollapsed.${name}`, defaultValue: false });
   return [!collapsed, () => setCollapsed((collapsed) => !collapsed)];
 }

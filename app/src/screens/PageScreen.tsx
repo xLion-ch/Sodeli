@@ -69,8 +69,8 @@ import { canEdit as roleCanEdit, useSpaceRole } from "../store/useSpaceRole";
 import { useLocalQuery, useStore } from "../store/useStore";
 
 /**
- * A page: its icon, its title, its blocks, and the pages that link to it. Opening it makes its space the
- * sidebar's. A page in the trash, and every page of a space the account only reads, is shown read-only.
+ * A page: its icon, its title, its blocks, and the pages that link to it. Opening it makes its space the current
+ * one, which new pages go into (useCurrentSpace). A page in the trash, and every page of a space the account only reads, is shown read-only.
  */
 export function PageScreen() {
   const { space, page: id } = useParams({ from: "/logged-in/spaces/$space/pages/$page" });

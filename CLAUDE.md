@@ -51,6 +51,7 @@ Run the checks of every side you changed before calling work done.
 - Sync: Sodeli's own operation log of records, a hybrid logical clock, latest stamp wins per field, fractional positions. Spaces are the unit of sync and sharing.
 - Editor: BlockNote's MPL packages only, never `@blocknote/xl-*`. One record per block. Databases are pages, rows are pages.
 - Icons: a Tabler icon in a theme colour. No covers.
+- Sidebar: every space a section of its own, with its pages and its menu, no switcher; pages made without a place go into the space of the page last opened.
 - Code blocks: Shiki on its JavaScript engine (no WebAssembly in the CSP), with a fixed set of grammars in the build (`editor/codeBlocks.ts`).
 - Swipes in the installed web app replace the system's back and forward: from the left edge, the sidebar on the home screen or a first-level page, else back in history; from the right edge, the outline.
 - The installed web app on an iPad behaves as the desktop app does: what's for phones is for phones only, a screen whose shorter side is under 600 px. The edge swipes stay below `sm`, iPads included.

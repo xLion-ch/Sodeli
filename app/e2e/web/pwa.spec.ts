@@ -123,7 +123,7 @@ test("offers New page and Tasks as shortcuts, and makes a page of what's shared,
   await expect(title).toHaveValue("Plums");
   await expect(page.locator(".bn-editor")).toContainText("Ripe in August");
   await expect(page.locator(".bn-editor a[href='https://example.com/plums']")).toBeVisible();
-  const tree = page.getByRole("tree", { name: "Pages" });
+  const tree = page.getByRole("tree", { name: "Personal" });
   await tree.getByRole("button", { name: "Show subpages" }).click();
   await expect(tree.locator("[data-depth='1']")).toHaveText("Plums");
 });

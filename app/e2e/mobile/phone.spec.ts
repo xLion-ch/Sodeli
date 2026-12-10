@@ -14,7 +14,7 @@ test("opens the sidebar, writes a page with the toolbar, moves a page and opens 
   await expect(page.locator("html")).toHaveClass(/sodeli-phone/);
   const burger = page.getByRole("button", { name: "Show or hide the sidebar" });
   const title = page.getByRole("textbox", { name: "Title" });
-  const tree = page.getByRole("tree", { name: "Pages" });
+  const tree = page.getByRole("tree", { name: "Personal" });
 
   // The sidebar, behind the burger, which closes as a page opens from it.
   await burger.tap();

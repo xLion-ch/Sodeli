@@ -33,13 +33,11 @@ import { ShellShortcuts } from "../shortcuts/ShellShortcuts";
 import { ShortcutsDialog } from "../shortcuts/ShortcutsDialog";
 import { useShortcut } from "../shortcuts/useShortcut";
 import { countDue, listTasks } from "../store/tasks";
-import { useCurrentSpace } from "../store/useCurrentSpace";
 import { dayString } from "../database/dates";
 import { useLocalQuery, useStore } from "../store/useStore";
 import { Favorites } from "./Favorites";
-import { PageTree } from "./PageTree";
 import { Search } from "./Search";
-import { SpaceSwitcher } from "./SpaceSwitcher";
+import { Spaces } from "./Spaces";
 import { KeyGate } from "./encryption/KeyDialog";
 import { ServerNotices } from "./ServerNotices";
 import { SidebarFooter } from "./SyncStatus";
@@ -125,7 +123,6 @@ export function Shell({ session, children }: { session: Session; children: React
             <AccountMenu session={session} />
           </AppShell.Section>
           <AppShell.Section mt="xs">
-            <SpaceSwitcher />
             {/* On a phone's installed web app, the bar at the foot has Search and Tasks. */}
             <Search withLink={!phoneApp} />
             {!phoneApp && (
@@ -143,7 +140,7 @@ export function Shell({ session, children }: { session: Session; children: React
           </AppShell.Section>
           <AppShell.Section grow component={ScrollArea} mt="md">
             <Favorites />
-            <CurrentPageTree />
+            <Spaces />
           </AppShell.Section>
           <AppShell.Section pt="sm">
             <ServerNotices />
@@ -244,12 +241,6 @@ function DueCount() {
       {count}
     </Badge>
   );
-}
-
-/** The current space's pages. */
-function CurrentPageTree() {
-  const { current } = useCurrentSpace();
-  return current ? <PageTree key={current.id} space={current.id} /> : null;
 }
 
 function AccountMenu({ session }: { session: Session }) {

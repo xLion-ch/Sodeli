@@ -15,7 +15,7 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type DragEvent, useContext, useRef, useState } from "react";
+import { type DragEvent, type ReactNode, useContext, useRef, useState } from "react";
 import { t } from "../i18n";
 import { setFavorite } from "../store/favorites";
 import { isWithin, movePageToEnd, PAGE_TITLE_MAX, type PageNode, renamePage, trashPage } from "../store/pages";
@@ -27,8 +27,19 @@ import { pageTitle } from "./pageTitle";
 import { type Drop, type RowRef, sameRow, type TreeContext } from "./pageTrees";
 import { OpenInTab } from "./useTabs";
 
-/** A tree's heading in the sidebar, Favourites or Pages, which folds the tree away (useTreeOpen). */
-export function TreeHeading({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
+/** A tree's heading in the sidebar, Favourites or a space's, which folds the tree away (useTreeOpen). */
+export function TreeHeading({
+  label,
+  icon,
+  open,
+  onToggle,
+}: {
+  label: string;
+  /** Before its label: a space's icon. */
+  icon?: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+}) {
   return (
     <UnstyledButton
       onClick={onToggle}
@@ -37,7 +48,8 @@ export function TreeHeading({ label, open, onToggle }: { label: string; open: bo
       px="xs"
       style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0, borderRadius: "var(--mantine-radius-sm)" }}
     >
-      <Text size="xs" fw={600} c="dimmed" truncate>
+      {icon}
+      <Text size={icon ? "sm" : "xs"} fw={icon ? 500 : 600} c={icon ? undefined : "dimmed"} truncate>
         {label}
       </Text>
       {open ? (

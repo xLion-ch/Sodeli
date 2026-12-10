@@ -47,7 +47,7 @@ test("moves a page with Move to…, picking where it goes, from the tree and the
     await title.fill(name);
   }
   const menu = page.locator("[data-context-menu]");
-  const tree = page.getByRole("tree", { name: "Pages" });
+  const tree = page.getByRole("tree", { name: "Personal" });
   const row = (name: string) => tree.locator("[data-page][data-depth]").filter({ hasText: name });
   const picker = page.getByRole("dialog", { name: /^Move/ });
 

@@ -1,12 +1,14 @@
-import { ActionIcon, Box, Group, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Badge, Box, Group, Text, Tooltip } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { IconPlus, IconTable } from "@tabler/icons-react";
 import { useParams } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { t } from "../i18n";
 import { listPages, pageTree, withoutRows } from "../store/pages";
 import { favoritePages } from "../store/favorites";
+import type { Space } from "../store/spaces";
 import { useCanEdit } from "../store/useSpaceRole";
+import { spaceName } from "./spaceName";
 import { useLocalQuery, useStore } from "../store/useStore";
 import { ImportButton } from "./ImportButton";
 import { TrashButton } from "./TrashButton";
@@ -23,12 +25,23 @@ import {
 import { TreeHeading, TreeRow } from "./TreeRow";
 
 /**
- * The space's pages in the sidebar, as a tree of TreeRows, which the favourites' tree shares: open one with a click,
- * create pages and subpages, rename them, move them by dragging, and move them into the trash. A reader of the space
- * only opens them, and stars them: favourites are the account's. Which pages are expanded, and whether its heading
- * folded it away, is remembered on the device.
+ * A space's pages in the sidebar, under its icon and name, as a tree of TreeRows, which the favourites' tree shares:
+ * open one with a click, create pages and subpages, rename them, move them by dragging, and move them into the trash. A
+ * reader of the space only opens them, and stars them: favourites are the account's. Which pages are expanded, and
+ * whether its heading folded it away, is remembered on the device.
  */
-export function PageTree({ space }: { space: string }) {
+export function PageTree({
+  space: of,
+  icon,
+  menu,
+}: {
+  space: Space;
+  icon: ReactNode;
+  /** The space's own menu (Spaces). */
+  menu: ReactNode;
+}) {
+  const space = of.id;
+  const name = spaceName(of);
   const store = useStore();
   const pages = useLocalQuery((store) => listPages(store, space), [space]);
   const favorites = useLocalQuery((store) => favoritePages(store, space), [space]);
@@ -48,7 +61,7 @@ export function PageTree({ space }: { space: string }) {
       return next ? [...list, row.id] : list.filter((item) => item !== row.id);
     });
   const add = useAddPage(toggle);
-  const [shown, toggleShown] = useTreeOpen("pages");
+  const [shown, toggleShown] = useTreeOpen(`space.${space}`);
 
   if (!pages) return null;
   const tree = withoutRows(pageTree(pages));
@@ -77,33 +90,43 @@ export function PageTree({ space }: { space: string }) {
   };
 
   return (
-    <Box>
+    <Box data-space={space}>
       <Group justify="space-between" pr="xs" mb={4} wrap="nowrap">
-        <TreeHeading label={t("shell.pages")} open={shown} onToggle={toggleShown} />
-        <Group gap={2} wrap="nowrap" display={editable ? undefined : "none"}>
-          <ImportButton space={space} />
-          <Tooltip label={t("database.create")} withArrow>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size="sm"
-              onClick={() => void add(space, null, "database")}
-              aria-label={t("database.create")}
-            >
-              <IconTable size={14} />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={t("pages.create")} withArrow>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size="sm"
-              onClick={() => void add(space, null)}
-              aria-label={t("pages.create")}
-            >
-              <IconPlus size={14} />
-            </ActionIcon>
-          </Tooltip>
+        <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
+          <TreeHeading label={name} icon={icon} open={shown} onToggle={toggleShown} />
+          {of.role === "reader" && (
+            <Badge size="xs" variant="light" color="gray" style={{ flexShrink: 0 }}>
+              {t("spaces.readOnly")}
+            </Badge>
+          )}
+        </Group>
+        <Group gap={2} wrap="nowrap" style={{ flexShrink: 0 }}>
+          <Group gap={2} wrap="nowrap" display={editable ? undefined : "none"}>
+            <ImportButton space={space} />
+            <Tooltip label={t("database.create")} withArrow>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="sm"
+                onClick={() => void add(space, null, "database")}
+                aria-label={t("database.create")}
+              >
+                <IconTable size={14} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label={t("pages.create")} withArrow>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="sm"
+                onClick={() => void add(space, null)}
+                aria-label={t("pages.create")}
+              >
+                <IconPlus size={14} />
+              </ActionIcon>
+            </Tooltip>
+          </Group>
+          {menu}
         </Group>
       </Group>
       {!shown ? null : tree.length === 0 ? (
@@ -111,7 +134,7 @@ export function PageTree({ space }: { space: string }) {
           {t("shell.noPages")}
         </Text>
       ) : (
-        <Box role="tree" aria-label={t("shell.pages")}>
+        <Box role="tree" aria-label={name}>
           {tree.map((node) => (
             <TreeRow key={node.id} node={node} depth={0} context={context} />
           ))}
