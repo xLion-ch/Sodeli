@@ -87,3 +87,46 @@ test("puts an image dropped onto a line with text into it", async ({ page }) => 
   await expect(paragraph.locator("[data-inline-image] img")).toHaveAttribute("alt", "dropped.svg");
   await expect(page.locator(".bn-editor img.bn-visual-media")).toHaveCount(0);
 });
+
+test("copies an image, in the text or a block of its own, from its right-click menu", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await setUpAdmin(page);
+  const before = page.url();
+  await page.getByRole("button", { name: "New page" }).click();
+  await expect(page).not.toHaveURL(before);
+  await page.locator(".bn-editor").click();
+  await page.keyboard.type("Red ");
+  await pasteImage(page, "inline.svg");
+  const inline = page.locator(".bn-editor [data-inline-image] img");
+  const block = page.locator(".bn-editor img.bn-visual-media");
+  await expect(inline).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await pasteImage(page, "block.svg");
+  await expect(block).toHaveCount(1);
+  // Once the image block's toolbar has gone, which would cover the line above.
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("toolbar")).toHaveCount(0);
+
+  /** The clipboard's image: its kind and size. */
+  const clipboardImage = () =>
+    page.evaluate(`(async () => {
+      const [item] = await navigator.clipboard.read();
+      if (!item?.types.includes("image/png")) return null;
+      const bitmap = await createImageBitmap(await item.getType("image/png"));
+      return { width: bitmap.width, height: bitmap.height };
+    })()`);
+
+  for (const image of [inline, block]) {
+    await page.evaluate(`navigator.clipboard.writeText("nothing yet")`);
+    const box = (await image.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+    await page.locator("[data-context-menu]").getByRole("menuitem", { name: "Copy image" }).click();
+    await expect.poll(clipboardImage).toEqual({ width: 80, height: 40 });
+    await expect(page.locator("[data-context-menu]")).toHaveCount(0);
+  }
+
+  // In the text, the browser's own menu, for copying and pasting text.
+  const text = (await page.locator(".bn-editor [data-content-type='paragraph']").first().boundingBox())!;
+  await page.mouse.click(text.x + 8, text.y + text.height / 2, { button: "right" });
+  await expect(page.locator("[data-context-menu]")).toHaveCount(0);
+});

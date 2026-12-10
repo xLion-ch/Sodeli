@@ -26,6 +26,8 @@ import { createPortal } from "react-dom";
 import { OpenInTab } from "../components/useTabs";
 import { InlineDatabaseView } from "../database/InlineDatabaseView";
 import { loadAccountSettings } from "../store/accountSettings";
+import { ImageMenu } from "./ImageMenu";
+import { type ImageMenuAt, imageAt } from "./imageCopy";
 import { activeReplacements, type Replacement, setReplacements, textReplacements } from "./textReplacements";
 import { createDatabase } from "../store/databases";
 import { phone } from "../installed";
@@ -168,6 +170,7 @@ function Editor({
     initialContent: initialDocument.length > 0 ? (initialDocument as unknown as Schema["PartialBlock"][]) : undefined,
   });
   setEditorFiles(editor, files);
+  const [imageMenu, setImageMenu] = useState<ImageMenuAt | null>(null);
   setReplacements(editor, replacements);
   files.attach(editor);
   // Its images open in tabs of their own, where the app has tabs.
@@ -337,6 +340,14 @@ function Editor({
         event.stopPropagation();
         void insertInlineImages(editor, images, at);
       }}
+      onContextMenuCapture={(event) => {
+        // An image's own menu, with Copy image (imageMenu.tsx).
+        const image = imageAt(event.target);
+        if (!image) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setImageMenu({ x: event.clientX, y: event.clientY, image });
+      }}
       onKeyDownCapture={(event) => {
         // Tab and Shift+Tab with text selected, over one block or several: they all go in or out, as one would.
         // Mod+C and Mod+X with nothing selected copy or cut the cursor's line (lineClipboard.ts).
@@ -362,6 +373,7 @@ function Editor({
         editor.updateBlock(block, { props: { checked: !block.props.checked } });
       }}
     >
+      <ImageMenu at={imageMenu} onClose={() => setImageMenu(null)} />
       <SideMenuController sideMenu={PageSideMenu} />
       <FormattingToolbarController formattingToolbar={phone ? PhoneFileFormattingToolbar : FileFormattingToolbar} />
       <FilePanelController filePanel={UploadOnlyFilePanel} />
