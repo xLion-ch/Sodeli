@@ -217,7 +217,7 @@ final class Kernel
             $dav->map(['OPTIONS', 'GET', 'HEAD', 'PROPFIND', 'PUT', 'DELETE', 'MOVE'], '/calendars/{calendar}/{event}', CalDavEventAction::class);
         })->add(CalDavMiddleware::class)->add(CalDavRecorderMiddleware::class);
 
-        // The nightly backup, read-only, for a sync tool, by Basic Auth with config.php's backup.webdav. Every method,
+        // The hourly backup, read-only, for a sync tool, by Basic Auth with config.php's backup.webdav. Every method,
         // so that those that would write are refused as WebDAV refuses them (405), not by the app's page.
         $app->map(
             ['OPTIONS', 'PROPFIND', 'GET', 'HEAD', 'PUT', 'POST', 'PATCH', 'DELETE', 'PROPPATCH', 'MKCOL', 'COPY', 'MOVE', 'LOCK', 'UNLOCK'],

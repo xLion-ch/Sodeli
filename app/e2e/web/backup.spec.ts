@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { BACKUP_DAV, BASE_URL, SERVER_DIR } from "../support/env";
-import { ADMIN, enterInstallCode, logIn, makeNightlyBackup, resetDatabase, setUpAdmin } from "../support/helpers";
+import { ADMIN, enterInstallCode, logIn, makeHourlyBackup, resetDatabase, setUpAdmin } from "../support/helpers";
 
 test.beforeEach(() => resetDatabase());
 
@@ -90,7 +90,7 @@ const PNG = Buffer.from(
 );
 
 /**
- * Copies the nightly backup's WebDAV into a folder, as a sync tool does: every folder by PROPFIND, every file by GET.
+ * Copies the hourly backup's WebDAV into a folder, as a sync tool does: every folder by PROPFIND, every file by GET.
  * Answers the paths it copied.
  */
 async function syncByWebDav(folder: string): Promise<string[]> {
@@ -119,13 +119,13 @@ async function syncByWebDav(folder: string): Promise<string[]> {
   return copied;
 }
 
-test("the nightly backup, synced by WebDAV and zipped as a folder, restores onto an empty server", async ({
+test("the hourly backup, synced by WebDAV and zipped as a folder, restores onto an empty server", async ({
   page,
   browser,
 }, info) => {
   // server/var/backup/ is development's server's too: it starts and ends empty.
-  const nightly = path.join(SERVER_DIR, "var/backup");
-  fs.rmSync(nightly, { recursive: true, force: true });
+  const hourly = path.join(SERVER_DIR, "var/backup");
+  fs.rmSync(hourly, { recursive: true, force: true });
   try {
     await setUpAdmin(page);
     await newPage(page, "Trip");
@@ -140,7 +140,7 @@ test("the nightly backup, synced by WebDAV and zipped as a folder, restores onto
     await (await chooser).setFiles({ name: "beach.png", mimeType: "image/png", buffer: PNG });
     await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
 
-    makeNightlyBackup();
+    makeHourlyBackup();
     const folder = path.join(info.outputDir, "Sodeli backup");
     // The manifest, every table, and the image, among the files of development's server, which shares var/files/.
     const copied = await syncByWebDav(folder);
@@ -182,6 +182,6 @@ test("the nightly backup, synced by WebDAV and zipped as a folder, restores onto
       )
       .toBe(true);
   } finally {
-    fs.rmSync(nightly, { recursive: true, force: true });
+    fs.rmSync(hourly, { recursive: true, force: true });
   }
 });

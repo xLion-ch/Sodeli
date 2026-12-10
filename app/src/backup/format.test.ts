@@ -15,7 +15,7 @@ describe("readBackup", () => {
     expect([...files.keys()]).toEqual([MANIFEST, "tables/users.json"]);
   });
 
-  it("reads the backup in a zipped folder, such as a synced copy of the nightly one", async () => {
+  it("reads the backup in a zipped folder, such as a synced copy of the hourly one", async () => {
     const files = await readBackup(
       zip([
         { path: `Sodeli backup/${MANIFEST}`, content: "{}" },

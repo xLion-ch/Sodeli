@@ -7,7 +7,7 @@ namespace Sodeli\Http\Action;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Sodeli\Account\Devices;
-use Sodeli\Backup\NightlyBackup;
+use Sodeli\Backup\HourlyBackup;
 use Sodeli\Config;
 use Sodeli\Http\ClientError;
 use Sodeli\Http\Json;
@@ -19,8 +19,8 @@ use Sodeli\Update\UpdateCron;
 /**
  * GET or POST /api/cron, for an outside cron every few minutes, also as /api/reminders/run, its name from before it
  * updated the server. It deletes devices that expired (Account\Devices), sends the tasks' reminders that are due,
- * then, in the time left, does what the update setting says (Update\UpdateCron), then works on the nightly backup
- * (Backup\NightlyBackup), and notes when it ran, for the admin's settings. It answers {reminders, sent, failed,
+ * then, in the time left, does what the update setting says (Update\UpdateCron), then works on the hourly backup
+ * (Backup\HourlyBackup), and notes when it ran, for the admin's settings. It answers {reminders, sent, failed,
  * emailed, update, backup}: backup is "done", "under-way", "none", "busy" (another call is at it) or "failed" (in PHP's
  * error log).
  *
@@ -40,7 +40,7 @@ final readonly class CronAction
         private ReminderSender $sender,
         private UpdateCron $updates,
         private Devices $devices,
-        private NightlyBackup $backup,
+        private HourlyBackup $backup,
     ) {}
 
     public function __invoke(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -71,7 +71,7 @@ final readonly class CronAction
         return Json::respond($response, $result + ['update' => $update, 'backup' => $this->backUp($deadline)]);
     }
 
-    /** Works on the nightly backup, unless an update is migrating the database. */
+    /** Works on the hourly backup, unless an update is migrating the database. */
     private function backUp(int $deadline): string
     {
         if (is_file($this->paths->maintenance())) {
@@ -80,7 +80,7 @@ final readonly class CronAction
         try {
             return $this->backup->run($deadline);
         } catch (\Throwable $error) {
-            error_log('Sodeli: the nightly backup failed: ' . $error->getMessage());
+            error_log('Sodeli: the hourly backup failed: ' . $error->getMessage());
 
             return 'failed';
         }

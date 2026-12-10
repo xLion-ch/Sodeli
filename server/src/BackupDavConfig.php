@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Sodeli;
 
 /**
- * The login of the nightly backup's WebDAV (config.php's backup.webdav), for a sync tool to fetch it: a user name and
+ * The login of the hourly backup's WebDAV (config.php's backup.webdav), for a sync tool to fetch it: a user name and
  * a password of at least 16 characters. Null in Config while either is missing, or the password is shorter: then
  * there's no WebDAV.
  */

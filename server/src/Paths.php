@@ -97,7 +97,7 @@ final readonly class Paths
         return $this->root . '/var/files';
     }
 
-    /** The backup the cron makes each night (Backup\NightlyBackup), which BackupDav serves. */
+    /** The backup the cron makes each hour (Backup\HourlyBackup), which BackupDav serves. */
     public function backup(): string
     {
         return $this->root . '/var/backup';

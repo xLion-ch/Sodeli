@@ -79,8 +79,8 @@ final readonly class ConfigWriter
                         'password' => {$password},
                     ],
                 ],
-                // Each night the cron (cron_token above) backs the server up into var/backup/: its first call after midnight, in
-                // PHP's time zone, starts it, and those after it finish it. It's the admin's backup (settings › Backup) as a
+                // Each hour the cron (cron_token above) backs the server up into var/backup/: its first call in an hour, in PHP's
+                // time zone, starts it, and those after it finish it. It's the admin's backup (settings › Backup) as a
                 // folder, without the files, which stay in var/files/. With a user name and a password of at least 16 characters
                 // here, a sync tool, such as a NAS's, fetches it by WebDAV at https://<server>/backup/, read-only:
                 // sodeli-backup.json, tables/ and files/, which zipped is the admin's backup. It holds every account's pages and

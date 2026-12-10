@@ -22,7 +22,7 @@ final readonly class Config
         public ?string $cronToken = null,
         /** How emails are sent; null when config.php names no sender: then none are. */
         public ?MailConfig $mail = null,
-        /** The login of the nightly backup's WebDAV (Backup\BackupDav); null for no WebDAV. */
+        /** The login of the hourly backup's WebDAV (Backup\BackupDav); null for no WebDAV. */
         public ?BackupDavConfig $backupDav = null,
         /** Whether CalDAV's requests and answers are written to var/caldav/ (CalDav\Recorder), to see what a client sends. */
         public bool $recordCalDav = false,

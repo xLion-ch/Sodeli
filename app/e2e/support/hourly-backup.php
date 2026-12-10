@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-// Makes the nightly backup of the end-to-end tests' server at once, as the cron would after midnight
-// (Sodeli\Backup\NightlyBackup), into server/var/backup/, which development's server shares: web/backup.spec.ts
+// Makes the hourly backup of the end-to-end tests' server at once, as the cron would each hour
+// (Sodeli\Backup\HourlyBackup), into server/var/backup/, which development's server shares: web/backup.spec.ts
 // deletes it before and after. With SODELI_CONFIG naming the tests' config.php, never the database of config.php.
 
-use Sodeli\Backup\NightlyBackup;
+use Sodeli\Backup\HourlyBackup;
 use Sodeli\Backup\ServerBackup;
 use Sodeli\Config;
 use Sodeli\Database\ConnectionFactory;
@@ -21,8 +21,8 @@ if (!is_string($file) || !str_contains($file, '/e2e/')) {
     exit(1);
 }
 $pdo = ConnectionFactory::create(Config::fromFile($file)->db);
-$result = (new NightlyBackup(new ServerBackup($pdo), new Paths($server)))->run(time() + 60);
+$result = (new HourlyBackup(new ServerBackup($pdo), new Paths($server)))->run(time() + 60);
 if ($result !== 'done') {
-    fwrite(STDERR, "The nightly backup answered {$result}\n");
+    fwrite(STDERR, "The hourly backup answered {$result}\n");
     exit(1);
 }

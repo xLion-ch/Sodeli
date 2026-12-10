@@ -31,7 +31,7 @@ export class NotABackup extends Error {}
 
 /**
  * A backup's files, by path. Throws NotABackup for a file that isn't a ZIP. A ZIP of a folder that holds the backup,
- * such as the copy a sync tool makes of the server's nightly one, reads as the backup in it.
+ * such as the copy a sync tool makes of the server's hourly one, reads as the backup in it.
  */
 export async function readBackup(archive: Uint8Array): Promise<Map<string, Uint8Array>> {
   let files: Map<string, Uint8Array>;

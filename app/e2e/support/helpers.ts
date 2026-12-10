@@ -16,9 +16,9 @@ export function resetDatabase(): void {
   });
 }
 
-/** Makes the test server's nightly backup at once, as the cron does after midnight. */
-export function makeNightlyBackup(): void {
-  execFileSync("php", [path.join(APP_DIR, "e2e/support/nightly-backup.php")], {
+/** Makes the test server's hourly backup at once, as the cron does each hour. */
+export function makeHourlyBackup(): void {
+  execFileSync("php", [path.join(APP_DIR, "e2e/support/hourly-backup.php")], {
     env: { ...process.env, SODELI_CONFIG: SERVER_CONFIG },
     stdio: "inherit",
   });

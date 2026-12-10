@@ -24,7 +24,7 @@ export const FILES = { max_file_mb: 1, max_account_mb: 1 };
  */
 export const MAIL = { from: "sodeli@example.com", smtp: { host: "127.0.0.1", port: 9, encryption: "" } };
 
-/** The login of the test server's WebDAV of its nightly backup (web/backup.spec.ts). */
+/** The login of the test server's WebDAV of its hourly backup (web/backup.spec.ts). */
 export const BACKUP_DAV = { username: "nas", password: "the webdav password of the end-to-end tests" };
 
 /** The test database: SODELI_E2E_DB_* or compose.yaml's defaults. */

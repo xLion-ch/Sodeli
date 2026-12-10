@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace Sodeli\Tests;
 
 use Psr\Http\Message\ResponseInterface;
-use Sodeli\Backup\NightlyBackup;
+use Sodeli\Backup\HourlyBackup;
 use Sodeli\Backup\ServerBackup;
 use Sodeli\BackupDavConfig;
 use Sodeli\Config;
 use Sodeli\DatabaseConfig;
 use Sodeli\Paths;
 
-/** The backup the cron makes each night (Backup\NightlyBackup), and its WebDAV (Backup\BackupDav). */
-final class NightlyBackupTest extends DatabaseTestCase
+/** The backup the cron makes each hour (Backup\HourlyBackup), and its WebDAV (Backup\BackupDav). */
+final class HourlyBackupTest extends DatabaseTestCase
 {
     private const string TOKEN = 'the-cron-token-of-the-tests';
     private const string PASSWORD = 'the webdav password of the tests';
@@ -73,26 +73,26 @@ final class NightlyBackupTest extends DatabaseTestCase
         }
         self::assertDirectoryDoesNotExist("{$this->root}/var/backup/next");
 
-        // Once a day.
+        // Once an hour.
         self::assertSame('none', self::json($this->request('POST', '/api/cron', ['Authorization' => 'Bearer ' . self::TOKEN]))['backup']);
     }
 
-    public function testGoesOnWhereItStoppedAndStartsOverTheNextDay(): void
+    public function testGoesOnWhereItStoppedAndStartsOverTheNextHour(): void
     {
-        $nightly = new NightlyBackup(new ServerBackup($this->pdo), new Paths($this->root));
-        $midnight = new \DateTimeImmutable('2026-12-05 00:01');
+        $hourly = new HourlyBackup(new ServerBackup($this->pdo), new Paths($this->root));
+        $start = new \DateTimeImmutable('2026-12-05 14:01');
 
-        self::assertSame('under-way', $nightly->run(time(), $midnight));
-        self::assertNull($nightly->current());
+        self::assertSame('under-way', $hourly->run(time(), $start));
+        self::assertNull($hourly->current());
         // A call that stopped halfway through a table: what it wrote after the state's offset goes.
         file_put_contents("{$this->root}/var/backup/next/tables/users.json", '[{"half":');
-        self::assertSame('done', $nightly->run(time() + 20, $midnight));
-        self::assertNotNull($nightly->current());
+        self::assertSame('done', $hourly->run(time() + 20, $start));
+        self::assertNotNull($hourly->current());
         self::assertIsArray(json_decode((string) file_get_contents("{$this->root}/var/backup/current/tables/users.json"), true));
-        self::assertSame('none', $nightly->run(time() + 20, $midnight->modify('+23 hours')));
+        self::assertSame('none', $hourly->run(time() + 20, $start->modify('+58 minutes')));
 
         $this->pdo->exec("UPDATE users SET name = 'Renamed'");
-        self::assertSame('done', $nightly->run(time() + 20, $midnight->modify('+1 day')));
+        self::assertSame('done', $hourly->run(time() + 20, $start->modify('+1 hour')));
         self::assertStringContainsString('Renamed', (string) file_get_contents("{$this->root}/var/backup/current/tables/users.json"));
         self::assertStringContainsString('2026-12-0', (string) file_get_contents("{$this->root}/var/backup/current/sodeli-backup.json"));
     }

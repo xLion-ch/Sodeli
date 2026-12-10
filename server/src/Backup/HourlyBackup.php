@@ -7,17 +7,17 @@ namespace Sodeli\Backup;
 use Sodeli\Paths;
 
 /**
- * The server's backup the cron makes each night, in var/backup/: the admin's backup (ServerBackup) as a folder rather
+ * The server's backup the cron makes each hour, in var/backup/: the admin's backup (ServerBackup) as a folder rather
  * than a ZIP, without the files, which stay in var/files/ and which BackupDav serves from there. The cron's first call
- * after midnight, in PHP's time zone, starts it, and each call works on it in the time it has, a page of rows at a time,
- * since the webspace runs nothing long. A server without one yet starts one at once.
+ * in an hour, in PHP's time zone, starts it once the last one completed, and each call works on it in the time it has,
+ * a page of rows at a time, since the webspace runs nothing long. A server without one yet starts one at once.
  *
  * It's written into next/, whose progress state.json holds, and replaces current/ once complete, so that current/ is
  * always a whole backup: sodeli-backup.json and tables/<table>.json, as the admin's ZIP holds them. Its tables are
  * written over a few minutes, not at one instant, as the admin's are; an update that migrates the database meanwhile
  * starts it over.
  */
-final readonly class NightlyBackup
+final readonly class HourlyBackup
 {
     public function __construct(
         private ServerBackup $backup,
@@ -25,7 +25,7 @@ final readonly class NightlyBackup
     ) {}
 
     /**
-     * Starts the night's backup if it's due, and works on it until $deadline: "done" once it completed in this call,
+     * Starts the hour's backup if it's due, and works on it until $deadline: "done" once it completed in this call,
      * "under-way" if it isn't yet, "none" if there was nothing to do, "busy" if another call is at it.
      */
     public function run(int $deadline, ?\DateTimeImmutable $now = null): string
@@ -44,14 +44,14 @@ final readonly class NightlyBackup
                 return 'busy';
             }
             $state = $this->state();
-            $day = $now->format('Y-m-d');
-            if ($state === null || ($state['table'] === null && $state['day'] !== $day)) {
-                $state = $this->start($day, $now);
+            $hour = $now->format('Y-m-d H');
+            if ($state === null || ($state['table'] === null && $state['hour'] !== $hour)) {
+                $state = $this->start($hour, $now);
             } elseif ($state['table'] === null) {
                 return 'none';
             }
             if ($state['migrations'] !== $this->backup->migrations()) {
-                $state = $this->start($day, $now);
+                $state = $this->start($hour, $now);
             }
 
             return $this->carryOn($state, $deadline);
@@ -70,9 +70,9 @@ final readonly class NightlyBackup
     }
 
     /**
-     * @return array{day: string, createdAt: string, migrations: list<string>, table: string|null, after: list<string>|null, offset: int, rows: int}
+     * @return array{hour: string, createdAt: string, migrations: list<string>, table: string|null, after: list<string>|null, offset: int, rows: int}
      */
-    private function start(string $day, \DateTimeImmutable $now): array
+    private function start(string $hour, \DateTimeImmutable $now): array
     {
         $next = $this->paths->backup() . '/next';
         self::remove($next);
@@ -80,7 +80,7 @@ final readonly class NightlyBackup
             throw new \RuntimeException("Can't make {$next}/tables");
         }
         $state = [
-            'day' => $day,
+            'hour' => $hour,
             'createdAt' => $now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z'),
             'migrations' => $this->backup->migrations(),
             'table' => array_key_first(ServerBackup::TABLES),
@@ -97,7 +97,7 @@ final readonly class NightlyBackup
      * Writes a page of rows after another into the table's file, until the backup is complete or the time is up. The
      * state after each page names where the file ends, so that a call that stopped halfway writes no row twice.
      *
-     * @param array{day: string, createdAt: string, migrations: list<string>, table: string|null, after: list<string>|null, offset: int, rows: int} $state
+     * @param array{hour: string, createdAt: string, migrations: list<string>, table: string|null, after: list<string>|null, offset: int, rows: int} $state
      */
     private function carryOn(array $state, int $deadline): string
     {
@@ -141,7 +141,7 @@ final readonly class NightlyBackup
     /**
      * Writes the manifest, and puts the backup in place of the last one.
      *
-     * @param array{day: string, createdAt: string, migrations: list<string>, table: string|null, after: list<string>|null, offset: int, rows: int} $state
+     * @param array{hour: string, createdAt: string, migrations: list<string>, table: string|null, after: list<string>|null, offset: int, rows: int} $state
      */
     private function finish(array $state): void
     {
@@ -171,15 +171,15 @@ final readonly class NightlyBackup
 
     /**
      * What state.json says of the backup under way, or of the last one (table null), or null for none or for a file
-     * that isn't one, which starts a backup over.
+     * that isn't one, which starts a backup over: such as one of a server that backed up each night, by the day.
      *
-     * @return array{day: string, createdAt: string, migrations: list<string>, table: string|null, after: list<string>|null, offset: int, rows: int}|null
+     * @return array{hour: string, createdAt: string, migrations: list<string>, table: string|null, after: list<string>|null, offset: int, rows: int}|null
      */
     private function state(): ?array
     {
         $text = @file_get_contents($this->paths->backup() . '/state.json');
         $state = $text === false ? null : json_decode($text, true);
-        if (!is_array($state) || !is_string($state['day'] ?? null) || !is_string($state['createdAt'] ?? null)
+        if (!is_array($state) || !is_string($state['hour'] ?? null) || !is_string($state['createdAt'] ?? null)
             || !is_array($state['migrations'] ?? null) || !array_is_list($state['migrations'])
             || array_filter($state['migrations'], is_string(...)) !== $state['migrations']
             || !(($state['table'] ?? null) === null || (is_string($state['table']) && isset(ServerBackup::TABLES[$state['table']])))
@@ -190,11 +190,11 @@ final readonly class NightlyBackup
         if ($state['table'] !== null && !is_dir($this->paths->backup() . '/next')) {
             return null;
         }
-        /** @var array{day: string, createdAt: string, migrations: list<string>, table: string|null, after: list<string>|null, offset: int, rows: int} $state */
+        /** @var array{hour: string, createdAt: string, migrations: list<string>, table: string|null, after: list<string>|null, offset: int, rows: int} $state */
         return $state;
     }
 
-    /** @param array{day: string, createdAt: string, migrations: list<string>, table: string|null, after: list<string>|null, offset: int, rows: int} $state */
+    /** @param array{hour: string, createdAt: string, migrations: list<string>, table: string|null, after: list<string>|null, offset: int, rows: int} $state */
     private function save(array $state): void
     {
         $file = $this->paths->backup() . '/state.json';

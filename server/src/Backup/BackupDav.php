@@ -9,8 +9,8 @@ use Sodeli\Sync\Files;
 use Sodeli\Sync\Spaces;
 
 /**
- * The nightly backup as WebDAV shows it, read-only, at /backup/, laid out as the admin's ZIP is: sodeli-backup.json and
- * tables/<table>.json from the last complete backup (NightlyBackup), and files/<space>/<id> from var/files/ as they
+ * The hourly backup as WebDAV shows it, read-only, at /backup/, laid out as the admin's ZIP is: sodeli-backup.json and
+ * tables/<table>.json from the last complete backup (HourlyBackup), and files/<space>/<id> from var/files/ as they
  * are now. A sync tool that copies it into a folder makes that folder the backup; zipped, it restores as the ZIP does.
  * Files are never copied, so a file comes over once, and again only if it changes (an account's encryption).
  */
@@ -19,7 +19,7 @@ final readonly class BackupDav
     public const string ROOT = '/backup/';
 
     public function __construct(
-        private NightlyBackup $backup,
+        private HourlyBackup $backup,
         private Paths $paths,
     ) {}
 

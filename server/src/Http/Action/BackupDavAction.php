@@ -12,7 +12,7 @@ use Sodeli\CalDav\Dav;
 use Sodeli\CalDav\Xml;
 
 /**
- * The nightly backup by WebDAV, read-only, for a sync tool to fetch (Backup\BackupDav), behind BackupDavMiddleware:
+ * The hourly backup by WebDAV, read-only, for a sync tool to fetch (Backup\BackupDav), behind BackupDavMiddleware:
  * OPTIONS, PROPFIND with Depth 0 or 1, GET and HEAD of its files. Every other method, any that would write, is 405.
  */
 final readonly class BackupDavAction

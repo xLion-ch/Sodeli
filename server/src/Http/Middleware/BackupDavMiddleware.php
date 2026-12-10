@@ -15,7 +15,7 @@ use Sodeli\Config;
 use Sodeli\Http\ClientAddress;
 
 /**
- * For the nightly backup's WebDAV (Backup\BackupDav): 404 while config.php's backup.webdav sets no login, else Basic
+ * For the hourly backup's WebDAV (Backup\BackupDav): 404 while config.php's backup.webdav sets no login, else Basic
  * Auth with its user name and password, or 401 with the challenge that makes a sync tool ask for them. Failures count
  * in Throttle by address, apart from logins' and CalDAV's: past MAX_FAILURES_PER_ADDRESS in 15 minutes, even the right
  * password is refused. OPTIONS needs no login.

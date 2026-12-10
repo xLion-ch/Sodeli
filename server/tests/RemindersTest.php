@@ -200,7 +200,7 @@ final class RemindersTest extends DatabaseTestCase
     private function runReminders(): array
     {
         $run = self::json($this->request('GET', '/api/reminders/run', ['Authorization' => 'Bearer ' . self::TOKEN]));
-        // The nightly backup's (NightlyBackupTest).
+        // The hourly backup's (HourlyBackupTest).
         unset($run['backup']);
 
         return $run;

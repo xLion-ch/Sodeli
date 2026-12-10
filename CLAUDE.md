@@ -56,7 +56,7 @@ Run the checks of every side you changed before calling work done.
 - The installed web app on an iPad behaves as the desktop app does: what's for phones is for phones only, a screen whose shorter side is under 600 px. The edge swipes stay below `sm`, iPads included.
 - Outline: a rail of marks at a page's right edge that opens on hover or click, pinned open per device; a drawer on narrow screens. Depth counts levels from the page's shallowest heading.
 - Reminders by hand-written Web Push and by email (PHPMailer), sent when an outside cron calls the server. Calendars by hand-written CalDAV, for any client.
-- Nightly backup: the cron writes the admin's backup as a folder into `var/backup/`, tables only, over several calls from its first after midnight (PHP's time zone); files stay in `var/files/`. A read-only WebDAV at `/backup/`, with a login in `config.php`, shows both as the ZIP's layout, for a NAS to sync.
+- Hourly backup: the cron writes the admin's backup as a folder into `var/backup/`, tables only, over several calls from its first in each hour (PHP's time zone); files stay in `var/files/`. A read-only WebDAV at `/backup/`, with a login in `config.php`, shows both as the ZIP's layout, for a NAS to sync.
 - Servers update themselves from GitHub releases signed by the approved release job; every push to `main` waits for approval to become a release.
 - The web app opens from its service worker's copy; a newer build waits for a reload.
 - Accounts, logins, resets, devices, links and the cron work as they do now; change them only by decision.
