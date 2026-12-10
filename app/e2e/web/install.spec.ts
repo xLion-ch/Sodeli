@@ -84,6 +84,6 @@ test("installs a server step by step, then makes its admin", async ({ page }) =>
   expect(config).toMatch(/'cron_token' => '[A-Za-z0-9_-]{43}'/);
 
   // In a repository's server/, the settings say it doesn't update itself.
-  await page.goto(`${URL}/settings`);
+  await page.goto(`${URL}/settings?tab=admin`);
   await expect(page.getByText("This server runs from a repository: it doesn't update itself.")).toBeVisible();
 });

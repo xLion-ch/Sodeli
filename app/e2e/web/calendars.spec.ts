@@ -34,7 +34,7 @@ test("shows a database's rows to CalDAV clients, which change and add them", asy
   await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
 
   // A calendar password, shown once.
-  await page.goto("/settings");
+  await page.goto("/settings?tab=security");
   await page.getByRole("button", { name: "Make a calendar password" }).click();
   await page.getByRole("textbox", { name: "Device" }).fill("Laptop");
   await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);

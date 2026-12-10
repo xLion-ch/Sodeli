@@ -41,7 +41,7 @@ for (const [name, viewport] of [
     await expect(page.locator("[data-sheet]")).toHaveCount(0);
 
     // A dialog of the desktop's size, and the settings on one page.
-    await page.goto("/settings");
+    await page.goto("/settings?tab=security");
     await expect(page.getByRole("heading", { name: "Password", exact: true })).toBeVisible();
     await expect(page.locator("[data-settings-section]")).toHaveCount(0);
     await context.close();

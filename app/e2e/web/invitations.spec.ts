@@ -5,7 +5,7 @@ test.beforeEach(() => resetDatabase());
 
 test("the admin invites someone, whose link makes one account with its address", async ({ page, browser }) => {
   await setUpAdmin(page);
-  await page.goto("/settings");
+  await page.goto("/settings?tab=admin");
   await page.getByLabel("For whom (optional)").fill("Grace");
   // The test server's emails fail (support/env.ts): the link shows, and makes an account with this address alone.
   await page.getByLabel("Email (optional)").fill("grace@example.com");
@@ -26,9 +26,9 @@ test("the admin invites someone, whose link makes one account with its address",
   await expect(guest.getByText("Welcome, Grace")).toBeVisible();
 
   // Grace isn't the admin.
-  await guest.goto("/settings");
+  await guest.goto("/settings?tab=security");
   await expect(guest.getByRole("heading", { name: "Devices" })).toBeVisible();
-  await expect(guest.getByRole("heading", { name: "Invitations" })).toHaveCount(0);
+  await expect(guest.getByRole("tab", { name: "Administration" })).toHaveCount(0);
 
   // The link is used up.
   await logOut(guest, "Grace");
@@ -41,7 +41,7 @@ test("an invitation without an address confirms one by a code, and one with an a
   browser,
 }) => {
   await setUpAdmin(page);
-  await page.goto("/settings");
+  await page.goto("/settings?tab=admin");
   await page.getByRole("button", { name: "Create link" }).click();
   const link = await page.locator("input[readonly]").inputValue();
 
@@ -58,7 +58,7 @@ test("an invitation without an address confirms one by a code, and one with an a
 
 test("a withdrawn invitation leads nowhere", async ({ page, browser }) => {
   await setUpAdmin(page);
-  await page.goto("/settings");
+  await page.goto("/settings?tab=admin");
   await page.getByRole("button", { name: "Create link" }).click();
   const link = await page.locator("input[readonly]").inputValue();
 

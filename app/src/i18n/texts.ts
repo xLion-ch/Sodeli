@@ -470,6 +470,10 @@ const en = {
   "common.cancel": "Cancel",
   "settings.title": "Settings",
   "settings.back": "Back to the settings",
+  "settings.general": "General",
+  "settings.security": "Security",
+  "settings.data": "Data",
+  "settings.admin": "Administration",
   "share.where": "Where does it go?",
   "devices.title": "Devices",
   "devices.text":
@@ -1633,6 +1637,10 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "common.cancel": "Abbrechen",
     "settings.title": "Einstellungen",
     "settings.back": "Zurück zu den Einstellungen",
+    "settings.general": "Allgemein",
+    "settings.security": "Sicherheit",
+    "settings.data": "Daten",
+    "settings.admin": "Verwaltung",
     "share.where": "Wohin damit?",
     "devices.title": "Geräte",
     "devices.text":
@@ -2819,6 +2827,10 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "common.cancel": "Annuler",
     "settings.title": "Réglages",
     "settings.back": "Retour aux réglages",
+    "settings.general": "Général",
+    "settings.security": "Sécurité",
+    "settings.data": "Données",
+    "settings.admin": "Administration",
     "share.where": "Où le mettre ?",
     "devices.title": "Appareils",
     "devices.text":
@@ -4001,6 +4013,10 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "common.cancel": "Annulla",
     "settings.title": "Impostazioni",
     "settings.back": "Torna alle impostazioni",
+    "settings.general": "Generale",
+    "settings.security": "Sicurezza",
+    "settings.data": "Dati",
+    "settings.admin": "Amministrazione",
     "share.where": "Dove va?",
     "devices.title": "Dispositivi",
     "devices.text":

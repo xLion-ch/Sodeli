@@ -54,7 +54,7 @@ export function SettingsSection({
     );
   }
   return (
-    <Paper withBorder p="lg">
+    <Paper withBorder p="lg" data-settings-id={id}>
       <Stack gap="md">
         <div>
           <Title order={4}>{title}</Title>

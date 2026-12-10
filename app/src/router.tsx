@@ -74,9 +74,11 @@ const imageRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => loggedInRoute,
   path: "/settings",
-  // On a phone, the section open on a screen of its own (Settings).
-  validateSearch: (search: Record<string, unknown>): { section?: string } =>
-    typeof search.section === "string" && search.section !== "" ? { section: search.section } : {},
+  // The tab open, or a section: on a phone open on a screen of its own, else its tab open (Settings).
+  validateSearch: (search: Record<string, unknown>): { section?: string; tab?: string } => ({
+    ...(typeof search.section === "string" && search.section !== "" && { section: search.section }),
+    ...(typeof search.tab === "string" && search.tab !== "" && { tab: search.tab }),
+  }),
   component: Settings,
 });
 

@@ -178,7 +178,7 @@ test("lists a file no page uses any more in the trash, restores it into its page
         { timeout: 10_000 },
       );
       pulled.catch(() => {}); // a try that failed before waiting for it
-      await page.goto("/settings");
+      await page.goto("/settings?tab=data");
       await expect(trashed).toHaveAttribute("data-trashed-file", "beach.png", { timeout: 1_000 });
       await pulled;
       await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
@@ -192,7 +192,7 @@ test("lists a file no page uses any more in the trash, restores it into its page
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Trip");
   await expect.poll(() => imageLoaded(page)).toBe(true);
   await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
-  await page.goto("/settings");
+  await page.goto("/settings?tab=data");
   await expect(page.getByText("There are no files in the trash.")).toBeVisible();
 
   await page.goBack();

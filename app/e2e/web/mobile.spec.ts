@@ -328,9 +328,12 @@ test("on a phone, dialogs fill the screen and close by an arrow at the left; set
   await close.click();
   await expect(search).toBeHidden();
 
-  // Settings: a list, each section a screen of its own, which back leaves.
+  // Settings: a list under the tabs' names, each section a screen of its own, which back leaves.
   await page.goto("/settings");
-  const password = page.locator("[data-settings-section='password']");
+  await expect(page.getByRole("tab", { name: "Security" })).toHaveCount(0);
+  const security = page.locator("[data-settings-group='security']");
+  await expect(security.getByText("Security", { exact: true })).toBeVisible();
+  const password = security.locator("[data-settings-section='password']");
   await expect(password).toBeVisible();
   await expect(page.getByRole("button", { name: "Change password" })).toHaveCount(0);
   await password.click();
@@ -353,9 +356,16 @@ test("on a phone, dialogs fill the screen and close by an arrow at the left; set
   const tablet = await ipad.newPage();
   await logIn(tablet);
   await expect(tablet.locator("[data-sync]")).toBeAttached();
-  await tablet.goto("/settings");
+  await tablet.goto("/settings?tab=security");
   await expect(tablet.getByRole("heading", { name: "Password", exact: true })).toBeVisible();
   await expect(tablet.locator("[data-settings-section]")).toHaveCount(0);
+  // In tabs, each kept in the address; a section's address opens its tab.
+  await tablet.getByRole("tab", { name: "Data" }).click();
+  await expect(tablet).toHaveURL(/\/settings\?tab=data$/);
+  await expect(tablet.getByRole("heading", { name: "Backup", exact: true })).toBeVisible();
+  await expect(tablet.getByRole("heading", { name: "Password", exact: true })).toHaveCount(0);
+  await tablet.goto("/settings?section=users");
+  await expect(tablet.getByRole("tab", { name: "Administration" })).toHaveAttribute("aria-selected", "true");
   await ipad.close();
 });
 

@@ -22,7 +22,7 @@ async function synced(page: Page): Promise<void> {
 
 /** Turns encryption on in the settings, and answers the key, as shown. */
 async function turnOn(page: Page): Promise<string> {
-  await page.goto("/settings");
+  await page.goto("/settings?tab=security");
   await page.getByRole("button", { name: "Turn on encryption" }).click();
   const key = (await page.locator("[data-key-text]").textContent())!;
   await page.locator("[data-key-saved]").click();
@@ -82,7 +82,7 @@ test("encrypts the account's pages, which another device opens with the key, and
   await expect(page.locator("[data-lock]")).toHaveAttribute("data-lock", "link");
 
   // Off: everything in plaintext again.
-  await page.goto("/settings");
+  await page.goto("/settings?tab=security");
   await page.getByRole("button", { name: "Turn off encryption" }).click();
   await page.locator("[data-encryption-off]").click();
   await expect(page.locator("[data-encryption-state]")).toHaveAttribute("data-encryption-state", "off", {
@@ -116,7 +116,7 @@ test("passes the key by QR code to a device with a camera", async ({ page }) => 
   });
   try {
     const context = await camera.newContext({
-      baseURL: page.url().replace(/\/settings$/, ""),
+      baseURL: page.url().replace(/\/settings.*$/, ""),
       permissions: ["camera"],
     });
     const other = await context.newPage();

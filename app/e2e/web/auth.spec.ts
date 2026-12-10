@@ -62,7 +62,7 @@ test("changes the password in the settings, which logs out the other devices", a
   await logIn(other);
   await expect(other.getByText(`Welcome, ${ADMIN.name}`)).toBeVisible();
 
-  await page.goto("/settings");
+  await page.goto("/settings?tab=security");
   await page.getByRole("button", { name: "Change password…" }).click();
   await page.getByLabel("Current password").fill("a wrong password");
   await page.getByLabel("New password").fill("a new long password");

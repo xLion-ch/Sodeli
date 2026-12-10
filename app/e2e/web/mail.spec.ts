@@ -5,7 +5,7 @@ test.beforeEach(() => resetDatabase());
 
 test("emails an invitation's link, and shows it when the email couldn't be sent", async ({ page }) => {
   await setUpAdmin(page);
-  await page.goto("/settings");
+  await page.goto("/settings?tab=admin");
   await page.getByLabel("Email (optional)").fill("not an address");
   await page.getByRole("button", { name: "Create link" }).click();
   await expect(page.getByText("That isn't an email address.")).toBeVisible();

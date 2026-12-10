@@ -10,7 +10,7 @@ test("the admin's reset link sets a new password, once, and logs out the account
   await setUpAdmin(page);
   const grace = await invite(page, browser, "Grace", "grace@example.com");
 
-  await page.goto("/settings");
+  await page.goto("/settings?tab=admin");
   await page.locator("[data-user='grace@example.com']").getByRole("button", { name: "Reset link" }).click();
   const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
   await dialog.getByLabel("Password", { exact: true }).fill(ADMIN.password);
@@ -62,7 +62,7 @@ test("the admin removes an account, which logs it out", async ({ page, browser }
   await setUpAdmin(page);
   const grace = await invite(page, browser, "Grace", "grace@example.com");
 
-  await page.goto("/settings");
+  await page.goto("/settings?tab=admin");
   await page.locator("[data-user='grace@example.com']").getByRole("button", { name: "Remove…" }).click();
   await expect(page.getByText("Grace can't log in any more")).toBeVisible();
   await page.getByRole("button", { name: "Remove account" }).click();

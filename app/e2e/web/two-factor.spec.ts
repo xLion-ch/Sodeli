@@ -5,7 +5,7 @@ test.beforeEach(() => resetDatabase());
 
 test("turns on two-factor login, which then asks for a code or a recovery code", async ({ page }) => {
   await setUpAdmin(page);
-  await page.goto("/settings");
+  await page.goto("/settings?tab=security");
   await page.getByRole("button", { name: "Turn on", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Password", { exact: true }).fill(ADMIN.password);
@@ -38,6 +38,6 @@ test("turns on two-factor login, which then asks for a code or a recovery code",
   await page.getByLabel("Code").fill(codes[0]!);
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page.getByText(`Welcome, ${ADMIN.name}`)).toBeVisible();
-  await page.goto("/settings");
+  await page.goto("/settings?tab=security");
   await expect(page.getByText("Recovery codes left: 9")).toBeVisible();
 });

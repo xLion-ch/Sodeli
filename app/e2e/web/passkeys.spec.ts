@@ -12,7 +12,7 @@ test("adds a passkey, which logs in on its own", async ({ page }) => {
   await page.getByRole("button", { name: "Log in with a passkey" }).click();
 
   await expect(page.getByText(`Welcome, ${ADMIN.name}`)).toBeVisible();
-  await page.goto("/settings");
+  await page.goto("/settings?tab=security");
   await expect(page.getByText(/^Last used /)).toBeVisible();
 });
 

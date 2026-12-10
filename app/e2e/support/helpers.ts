@@ -98,7 +98,7 @@ export async function logOut(page: Page, name = ADMIN.name): Promise<void> {
  * (the test server's emails fail: support/env.ts), so that the address needs no code to confirm it.
  */
 export async function invite(admin: Page, browser: Browser, name: string, email: string): Promise<Page> {
-  await admin.goto("/settings");
+  await admin.goto("/settings?tab=admin");
   await admin.getByLabel("Email (optional)").fill(email);
   await admin.getByRole("button", { name: "Create link" }).click();
   const link = await admin.locator("input[readonly]").inputValue();
@@ -144,7 +144,7 @@ export async function addVirtualAuthenticator(page: Page): Promise<void> {
 
 /** Adds a passkey in the settings of the logged-in page. */
 export async function addPasskey(page: Page): Promise<void> {
-  await page.goto("/settings");
+  await page.goto("/settings?tab=security");
   await page.getByRole("button", { name: "Add a passkey" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Password", { exact: true }).fill(ADMIN.password);

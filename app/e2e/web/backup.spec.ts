@@ -29,7 +29,7 @@ test("backs up the account's spaces, and restores them as new ones", async ({ pa
   await newPage(page, "Trip");
   await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
 
-  await page.goto("/settings");
+  await page.goto("/settings?tab=data");
   const backup = await download(page, "Back up my spaces", info.outputDir);
   expect(backup).toMatch(/Sodeli backup \d{4}-\d{2}-\d{2}\.zip$/);
   await page.locator("[data-restore-input]").setInputFiles(backup);
@@ -42,7 +42,7 @@ test("backs up the account's spaces, and restores them as new ones", async ({ pa
   await expect(page.getByRole("navigation").getByRole("link", { name: "Trip" })).toBeVisible();
 
   // Something else is no backup.
-  await page.goto("/settings");
+  await page.goto("/settings?tab=data");
   await page
     .locator("[data-restore-input]")
     .setInputFiles({ name: "notes.zip", mimeType: "application/zip", buffer: Buffer.from("no zip") });
@@ -53,7 +53,7 @@ test("the admin backs up the server, which restores onto an empty one", async ({
   await setUpAdmin(page);
   await newPage(page, "Trip");
   await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
-  await page.goto("/settings");
+  await page.goto("/settings?tab=data");
   // The server asks for the password first, then lets the backup through.
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Back up the server" }).click();
