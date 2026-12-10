@@ -14,6 +14,7 @@ import {
   listTasks,
   readSavedFilter,
   setTaskChecked,
+  setTaskDue,
   type Task,
 } from "./tasks";
 
@@ -64,6 +65,31 @@ describe("tasks", () => {
     expect((await store.get(SPACE, "t1"))!.fields.remindAt).toBe(new Date(2026, 11, 5, 9).getTime());
   });
 
+  it("changes a check list item's due date, and its reminder with it, or removes it", async () => {
+    store = await LocalStore.openNamed(NAME);
+    await store.updateSpaces([{ id: SPACE, role: "owner", personal: true }]);
+    const list = await createPage(store, SPACE, null);
+    await saveDocument(store, SPACE, list, await loadBlocks(store, SPACE, list), [
+      task("t1", "Milk ", false, "2026-12-05"),
+    ]);
+    const [milk] = await listTasks(store);
+    const due = compose("2026-12-07", "14:30");
+    await setTaskDue(store, milk!, due);
+    const fields = (await store.get(SPACE, "t1"))!.fields;
+    expect(fields.content).toEqual([
+      { type: "text", text: "Milk ", styles: {} },
+      { type: "dueDate", props: { date: due } },
+    ]);
+    expect(fields.remindAt).toBe(new Date(2026, 11, 7, 14, 30).getTime());
+    expect((await listTasks(store))[0]!.due).toBe(due);
+
+    await setTaskDue(store, milk!, null);
+    expect((await store.get(SPACE, "t1"))!.fields).toMatchObject({
+      content: [{ type: "text", text: "Milk ", styles: {} }],
+      remindAt: null,
+    });
+  });
+
   it("lists a database's rows with a date as tasks where its property says so, and reminds of them", async () => {
     store = await LocalStore.openNamed(NAME);
     await store.updateSpaces([{ id: SPACE, role: "owner", personal: true }]);
@@ -103,6 +129,14 @@ describe("tasks", () => {
     expect((await store.get(SPACE, planning))!.fields.remindAt).toBe(new Date(2099, 2, 2, 9).getTime());
     await updateProperty(store, SPACE, when, { remind: false });
     expect((await store.get(SPACE, planning))!.fields.remindAt).toBeNull();
+
+    // Its date changed from the tasks, its end moved along.
+    await setCell(store, SPACE, planning, when, { start, end: compose("2099-03-02", "12:00") });
+    await setTaskDue(store, (await listTasks(store))[0]!, compose("2099-03-05", "10:00"));
+    expect((await store.get(SPACE, planning))!.fields[`v_${when}`]).toEqual({
+      start: compose("2099-03-05", "10:00"),
+      end: compose("2099-03-06", "12:00"),
+    });
   });
 
   it("reads a saved filter's choices, the defaults for anything else", () => {
@@ -129,6 +163,7 @@ describe("tasks", () => {
       due,
       remind: true,
       editable: true,
+      writable: true,
     });
     const tasks = [
       make("later", "2026-12-20"),

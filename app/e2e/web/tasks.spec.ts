@@ -92,6 +92,29 @@ test("gives tasks due dates, lists them on the tasks page, and checks them there
   );
 });
 
+test("changes a task's date on the tasks page by a click on it", async ({ page }) => {
+  await setUpAdmin(page);
+  await newPage(page, "Groceries");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("[] Buy milk !");
+  await page.getByRole("option", { name: "Tomorrow" }).click();
+  await expect(page.locator(".bn-editor [data-due]")).toHaveText("Tomorrow");
+
+  await page.getByRole("link", { name: "Tasks" }).click();
+  const row = page.locator("[data-tasks] [data-task]");
+  await row.getByRole("button", { name: "Change the date: Tomorrow" }).click();
+  await page.getByRole("switch", { name: "Include time" }).check();
+  await expect(row.locator("[data-due-state]")).toHaveText("Tomorrow, 09:00");
+  await page.getByRole("button", { name: "Remove the date" }).click();
+  await expect(row.locator("[data-due-state]")).toHaveCount(0);
+  await expect(row).toContainText("Buy milk");
+
+  // And so in its page.
+  await row.getByRole("link", { name: "Groceries" }).click();
+  await expect(page.locator(".bn-editor [data-content-type=checkListItem]")).toContainText("Buy milk");
+  await expect(page.locator(".bn-editor [data-due]")).toHaveCount(0);
+});
+
 test('takes a time typed after "!", with a date or without', async ({ page }) => {
   await setUpAdmin(page);
   await newPage(page, "Calls");

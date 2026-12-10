@@ -1,5 +1,5 @@
-import { addDays, dayOf, hasTime, instant } from "../database/dates";
-import { cellsOf, listProperties, setCell } from "./databases";
+import { addDays, compose, dayOf, daysBetween, hasTime, instant, timeOf } from "../database/dates";
+import { cellsOf, type DateValue, listProperties, setCell, updateCell } from "./databases";
 import { dueIn, remindAtOf } from "./due";
 import { isTrashed, listPages, type Page } from "./pages";
 import { isTaskDate, rowDate, rowDone } from "./rowTasks";
@@ -26,6 +26,8 @@ export interface Task {
   due: string | null;
   /** Whether the account may check it: not in a space it only reads. */
   editable: boolean;
+  /** Whether the account may change its due date: not in a space it only reads. */
+  writable: boolean;
 }
 
 /** Every space's tasks, as the device has them. */
@@ -56,6 +58,7 @@ export async function listTasks(store: LocalStore): Promise<Task[]> {
         due: dueIn(block.fields.content),
         remind: true,
         editable: space.role !== "reader",
+        writable: space.role !== "reader",
       });
     }
     const records =
@@ -82,6 +85,7 @@ export async function listTasks(store: LocalStore): Promise<Task[]> {
           due: date.start,
           remind: property.remind,
           editable: space.role !== "reader" && done !== null,
+          writable: space.role !== "reader",
         });
       }
     }
@@ -102,6 +106,36 @@ export async function setTaskChecked(store: LocalStore, space: string, id: strin
   const props = { ...((block.fields.props ?? {}) as Record<string, unknown>), checked };
   const remindAt = remindAtOf({ kind: "checkListItem", props, content: block.fields.content });
   await store.write(space, id, "block", { props, remindAt });
+}
+
+/**
+ * Changes a task's due date (store/due.ts), or removes it with null: a check list item's chip, as the editor's picker
+ * does, with its reminder; a row's date, its end moved along by as many days as its start.
+ */
+export async function setTaskDue(store: LocalStore, task: Task, due: string | null): Promise<void> {
+  if (task.row) {
+    const { page, property } = task.row;
+    await updateCell(store, task.space, page.id, property, "date", (current) => {
+      if (due === null) return null;
+      const end = (current as DateValue | null)?.end ?? null;
+      if (end === null || current === null) return { start: due, end: null };
+      const days = daysBetween(dayOf((current as DateValue).start), dayOf(due));
+      const endTime = hasTime(due) ? (timeOf(end) ?? timeOf(due)) : null;
+      return { start: due, end: compose(addDays(dayOf(end), days), endTime) };
+    });
+    return;
+  }
+  const block = await store.get(task.space, task.id);
+  if (!block || block.fields.kind !== "checkListItem" || !Array.isArray(block.fields.content)) return;
+  const items = block.fields.content as { type?: unknown; props?: Record<string, unknown> }[];
+  const at = items.findIndex((item) => item?.type === "dueDate");
+  let content: unknown[];
+  if (due === null) content = items.filter((_, index) => index !== at);
+  else if (at === -1) content = [...items, { type: "dueDate", props: { date: due } }];
+  else content = items.map((item, index) => (index === at ? { ...item, props: { ...item.props, date: due } } : item));
+  const props = (block.fields.props ?? {}) as Record<string, unknown>;
+  const remindAt = remindAtOf({ kind: "checkListItem", props, content });
+  await store.write(task.space, task.id, "block", { content, remindAt });
 }
 
 export type TaskStatus = "open" | "done" | "all";

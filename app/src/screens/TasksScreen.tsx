@@ -30,11 +30,14 @@ import {
   listTasks,
   readSavedFilter,
   type SavedTaskFilter,
+  setTaskDue,
   type Task,
   type TaskFilter,
 } from "../store/tasks";
 import { useLocalQuery, useStore } from "../store/useStore";
 import { SearchInput } from "../components/SearchInput";
+import { PopoverSheet } from "../components/PopoverSheet";
+import { DueFields } from "../editor/DuePicker";
 
 const DUE_COLORS = { overdue: "red", today: "orange", later: "gray" } as const;
 
@@ -159,6 +162,7 @@ export function TasksScreen() {
                 task={task}
                 now={now}
                 onCheck={(checked) => void checkTask(store, task, checked)}
+                onDue={(due) => void setTaskDue(store, task, due)}
               />
             ))}
           </Stack>
@@ -231,7 +235,18 @@ function ChoiceFilter<T extends string>({
   );
 }
 
-function TaskRow({ task, now, onCheck }: { task: Task; now: Date; onCheck: (checked: boolean) => void }) {
+function TaskRow({
+  task,
+  now,
+  onCheck,
+  onDue,
+}: {
+  task: Task;
+  now: Date;
+  onCheck: (checked: boolean) => void;
+  /** Changes its due date, or removes it. */
+  onDue: (due: string | null) => void;
+}) {
   const state = task.due ? dueState(task.due, now) : null;
   return (
     <Group gap="sm" wrap="nowrap" align="flex-start" py={6} data-task={task.id}>
@@ -281,18 +296,55 @@ function TaskRow({ task, now, onCheck }: { task: Task; now: Date; onCheck: (chec
           </Anchor>
         </Group>
       </Stack>
-      {task.due && state && (
-        <Badge
-          variant="light"
-          color={task.checked ? "gray" : DUE_COLORS[state]}
-          leftSection={<IconCalendarDue size={12} />}
-          tt="none"
-          style={{ flexShrink: 0 }}
-          data-due-state={state}
-        >
-          {formatDue(task.due, now, language)}
-        </Badge>
-      )}
+      {task.due && state && <DueBadge task={task} due={task.due} state={state} now={now} onDue={onDue} />}
     </Group>
+  );
+}
+
+/** A task's due date, which a click changes or removes where the account may write. */
+function DueBadge({
+  task,
+  due,
+  state,
+  now,
+  onDue,
+}: {
+  task: Task;
+  due: string;
+  state: keyof typeof DUE_COLORS;
+  now: Date;
+  onDue: (due: string | null) => void;
+}) {
+  const [opened, setOpened] = useState(false);
+  const badge = (
+    <Badge
+      variant="light"
+      color={task.checked ? "gray" : DUE_COLORS[state]}
+      leftSection={<IconCalendarDue size={12} />}
+      tt="none"
+      style={{ flexShrink: 0, cursor: task.writable ? "pointer" : undefined }}
+      data-due-state={state}
+      {...(task.writable && {
+        component: "button" as const,
+        "aria-label": `${t("due.change")}: ${formatDue(due, now, language)}`,
+        onClick: () => setOpened((open) => !open),
+      })}
+    >
+      {formatDue(due, now, language)}
+    </Badge>
+  );
+  if (!task.writable) return badge;
+  return (
+    <PopoverSheet
+      target={badge}
+      title={t("due.change")}
+      opened={opened}
+      onChange={setOpened}
+      position="bottom-end"
+      shadow="md"
+      trapFocus
+    >
+      {opened && <DueFields date={due} onSet={onDue} onClose={() => setOpened(false)} />}
+    </PopoverSheet>
   );
 }
