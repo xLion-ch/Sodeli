@@ -53,12 +53,7 @@ export function markPhone(): void {
  * a field with small text takes the focus. A browser's tab still zooms, for whoever needs it.
  */
 export function preventZoom(): void {
-  document
-    .querySelector('meta[name="viewport"]')
-    ?.setAttribute(
-      "content",
-      "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover",
-    );
+  // The viewport's maximum-scale and user-scalable come from index.html's script, before the first layout.
   // Pinching and double taps, in the browsers that follow touch-action; iOS's Safari pinches regardless, but for this.
   document.documentElement.style.touchAction = "pan-x pan-y";
   document.addEventListener("gesturestart", (event) => event.preventDefault());

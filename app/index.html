@@ -4,6 +4,22 @@
     <meta charset="UTF-8" />
     <!-- viewport-fit=cover: the web app on the Home Screen runs under the iPhone's status bar (src/safeArea.ts). -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- The installed web app doesn't zoom (src/installed.ts), told before the page is first laid out: iOS lays out
+         its Home Screen's web app as a shorter screen when the viewport changes after it, until the page scrolls.
+         Not the desktop app's (window.sodeli). The CSPs allow every inline script by its hash. -->
+    <script>
+      if (
+        !window.sodeli &&
+        (navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches)
+      ) {
+        document
+          .querySelector('meta[name="viewport"]')
+          .setAttribute(
+            "content",
+            "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover",
+          );
+      }
+    </script>
     <meta name="color-scheme" content="light dark" />
     <!-- The web app, installed: public/manifest.webmanifest and public/app-icons/, served beside sw.js. vite-ignore keeps
          their paths from the root: the single-file build makes every other URL relative, for the desktop app. -->
