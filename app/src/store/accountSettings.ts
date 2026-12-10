@@ -13,6 +13,10 @@ export interface AccountSettings {
   hideCompletedTasks: boolean;
   /** Whether tasks' reminders come by email too, where the server sends emails: off unless turned on. */
   emailReminders: boolean;
+  /** The ids of Sodeli's replacements while typing that are turned off (editor/textReplacements.ts). */
+  replacementsOff: string[];
+  /** The account's own replacements while typing, in its order. */
+  ownReplacements: { from: string; to: string }[];
 }
 
 export const RECENT_MAX = 5;
@@ -20,7 +24,14 @@ export const DEFAULT_SETTINGS: AccountSettings = {
   recentPages: RECENT_MAX,
   hideCompletedTasks: false,
   emailReminders: false,
+  replacementsOff: [],
+  ownReplacements: [],
 };
+
+/** At most this many of the account's own replacements, each at most so long. */
+export const OWN_REPLACEMENTS_MAX = 200;
+export const REPLACEMENT_FROM_MAX = 32;
+export const REPLACEMENT_TO_MAX = 500;
 
 const TYPE = "settings";
 const ID = "settings";
@@ -29,7 +40,7 @@ const ID = "settings";
 export async function loadAccountSettings(store: LocalStore): Promise<AccountSettings> {
   const personal = await personalSpace(store);
   const fields = personal === null ? {} : ((await store.get(personal, ID))?.fields ?? {});
-  const { recentPages, hideCompletedTasks, emailReminders } = fields;
+  const { recentPages, hideCompletedTasks, emailReminders, replacementsOff, ownReplacements } = fields;
   return {
     recentPages:
       typeof recentPages === "number" && Number.isInteger(recentPages)
@@ -38,7 +49,26 @@ export async function loadAccountSettings(store: LocalStore): Promise<AccountSet
     hideCompletedTasks:
       typeof hideCompletedTasks === "boolean" ? hideCompletedTasks : DEFAULT_SETTINGS.hideCompletedTasks,
     emailReminders: emailReminders === true,
+    replacementsOff: Array.isArray(replacementsOff)
+      ? replacementsOff.filter((id): id is string => typeof id === "string")
+      : [],
+    ownReplacements: readOwnReplacements(ownReplacements),
   };
+}
+
+/** The account's own replacements as stored, without any that isn't one. */
+function readOwnReplacements(value: unknown): { from: string; to: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (item): item is { from: string; to: string } =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as { from?: unknown }).from === "string" &&
+        typeof (item as { to?: unknown }).to === "string",
+    )
+    .map(({ from, to }) => ({ from: from.slice(0, REPLACEMENT_FROM_MAX), to: to.slice(0, REPLACEMENT_TO_MAX) }))
+    .slice(0, OWN_REPLACEMENTS_MAX);
 }
 
 /**

@@ -17,6 +17,7 @@ import { PasskeysSection } from "./PasskeysSection";
 import { PasswordSection } from "./PasswordSection";
 import { PreferencesSection } from "./PreferencesSection";
 import { RemindersSection } from "./RemindersSection";
+import { ReplacementsSection } from "./ReplacementsSection";
 import { ServerSection } from "./ServerSection";
 import { type SettingsLayout, SettingsLayoutContext } from "./settingsLayout";
 import { SyncHistorySection } from "./SyncHistorySection";
@@ -40,6 +41,7 @@ const TABS: SettingsTab[] = [
     icon: IconAdjustments,
     sections: [
       ["preferences", PreferencesSection],
+      ["replacements", ReplacementsSection],
       ["reminders", RemindersSection],
     ],
   },

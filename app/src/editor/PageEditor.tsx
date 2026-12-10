@@ -26,6 +26,7 @@ import { createPortal } from "react-dom";
 import { OpenInTab } from "../components/useTabs";
 import { InlineDatabaseView } from "../database/InlineDatabaseView";
 import { loadAccountSettings } from "../store/accountSettings";
+import { activeReplacements, type Replacement, setReplacements, textReplacements } from "./textReplacements";
 import { createDatabase } from "../store/databases";
 import { phone } from "../installed";
 import { useFileServer, usePageRoute } from "../store/viewing";
@@ -90,8 +91,16 @@ export function PageEditor({
 }) {
   const store = useStore();
   const [initial, setInitial] = useState<BlockState>();
+  const settings = useLocalQuery(loadAccountSettings, []);
   // The account's preference, the same on its devices: done tasks out of sight.
-  const hideDone = useLocalQuery(loadAccountSettings, [])?.hideCompletedTasks === true;
+  const hideDone = settings?.hideCompletedTasks === true;
+  // Its replacements while typing, the same as long as they say the same.
+  const off = JSON.stringify(settings?.replacementsOff ?? []);
+  const own = JSON.stringify(settings?.ownReplacements ?? []);
+  const replacements = useMemo(
+    () => activeReplacements(JSON.parse(off) as string[], JSON.parse(own) as Replacement[]),
+    [off, own],
+  );
 
   useEffect(() => {
     let current = true;
@@ -113,6 +122,7 @@ export function PageEditor({
       focus={focus}
       hideDone={hideDone}
       numberHeadings={numberHeadings}
+      replacements={replacements}
     />
   ) : null;
 }
@@ -126,6 +136,7 @@ function Editor({
   focus,
   hideDone,
   numberHeadings,
+  replacements,
 }: {
   store: LocalStore;
   space: string;
@@ -136,6 +147,7 @@ function Editor({
   /** Whether checked tasks are out of sight (look.css). */
   hideDone: boolean;
   numberHeadings: boolean;
+  replacements: Replacement[];
 }) {
   const colorScheme = useComputedColorScheme("light");
   const fileServer = useFileServer();
@@ -151,11 +163,12 @@ function Editor({
     dictionary: DICTIONARY,
     uploadFile: files.upload,
     resolveFileUrl: files.resolve,
-    extensions: [inlineMathTyping, mathArrowKeys(), codeHighlighting, textStart],
+    extensions: [inlineMathTyping, mathArrowKeys(), codeHighlighting, textStart, textReplacements()],
     // BlockNote's blocks have the same shape: kind, props and content are stored as the editor gave them.
     initialContent: initialDocument.length > 0 ? (initialDocument as unknown as Schema["PartialBlock"][]) : undefined,
   });
   setEditorFiles(editor, files);
+  setReplacements(editor, replacements);
   files.attach(editor);
   // Its images open in tabs of their own, where the app has tabs.
   const openImageInTab = useContext(OpenInTab);

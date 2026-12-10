@@ -65,10 +65,22 @@ describe("account settings", () => {
       recentPages: 2,
       hideCompletedTasks: true,
       emailReminders: false,
+      replacementsOff: [],
+      ownReplacements: [],
     });
     expect((await store.get(PERSONAL, "settings"))?.type).toBe("settings");
 
     await changeAccountSettings(store, { recentPages: 99 });
     expect((await loadAccountSettings(store)).recentPages).toBe(5);
+
+    // Replacements while typing: what isn't one is left out.
+    await store.write(PERSONAL, "settings", "settings", {
+      replacementsOff: ["arrowRight", 3],
+      ownReplacements: [{ from: "kr", to: "Kind regards" }, { from: 1 }, "x"],
+    });
+    expect(await loadAccountSettings(store)).toMatchObject({
+      replacementsOff: ["arrowRight"],
+      ownReplacements: [{ from: "kr", to: "Kind regards" }],
+    });
   });
 });
