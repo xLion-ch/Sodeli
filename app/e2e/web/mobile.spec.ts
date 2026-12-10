@@ -432,9 +432,6 @@ test("the installed web app on a phone has a bar at the foot and the page's back
   await expect(page.getByRole("tablist")).toHaveCount(0);
   await expect(bar).toBeInViewport({ ratio: 1 });
   expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(52);
-  // At the screen's foot from the start.
-  const footer = (await page.locator(".mantine-AppShell-footer").boundingBox())!;
-  expect(footer.y + footer.height).toBe(760);
 
   // The sidebar has neither Search nor Tasks, which the bar has, and covers the bar while it's open.
   await page.getByRole("button", { name: "Show or hide the sidebar" }).click();

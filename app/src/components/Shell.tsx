@@ -167,11 +167,6 @@ export function Shell({ session, children }: { session: Session; children: React
         {phoneApp && (
           <AppShell.Footer
             style={{
-              // At the foot of the large viewport rather than the layout viewport's: iOS starts the Home Screen's web
-              // app with a shorter layout viewport, which only grows to the screen's once the page scrolls, and the bar
-              // would sit above the foot until then.
-              top: `calc(100lvh - var(--app-shell-footer-height) - ${safeArea.bottom})`,
-              bottom: "auto",
               paddingLeft: safeArea.left,
               paddingRight: safeArea.right,
               // AppShell slides it down by its height only, which would leave the Home indicator's part in sight.
