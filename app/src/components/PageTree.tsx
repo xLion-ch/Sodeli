@@ -2,7 +2,7 @@ import { ActionIcon, Badge, Box, Group, Text, Tooltip } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { IconPlus, IconTable } from "@tabler/icons-react";
 import { useParams } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type HTMLAttributes, type ReactNode, useState } from "react";
 import { t } from "../i18n";
 import { listPages, pageTree, withoutRows } from "../store/pages";
 import { favoritePages } from "../store/favorites";
@@ -34,11 +34,14 @@ export function PageTree({
   space: of,
   icon,
   menu,
+  heading,
 }: {
   space: Space;
   icon: ReactNode;
   /** The space's own menu (Spaces). */
   menu: ReactNode;
+  /** What its heading does besides, such as dragging the space to its place among the others (Spaces). */
+  heading?: Pick<HTMLAttributes<HTMLDivElement>, "draggable" | "onDragStart" | "onDragEnd">;
 }) {
   const space = of.id;
   const name = spaceName(of);
@@ -91,7 +94,7 @@ export function PageTree({
 
   return (
     <Box data-space={space}>
-      <Group justify="space-between" pr="xs" mb={4} wrap="nowrap">
+      <Group justify="space-between" pr="xs" mb={4} wrap="nowrap" {...heading}>
         <Group gap={4} wrap="nowrap" style={{ minWidth: 0 }}>
           <TreeHeading label={name} icon={icon} open={shown} onToggle={toggleShown} />
           {of.role === "reader" && (

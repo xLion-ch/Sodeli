@@ -1,9 +1,20 @@
 import { ActionIcon, Box, Button, Group, Menu, Modal, Stack, Text, TextInput, Tooltip } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { IconDoorExit, IconDots, IconIcons, IconPencil, IconPlus, IconStack2, IconUsers } from "@tabler/icons-react";
-import { useState } from "react";
+import {
+  IconArrowDown,
+  IconArrowUp,
+  IconDoorExit,
+  IconDots,
+  IconIcons,
+  IconPencil,
+  IconPlus,
+  IconStack2,
+  IconUsers,
+} from "@tabler/icons-react";
+import { type DragEvent, useState } from "react";
 import { t } from "../i18n";
 import { createSpace, renameSpace, setSpaceIcon, type Space, SPACE_NAME_MAX } from "../store/spaces";
+import { moveSpace } from "../store/spaceOrder";
 import { useCurrentSpace } from "../store/useCurrentSpace";
 import { useStore } from "../store/useStore";
 import { IconPickerPanel } from "./IconPicker";
@@ -14,9 +25,10 @@ import { SpaceMembers } from "./SpaceMembers";
 import { spaceName } from "./spaceName";
 
 /**
- * The sidebar's spaces, each with its pages (PageTree), the personal one first: created from the + beside their
- * heading, and renamed, given an icon (as pages are, IconPickerPanel), shown a shared one's members, and left from each
- * one's menu. All of it but the members and leaving works offline: a new space is made on the server with its first
+ * The sidebar's spaces, each with its pages (PageTree), in the account's order (store/spaceOrder.ts): created from
+ * the + beside their heading, and renamed, given an icon (as pages are, IconPickerPanel), shown a shared one's
+ * members, moved up or down, and left from each one's menu. A space's heading also drags it onto the upper or lower
+ * half of another, to go before or after it. All of it but the members and leaving works offline: a new space is made on the server with its first
  * push. New pages without a place of their own go into the space of the page last opened (useCurrentSpace).
  */
 export function Spaces() {
@@ -27,9 +39,18 @@ export function Spaces() {
   const [membersOf, setMembersOf] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<Space | null>(null);
   const [iconOf, setIconOf] = useState<Space | null>(null);
+  // The space being dragged, and where it would go: before or after another.
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [drop, setDrop] = useState<{ space: string; after: boolean } | null>(null);
 
   if (!spaces) return null;
   const members = spaces.find((space) => space.id === membersOf);
+  const order = spaces.map((space) => space.id);
+  const move = (space: string, index: number) => void moveSpace(store, order, space, index);
+  const dropAt = (event: DragEvent<HTMLElement>, space: string) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    return { space, after: event.clientY > box.top + box.height / 2 };
+  };
 
   return (
     <Box data-spaces>
@@ -50,21 +71,69 @@ export function Spaces() {
         </Tooltip>
       </Group>
       <Stack gap="sm">
-        {spaces.map((space) => (
-          <PageTree
+        {spaces.map((space, index) => (
+          <Box
             key={space.id}
-            space={space}
-            icon={<SpaceIcon space={space} />}
-            menu={
-              <SpaceMenu
-                space={space}
-                onMembers={() => setMembersOf(space.id)}
-                onRename={() => setEditing({ kind: "rename", space })}
-                onIcon={() => setIconOf(space)}
-                onLeave={() => setLeaving(space)}
-              />
-            }
-          />
+            data-space-drop={drop?.space === space.id ? (drop.after ? "after" : "before") : undefined}
+            // Only a space dragged by its heading: pages dragged in the trees are theirs.
+            onDragOver={(event) => {
+              if (dragged === null || dragged === space.id) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+              const next = dropAt(event, space.id);
+              if (drop?.space !== next.space || drop.after !== next.after) setDrop(next);
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null) && drop?.space === space.id)
+                setDrop(null);
+            }}
+            onDrop={(event) => {
+              if (dragged === null || dragged === space.id) return;
+              event.preventDefault();
+              const { after } = dropAt(event, space.id);
+              const others = order.filter((id) => id !== dragged);
+              move(dragged, others.indexOf(space.id) + (after ? 1 : 0));
+              setDrop(null);
+              setDragged(null);
+            }}
+            style={{
+              borderRadius: "var(--mantine-radius-sm)",
+              boxShadow:
+                drop?.space !== space.id
+                  ? undefined
+                  : drop.after
+                    ? "0 2px 0 var(--mantine-primary-color-filled)"
+                    : "0 -2px 0 var(--mantine-primary-color-filled)",
+            }}
+          >
+            <PageTree
+              space={space}
+              icon={<SpaceIcon space={space} />}
+              heading={{
+                draggable: spaces.length > 1,
+                onDragStart: (event) => {
+                  setDragged(space.id);
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", spaceName(space));
+                },
+                onDragEnd: () => {
+                  setDragged(null);
+                  setDrop(null);
+                },
+              }}
+              menu={
+                <SpaceMenu
+                  space={space}
+                  onMembers={() => setMembersOf(space.id)}
+                  onRename={() => setEditing({ kind: "rename", space })}
+                  onIcon={() => setIconOf(space)}
+                  onMoveUp={index > 0 ? () => move(space.id, index - 1) : null}
+                  onMoveDown={index < spaces.length - 1 ? () => move(space.id, index + 1) : null}
+                  onLeave={() => setLeaving(space)}
+                />
+              }
+            />
+          </Box>
         ))}
       </Stack>
       <Modal opened={iconOf !== null} onClose={() => setIconOf(null)} title={t("spaces.iconTitle")} size={372}>
@@ -104,18 +173,26 @@ export function Spaces() {
   );
 }
 
-/** A space's menu, beside its name: its members, renaming it and its icon (its owner), and leaving it. */
+/**
+ * A space's menu, beside its name: its members, renaming it and its icon (its owner), moving it up or down among the
+ * spaces (anyone: the order is the account's), and leaving it.
+ */
 function SpaceMenu({
   space,
   onMembers,
   onRename,
   onIcon,
+  onMoveUp,
+  onMoveDown,
   onLeave,
 }: {
   space: Space;
   onMembers: () => void;
   onRename: () => void;
   onIcon: () => void;
+  /** Null where it's first, or last. */
+  onMoveUp: (() => void) | null;
+  onMoveDown: (() => void) | null;
   onLeave: () => void;
 }) {
   return (
@@ -145,6 +222,17 @@ function SpaceMenu({
           <Menu.Item leftSection={<IconIcons size={16} />} onClick={onIcon}>
             {t("spaces.icon")}
           </Menu.Item>
+        )}
+        {(onMoveUp || onMoveDown) && (
+          <>
+            <Menu.Divider />
+            <Menu.Item leftSection={<IconArrowUp size={16} />} disabled={!onMoveUp} onClick={() => onMoveUp?.()}>
+              {t("spaces.moveUp")}
+            </Menu.Item>
+            <Menu.Item leftSection={<IconArrowDown size={16} />} disabled={!onMoveDown} onClick={() => onMoveDown?.()}>
+              {t("spaces.moveDown")}
+            </Menu.Item>
+          </>
         )}
         {!space.personal && (
           <>

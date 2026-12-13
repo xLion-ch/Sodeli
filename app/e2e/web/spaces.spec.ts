@@ -58,3 +58,35 @@ test("lists every space with its pages in the sidebar, and creates, renames and 
   await expect(there.locator("[data-space-icon]")).toHaveAttribute("data-space-icon", "icon:pizza:orange");
   await expect(there.getByRole("link", { name: "Plans" })).toBeVisible();
 });
+
+test("orders the spaces as the account moves them, by their menus or by dragging their headings, on its other devices too", async ({
+  page,
+  browser,
+}) => {
+  await setUpAdmin(page);
+  await createSpace(page, "Work");
+  await createSpace(page, "Attic");
+  const order = page.locator("[data-spaces] [data-space]");
+  const names = () => order.locator("[data-tree-heading]");
+  await expect(names()).toHaveText(["Personal", "Attic", "Work"]);
+
+  await spaceAction(page, "Work", "Move up");
+  await expect(names()).toHaveText(["Personal", "Work", "Attic"]);
+  await spaceAction(page, "Personal", "Move down");
+  await expect(names()).toHaveText(["Work", "Personal", "Attic"]);
+
+  // Dragged by its heading onto the upper half of another, it goes before it.
+  await spaceSection(page, "Attic")
+    .locator("[data-tree-heading]")
+    .dragTo(spaceSection(page, "Work").locator("[data-tree-heading]"), { targetPosition: { x: 20, y: 1 } });
+  await expect(names()).toHaveText(["Attic", "Work", "Personal"]);
+  await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
+
+  const other = await (await browser.newContext()).newPage();
+  await logIn(other);
+  await expect(other.locator("[data-spaces] [data-space] [data-tree-heading]")).toHaveText([
+    "Attic",
+    "Work",
+    "Personal",
+  ]);
+});

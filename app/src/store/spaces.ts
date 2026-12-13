@@ -1,5 +1,6 @@
 import type { StoredSpace } from "./db";
 import { PAGE_ICON_MAX } from "./pages";
+import { inOrder, spacePositions } from "./spaceOrder";
 import type { LocalStore } from "./store";
 
 /**
@@ -14,7 +15,10 @@ export interface Space extends StoredSpace {
 
 export const SPACE_NAME_MAX = 100;
 
-/** The spaces on this device with their names, the personal one first, then by name. */
+/**
+ * The spaces on this device with their names, in the account's order (spaceOrder.ts), and those it hasn't placed after
+ * them, the personal one first, then by name.
+ */
 export async function listSpaces(store: LocalStore): Promise<Space[]> {
   const spaces = await store.spaces();
   const named = await Promise.all(
@@ -27,9 +31,10 @@ export async function listSpaces(store: LocalStore): Promise<Space[]> {
       };
     }),
   );
-  return named.sort(
+  named.sort(
     (a, b) => Number(b.personal) - Number(a.personal) || (a.name ?? "").localeCompare(b.name ?? "") || compareIds(a, b),
   );
+  return inOrder(named, await spacePositions(store));
 }
 
 /** Renames a space: a change to its name record, which syncs like any other. */
