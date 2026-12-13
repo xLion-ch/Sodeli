@@ -146,7 +146,8 @@ final readonly class SharedPages
     /**
      * Whether an editable link to `$pageId` may push these changes: to its pages, their blocks, and their databases'
      * properties and views, new ones too, as long as they stay within its pages. Not the link's page's place or its
-     * deletion, nothing deleted for good, and nothing else of the space.
+     * deletion, nothing deleted for good, and nothing else of the space. Files only those its pages use already (or
+     * used, in what's in the trash): a link uploads none, and a file it named would be its to fetch (SharedAction).
      *
      * @param array<string, true> $tree
      * @param list<Change>         $changes
@@ -154,6 +155,10 @@ final readonly class SharedPages
     public function allows(string $spaceId, string $pageId, array $tree, array $changes): bool
     {
         $current = $this->current($spaceId, array_values(array_unique(array_map(static fn(Change $change): string => $change->record, $changes))));
+        $named = array_merge(...array_map(static fn(Change $change): array => self::fileIds((object) $change->set), $changes));
+        if ($named !== [] && array_diff($named, $this->usedFiles($spaceId, $tree)) !== []) {
+            return false;
+        }
         // Each record's type and owner as the push goes: its page's parent, its block's page, its database.
         $known = [];
         foreach ($current as $id => $record) {
@@ -201,6 +206,50 @@ final readonly class SharedPages
         }
 
         return true;
+    }
+
+    /**
+     * The files the records of the link's pages name, those in the trash too.
+     *
+     * @param array<string, true> $tree
+     *
+     * @return list<string>
+     */
+    private function usedFiles(string $spaceId, array $tree): array
+    {
+        $files = [];
+        foreach (array_chunk(array_map(strval(...), array_keys($tree)), self::CHUNK) as $chunk) {
+            $in = implode(', ', array_fill(0, count($chunk), '?'));
+            $statement = $this->pdo->prepare(
+                "SELECT fields FROM records WHERE space_id = ? AND (type = 'page' AND id IN ({$in})"
+                . " OR type = 'block' AND JSON_UNQUOTE(JSON_EXTRACT(fields, '$.page')) IN ({$in}))",
+            );
+            $statement->execute([$spaceId, ...$chunk, ...$chunk]);
+            foreach ($statement->fetchAll(\PDO::FETCH_COLUMN) as $fields) {
+                if (is_string($fields)) {
+                    array_push($files, ...self::fileIds(self::decode($fields)));
+                }
+            }
+        }
+
+        return array_values(array_unique($files));
+    }
+
+    /**
+     * The files fields name: by their URLs anywhere in them, and in `files`, the list of ids a device keeps.
+     *
+     * @return list<string>
+     */
+    private static function fileIds(object $fields): array
+    {
+        $ids = FileTrash::refs(json_encode($fields, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        foreach (is_array($fields->files ?? null) ? $fields->files : [] as $id) {
+            if (is_string($id) && preg_match(Files::ID, $id) === 1) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /**

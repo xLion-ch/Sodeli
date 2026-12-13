@@ -367,6 +367,30 @@ final class ShareLinksTest extends DatabaseTestCase
         self::assertSame([], $this->column('SELECT record_id FROM reminders'));
     }
 
+    public function testAnEditableLinkNamesOnlyItsPagesFiles(): void
+    {
+        $token = basename($this->link('trip', true));
+        $secret = self::file('secret');
+
+        // The diary's file, by any of the ways a record names one: refused, so the link can't fetch it.
+        foreach ([
+            'files' => ['b1', 'block', ['files' => [$secret]]],
+            'url' => ['n1', 'block', ['page' => 'trip', 'kind' => 'image', 'props' => ['url' => "sodeli-file:{$secret}"]]],
+            'text' => ['b1', 'block', ['content' => [['type' => 'text', 'text' => "sodeli-file:{$secret}"]]]],
+            'cell' => ['row', 'page', ['v_p1' => [['url' => "sodeli-file:{$secret}", 'name' => 'x']]]],
+        ] as $what => $change) {
+            $response = $this->pushThrough($token, [$change]);
+            self::assertSame(403, $response->getStatusCode(), $what);
+            self::assertSame('out-of-scope', self::json($response)['error'], $what);
+        }
+        self::assertSame(404, $this->request('GET', "/api/shared/{$token}/files/{$secret}")->getStatusCode());
+
+        // The trip's own photo, once more: fine.
+        $photo = self::file('photo');
+        $again = $this->pushThrough($token, [['n2', 'block', ['page' => 'trip', 'kind' => 'image', 'props' => ['url' => "sodeli-file:{$photo}"], 'files' => [$photo]]]]);
+        self::assertSame(200, $again->getStatusCode(), (string) $again->getBody());
+    }
+
     public function testAnEditableLinkStaysWithinItsPages(): void
     {
         $token = basename($this->link('route', true));
