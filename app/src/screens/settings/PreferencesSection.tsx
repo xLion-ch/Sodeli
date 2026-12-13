@@ -1,4 +1,4 @@
-import { Input, SegmentedControl, Switch } from "@mantine/core";
+import { Input, SegmentedControl } from "@mantine/core";
 import { t } from "../../i18n";
 import { changeAccountSettings, loadAccountSettings, RECENT_MAX } from "../../store/accountSettings";
 import { personalSpace } from "../../store/favorites";
@@ -24,13 +24,6 @@ export function PreferencesSection() {
           data={Array.from({ length: RECENT_MAX + 1 }, (_, count) => String(count))}
         />
       </Input.Wrapper>
-      <Switch
-        label={t("preferences.hideCompletedTasks")}
-        description={t("preferences.hideCompletedTasksText")}
-        checked={settings.hideCompletedTasks}
-        disabled={!personal}
-        onChange={(event) => void changeAccountSettings(store, { hideCompletedTasks: event.currentTarget.checked })}
-      />
     </SettingsSection>
   );
 }

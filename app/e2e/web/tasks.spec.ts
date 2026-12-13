@@ -157,7 +157,7 @@ test("tells where reminders come from when the server sends none", async ({ page
   await expect(page.getByRole("switch", { name: "Remind me on this device" })).toBeDisabled();
 });
 
-test("hides completed tasks in pages while the account's preferences say so, on its other devices too", async ({
+test("hides a page's completed tasks by its own button, on the account's other devices too", async ({
   page,
   browser,
 }) => {
@@ -172,15 +172,21 @@ test("hides completed tasks in pages while the account's preferences say so, on 
   await expect(page.locator(".bn-editor [data-checked=true]")).toHaveCount(1);
   await expect(tasks.filter({ visible: true })).toHaveCount(2);
   const chores = page.url();
-  await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
 
-  await page.goto("/settings");
-  const hide = page.getByRole("switch", { name: "Hide completed tasks in pages" });
-  await hide.click();
-  await expect(hide).toBeChecked();
-  await page.goto(chores);
+  const button = page.locator("[data-hide-completed]");
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
   await expect(tasks.filter({ visible: true })).toHaveText(["Sweep"]);
   await expect(page.locator("[data-sync]")).toHaveAccessibleName("Synced");
+
+  // Another page keeps showing them.
+  await newPage(page, "Errands");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("[] Post");
+  await page.locator(".bn-editor [data-content-type=checkListItem]").getByRole("checkbox").click();
+  await expect(page.locator(".bn-editor [data-content-type=checkListItem]").filter({ visible: true })).toHaveCount(1);
+  await expect(button).toHaveAttribute("aria-pressed", "false");
 
   const other = await (await browser.newContext()).newPage();
   await logIn(other);
@@ -189,17 +195,9 @@ test("hides completed tasks in pages while the account's preferences say so, on 
     "Sweep",
   ]);
 
-  await page.goto("/settings");
-  await hide.click();
-  await expect(hide).not.toBeChecked();
+  // Again by Mod+Shift+X.
   await page.goto(chores);
-  await expect(tasks.filter({ visible: true })).toHaveCount(2);
-
-  // The same from the sidebar's foot, and by Mod+Shift+X.
-  const button = page.locator("[data-sidebar-footer]").getByRole("button", { name: "Hide completed tasks in pages" });
-  await button.click();
   await expect(button).toHaveAttribute("aria-pressed", "true");
-  await expect(tasks.filter({ visible: true })).toHaveText(["Sweep"]);
   await page.locator(".bn-editor").click();
   await page.keyboard.press("ControlOrMeta+Shift+X");
   await expect(button).toHaveAttribute("aria-pressed", "false");

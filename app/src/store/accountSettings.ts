@@ -9,7 +9,10 @@ import type { LocalStore } from "./store";
 export interface AccountSettings {
   /** How many of the last edited pages Home lists: 0 to RECENT_MAX. */
   recentPages: number;
-  /** Whether pages hide their checked check list items. */
+  /**
+   * Whether pages hide their checked check list items, from before each page had its own choice (completedTasks.ts):
+   * what pages without one follow. Nothing sets it any more.
+   */
   hideCompletedTasks: boolean;
   /** Whether tasks' reminders come by email too, where the server sends emails: off unless turned on. */
   emailReminders: boolean;

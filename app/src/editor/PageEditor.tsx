@@ -82,6 +82,7 @@ export function PageEditor({
   editable,
   focus,
   numberHeadings = false,
+  hideDone = false,
 }: {
   space: string;
   page: string;
@@ -90,12 +91,12 @@ export function PageEditor({
   focus?: Ref<EditorFocus>;
   /** Whether the page numbers its headings (Page's numberHeadings). */
   numberHeadings?: boolean;
+  /** Whether done tasks are out of sight: the account's choice for the page (store/completedTasks.ts). */
+  hideDone?: boolean;
 }) {
   const store = useStore();
   const [initial, setInitial] = useState<BlockState>();
   const settings = useLocalQuery(loadAccountSettings, []);
-  // The account's preference, the same on its devices: done tasks out of sight.
-  const hideDone = settings?.hideCompletedTasks === true;
   // Its replacements while typing, the same as long as they say the same.
   const off = JSON.stringify(settings?.replacementsOff ?? []);
   const own = JSON.stringify(settings?.ownReplacements ?? []);

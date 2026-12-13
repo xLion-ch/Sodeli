@@ -50,6 +50,7 @@ Run the checks of every side you changed before calling work done.
 
 - Sync: Sodeli's own operation log of records, a hybrid logical clock, latest stamp wins per field, fractional positions. Spaces are the unit of sync and sharing.
 - Editor: BlockNote's MPL packages only, never `@blocknote/xl-*`. One record per block. Databases are pages, rows are pages.
+- Completed tasks are shown or hidden per page, the account's own choice, kept in its personal space.
 - Icons: a Tabler icon in a theme colour. No covers.
 - Sidebar: every space a section of its own, with its pages and its menu, no switcher; pages made without a place go into the space of the page last opened.
 - Code blocks: Shiki on its JavaScript engine (no WebAssembly in the CSP), with a fixed set of grammars in the build (`editor/codeBlocks.ts`).

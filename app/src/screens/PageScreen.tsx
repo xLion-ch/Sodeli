@@ -27,6 +27,7 @@ import {
   IconLink,
   IconTrash,
   IconListTree,
+  IconListCheck,
   IconCheck,
   IconDots,
   IconListNumbers,
@@ -62,6 +63,7 @@ import { desktop } from "../desktop";
 import { t } from "../i18n";
 import { getPage, isTrashed, linkingPages, listPages, type Page, restorePage, setNumberHeadings } from "../store/pages";
 import { useShortcut } from "../shortcuts/useShortcut";
+import { hidesCompletedTasks, setHidesCompletedTasks } from "../store/completedTasks";
 import { isFavorite, setFavorite } from "../store/favorites";
 import { useCurrentSpace } from "../store/useCurrentSpace";
 import { canEdit as roleCanEdit, useSpaceRole } from "../store/useSpaceRole";
@@ -108,6 +110,9 @@ export function PageScreen() {
   useEffect(() => noteOpened(store.name, { space, page: id }), [store, space, id]);
   const headerSlot = useContext(HeaderSlot);
   const favorite = useLocalQuery((store) => isFavorite(store, space, id), [space, id]);
+  // The account's choice for this page, the same on its devices (store/completedTasks.ts).
+  const hideDone = useLocalQuery((store) => hidesCompletedTasks(store, space, id), [space, id]);
+  const toggleDone = () => void setHidesCompletedTasks(store, space, id, !hideDone);
 
   // Opening a page makes its space the sidebar's, once: the sidebar may then switch to another while it stays open.
   const opened = useRef<string | null>(null);
@@ -125,8 +130,9 @@ export function PageScreen() {
     state?.trashed === false,
   );
 
-  // A page of blocks has an outline; a database doesn't.
+  // A page of blocks has an outline, and tasks to hide; a database doesn't.
   useShortcut("outline", outline.toggle, state?.page?.kind === "page");
+  useShortcut("toggleCompletedTasks", toggleDone, state?.page?.kind === "page" && hideDone !== undefined);
   // In the installed web app, a swipe from the left edge goes back from a page below the first level, and one from the
   // right edge opens the outline, where it's a drawer (useEdgeSwipe).
   useSwipePage(
@@ -163,6 +169,8 @@ export function PageScreen() {
               editable={editable}
               favorite={favorite ?? false}
               outline={withOutline ? outline.toggle : null}
+              hideDone={withOutline ? (hideDone ?? false) : null}
+              onToggleDone={toggleDone}
               onLinks={openLinks}
               onHistory={openHistory}
               onPdf={openPdf}
@@ -207,6 +215,20 @@ export function PageScreen() {
             <Tooltip label={t("links.title")} withArrow>
               <ActionIcon variant="default" aria-label={t("links.title")} onClick={openLinks}>
                 <IconLink size={18} />
+              </ActionIcon>
+            </Tooltip>
+          )}
+          {withOutline && (
+            <Tooltip label={hideDone ? t("pages.showCompleted") : t("pages.hideCompleted")} withArrow>
+              <ActionIcon
+                variant={hideDone ? "light" : "default"}
+                aria-label={t("pages.hideCompleted")}
+                aria-pressed={hideDone ?? false}
+                disabled={hideDone === undefined}
+                onClick={toggleDone}
+                data-hide-completed
+              >
+                <IconListCheck size={18} />
               </ActionIcon>
             </Tooltip>
           )}
@@ -298,6 +320,7 @@ export function PageScreen() {
                 editable={editable}
                 focus={editorFocus}
                 numberHeadings={state.page.numberHeadings}
+                hideDone={hideDone ?? false}
               />
             </Box>
           )}
@@ -320,7 +343,8 @@ export function PageScreen() {
 
 /**
  * The installed web app's header on a phone, for a page: back, as the system's would, the page's title, and one menu
- * of what the page's buttons do elsewhere: its star, its links, its outline, its history, its exports and its options.
+ * of what the page's buttons do elsewhere: its star, its links, its outline, its completed tasks, its history, its
+ * exports and its options.
  */
 function PhoneHeader({
   space,
@@ -330,6 +354,8 @@ function PhoneHeader({
   editable,
   favorite,
   outline,
+  hideDone,
+  onToggleDone,
   onLinks,
   onHistory,
   onPdf,
@@ -342,6 +368,9 @@ function PhoneHeader({
   favorite: boolean;
   /** Opens the outline, for a page of blocks. */
   outline: (() => void) | null;
+  /** Whether the page hides its completed tasks, for a page of blocks. */
+  hideDone: boolean | null;
+  onToggleDone: () => void;
   onLinks: () => void;
   onHistory: () => void;
   onPdf: () => void;
@@ -387,6 +416,11 @@ function PhoneHeader({
           {outline && (
             <Menu.Item leftSection={<IconListTree size={16} />} onClick={outline}>
               {t("outline.title")}
+            </Menu.Item>
+          )}
+          {hideDone !== null && (
+            <Menu.Item leftSection={<IconListCheck size={16} />} onClick={onToggleDone}>
+              {hideDone ? t("pages.showCompleted") : t("pages.hideCompleted")}
             </Menu.Item>
           )}
           <Menu.Item leftSection={<IconHistory size={16} />} onClick={onHistory}>

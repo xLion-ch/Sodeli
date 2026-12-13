@@ -411,9 +411,8 @@ const en = {
   "replacements.full": "That's as many as there can be.",
   "preferences.recentPages": "Recently edited pages on Home",
   "preferences.recentPagesText": "How many of them the start page lists.",
-  "preferences.hideCompletedTasks": "Hide completed tasks in pages",
-  "preferences.hideCompletedTasksShort": "Hide completed tasks",
-  "preferences.showCompletedTasks": "Show completed tasks",
+  "pages.hideCompleted": "Hide completed tasks",
+  "pages.showCompleted": "Show completed tasks",
   "info.title": "About Sodeli",
   "info.server": "Server",
   "info.spaces": "Spaces",
@@ -437,8 +436,6 @@ const en = {
   "credits.includes": "{name} includes",
   "credits.serverIncludes": "The server's libraries include",
   "credits.tools": "Sodeli is built and tested with",
-  "preferences.hideCompletedTasksText":
-    "Ticked items of check lists disappear, with what's nested in them. The tasks page has its own filter.",
   "store.failedTitle": "This device's storage can't be opened",
   "store.failed":
     "Sodeli keeps your pages on this device and needs its storage. In a private window, open Sodeli in a normal one; otherwise reload the page.",
@@ -1487,9 +1484,8 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "replacements.full": "Mehr geht nicht.",
     "preferences.recentPages": "Zuletzt bearbeitete Seiten auf der Startseite",
     "preferences.recentPagesText": "Wie viele davon die Startseite zeigt.",
-    "preferences.hideCompletedTasks": "Erledigte Aufgaben in Seiten ausblenden",
-    "preferences.hideCompletedTasksShort": "Erledigte Aufgaben ausblenden",
-    "preferences.showCompletedTasks": "Erledigte Aufgaben einblenden",
+    "pages.hideCompleted": "Erledigte Aufgaben ausblenden",
+    "pages.showCompleted": "Erledigte Aufgaben einblenden",
     "info.title": "Über Sodeli",
     "info.server": "Server",
     "info.spaces": "Bereiche",
@@ -1513,8 +1509,6 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "credits.includes": "{name} enthält",
     "credits.serverIncludes": "Die Bibliotheken des Servers enthalten",
     "credits.tools": "Sodeli wird gebaut und getestet mit",
-    "preferences.hideCompletedTasksText":
-      "Abgehakte Einträge von Checklisten verschwinden, mit allem, was darin verschachtelt ist. Die Aufgabenseite hat ihren eigenen Filter.",
     "store.failedTitle": "Der Speicher dieses Geräts lässt sich nicht öffnen",
     "store.failed":
       "Sodeli speichert deine Seiten auf diesem Gerät und braucht dafür seinen Speicher. Bist du in einem privaten Fenster, öffne Sodeli in einem normalen; sonst lade die Seite neu.",
@@ -2581,9 +2575,8 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "replacements.full": "Il ne peut pas y en avoir plus.",
     "preferences.recentPages": "Pages modifiées récemment sur l'accueil",
     "preferences.recentPagesText": "Combien la page d'accueil en affiche.",
-    "preferences.hideCompletedTasks": "Masquer les tâches terminées dans les pages",
-    "preferences.hideCompletedTasksShort": "Masquer les tâches terminées",
-    "preferences.showCompletedTasks": "Afficher les tâches terminées",
+    "pages.hideCompleted": "Masquer les tâches terminées",
+    "pages.showCompleted": "Afficher les tâches terminées",
     "info.title": "À propos de Sodeli",
     "info.server": "Serveur",
     "info.spaces": "Espaces",
@@ -2607,8 +2600,6 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "credits.includes": "{name} inclut",
     "credits.serverIncludes": "Les bibliothèques du serveur incluent",
     "credits.tools": "Sodeli est construit et testé avec",
-    "preferences.hideCompletedTasksText":
-      "Les éléments cochés des listes de tâches disparaissent, avec ce qu'ils contiennent. La page des tâches a son propre filtre.",
     "store.failedTitle": "Le stockage de cet appareil ne peut pas être ouvert",
     "store.failed":
       "Sodeli garde vos pages sur cet appareil et a besoin de son stockage. Dans une fenêtre privée, ouvrez Sodeli dans une fenêtre normale ; sinon, rechargez la page.",
@@ -3672,9 +3663,8 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "replacements.full": "Di più non se ne possono avere.",
     "preferences.recentPages": "Pagine modificate di recente nella home",
     "preferences.recentPagesText": "Quante ne mostra la pagina iniziale.",
-    "preferences.hideCompletedTasks": "Nascondi le attività completate nelle pagine",
-    "preferences.hideCompletedTasksShort": "Nascondi le attività completate",
-    "preferences.showCompletedTasks": "Mostra le attività completate",
+    "pages.hideCompleted": "Nascondi le attività completate",
+    "pages.showCompleted": "Mostra le attività completate",
     "info.title": "Informazioni su Sodeli",
     "info.server": "Server",
     "info.spaces": "Spazi",
@@ -3698,8 +3688,6 @@ export const TEXTS: Record<Language, Record<TextId, string>> = {
     "credits.includes": "{name} include",
     "credits.serverIncludes": "Le librerie del server includono",
     "credits.tools": "Sodeli è costruito e testato con",
-    "preferences.hideCompletedTasksText":
-      "Gli elementi spuntati degli elenchi di controllo scompaiono, con ciò che contengono. La pagina delle attività ha il suo filtro.",
     "store.failedTitle": "Impossibile aprire la memoria di questo dispositivo",
     "store.failed":
       "Sodeli conserva le tue pagine su questo dispositivo e ha bisogno della sua memoria. In una finestra privata, apri Sodeli in una finestra normale; altrimenti ricarica la pagina.",

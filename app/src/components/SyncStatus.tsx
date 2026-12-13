@@ -6,44 +6,23 @@ import {
   IconCloudUpload,
   IconDatabaseExclamation,
   IconInfoCircle,
-  IconListCheck,
 } from "@tabler/icons-react";
 import { useDisclosure } from "@mantine/hooks";
 import { t } from "../i18n";
 import { timeAgo } from "../i18n/time";
-import { changeAccountSettings, loadAccountSettings } from "../store/accountSettings";
-import { useLocalQuery, useStore, useSyncer, useSyncStatus } from "../store/useStore";
-import { useShortcut } from "../shortcuts/useShortcut";
+import { useSyncer, useSyncStatus } from "../store/useStore";
 import { InfoDialog } from "./InfoDialog";
 
 /**
  * The foot of the sidebar: where the sync stands on the left, as an icon whose message shows as the pointer rests on
- * it; on the right, completed tasks shown or hidden in pages (Mod+Shift+X), and the app's information.
+ * it; on the right, the app's information.
  */
 export function SidebarFooter() {
-  const store = useStore();
-  const settings = useLocalQuery(loadAccountSettings, []);
   const [info, { open: openInfo, close: closeInfo }] = useDisclosure();
-  const hidden = settings?.hideCompletedTasks ?? false;
-  const toggle = () => void changeAccountSettings(store, { hideCompletedTasks: !hidden });
-  useShortcut("toggleCompletedTasks", toggle, settings !== undefined);
-  const label = hidden ? t("preferences.showCompletedTasks") : t("preferences.hideCompletedTasksShort");
   return (
     <Group justify="space-between" gap={4} wrap="nowrap" data-sidebar-footer>
       <SyncStatus />
       <Group gap={4} wrap="nowrap">
-        <Tooltip label={label} withArrow>
-          <ActionIcon
-            variant={hidden ? "light" : "subtle"}
-            color={hidden ? undefined : "gray"}
-            aria-label={t("preferences.hideCompletedTasks")}
-            aria-pressed={hidden}
-            onClick={toggle}
-            data-hide-completed
-          >
-            <IconListCheck size={18} />
-          </ActionIcon>
-        </Tooltip>
         <Tooltip label={t("info.title")} withArrow>
           <ActionIcon variant="subtle" color="gray" aria-label={t("info.title")} onClick={openInfo}>
             <IconInfoCircle size={18} />
