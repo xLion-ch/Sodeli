@@ -19,23 +19,18 @@ import {
 import { DatePickerInput, type DateValue } from "@mantine/dates";
 import { IconAlertCircle, IconCheck, IconCopy, IconLink, IconLock } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { api, ApiError, LINK_OPTIONS_API, LINK_PASSWORD_MIN, type LinkOptions, type ShareLink } from "../api/client";
+import { api, LINK_OPTIONS_API, LINK_PASSWORD_MIN, type LinkOptions, type ShareLink } from "../api/client";
 import { language, t } from "../i18n";
 import { dayOf, endOfDay, localDay, today } from "./linkDates";
 import { timeAgo } from "../i18n/time";
-import { canSealAgain, isPageSealed, makePagePlain, sealPageAgain } from "./encryption/plain";
-import { PlainConfirm, SealAgainOffer } from "./encryption/PlainConfirm";
 import { formError } from "./formErrors";
-import { useStore, useSyncer } from "../store/useStore";
 
 /**
  * A page's links: whoever has one sees the page and its subpages without an account (SharedScreen), and edits them
  * too where the link was made editable (off unless chosen). The space's owners and editors make them, and revoke
  * them; a link shows once, as it's made, since the server keeps only its hash. From API level 3 on
  * (LINK_OPTIONS_API), a link may end on a day and ask for a password, both optional, and both can be changed later.
- * It needs the server. A page of an
- * encrypted space is rewritten in plaintext first, as the link needs, once that's confirmed; its
- * last link revoked, it may be encrypted again.
+ * It needs the server.
  */
 export function ShareLinks({
   space,
@@ -65,8 +60,6 @@ function LinksList({ space, page, editable }: { space: string; page: string; edi
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const [sealable, setSealable] = useState(false);
   // Whether the server takes a link's end and password (LINK_OPTIONS_API): an older one would make it without them.
   const [options, setOptions] = useState(false);
   const [ends, setEnds] = useState<string | null>(null);
@@ -76,8 +69,6 @@ function LinksList({ space, page, editable }: { space: string; page: string; edi
   const [changing, setChanging] = useState<number | null>(null);
   // Counts up to load the list again.
   const [loads, setLoads] = useState(0);
-  const store = useStore();
-  const syncer = useSyncer();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -103,28 +94,22 @@ function LinksList({ space, page, editable }: { space: string; page: string; edi
     return () => controller.abort();
   }, []);
 
-  const create = async (plainNow = false) => {
+  const create = async () => {
     if (options && password !== "" && password.length < LINK_PASSWORD_MIN) {
       return setPasswordError(t("form.passwordShort", { min: LINK_PASSWORD_MIN }));
     }
     setPasswordError(null);
-    if (!plainNow && (await isPageSealed(store, space, page))) return setConfirming(true);
     setCreating(true);
-    setSealable(false);
     try {
-      if (plainNow) await makePagePlain(store, syncer, space, page);
       const chosen: LinkOptions = options
         ? { expiresAt: ends ? endOfDay(ends) : null, password: password === "" ? null : password }
         : {};
       setCreated((await api.createLink(space, page, editing, chosen)).url);
-      setConfirming(false);
       setError(null);
       setEnds(null);
       setPassword("");
     } catch (caught) {
-      if (caught instanceof Error && caught.message === "key-missing") setError(t("encryption.keyNeeded"));
-      else if (caught instanceof ApiError && caught.code === "encrypted") setError(t("encryption.stillEncrypted"));
-      else setError(formError(caught).message);
+      setError(formError(caught).message);
     } finally {
       setCreating(false);
       setLoads((count) => count + 1);
@@ -135,7 +120,6 @@ function LinksList({ space, page, editable }: { space: string; page: string; edi
     try {
       await api.deleteLink(space, link.id);
       setError(null);
-      setSealable(await canSealAgain(store, space, page, (links?.length ?? 1) > 1));
     } catch (caught) {
       setError(formError(caught).message);
     }
@@ -181,16 +165,6 @@ function LinksList({ space, page, editable }: { space: string; page: string; edi
             />
           </Stack>
         </Alert>
-      )}
-      {confirming && (
-        <PlainConfirm
-          text={t("encryption.shareLinkText")}
-          onConfirm={() => create(true)}
-          onCancel={() => setConfirming(false)}
-        />
-      )}
-      {sealable && (
-        <SealAgainOffer text={t("encryption.sealLinkText")} onSeal={() => sealPageAgain(store, syncer, space, page)} />
       )}
       {!links && !error && <Loader size="sm" />}
       {links && links.length === 0 && (

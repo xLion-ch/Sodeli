@@ -61,6 +61,6 @@ Run the checks of every side you changed before calling work done.
 - Servers update themselves from GitHub releases signed by the approved release job; every push to `main` waits for approval to become a release.
 - The web app opens from its service worker's copy; a newer build waits for a reload.
 - Accounts, logins, resets, devices, links and the cron work as they do now; change them only by decision.
-- Encryption: optional per account, with a key the server never sees, for spaces no one else is a member of, except pages shared by link and calendars. The format stays.
+- No encryption: removed after v0.2.121, with what was encrypted; migration 0019's columns stay, unused, and so does the reset of pulls before `compacted_seq`.
 - Logging out asks first and deletes the account's data from the device; a logout by the server keeps it until the next login. The desktop app deletes it on another server, after asking.
 - Licence: Apache-2.0. BlockNote (MPL-2.0) and PHPMailer (LGPL-2.1) are the only copyleft dependencies.

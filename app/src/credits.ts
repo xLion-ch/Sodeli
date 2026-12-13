@@ -43,8 +43,6 @@ export const CREDITS: CreditsGroup[] = [
       { name: "Shiki", by: "Pine Wu and Anthony Fu", license: "MIT", url: "https://shiki.style" },
       // The QR code of two-factor login's setup (components/QrCode.tsx).
       { name: "uqr", by: "Anthony Fu", license: "MIT", url: "https://github.com/unjs/uqr" },
-      // Reads the encryption key's QR code from the camera (components/encryption/QrScanner.tsx).
-      { name: "jsQR", by: "Cosmo Wolfe", license: "Apache-2.0", url: "https://github.com/cozmo/jsQR" },
       { name: "Electron", license: "MIT", url: "https://www.electronjs.org" },
       // Downloads and installs the desktop app's updates (electron/updates.ts).
       {

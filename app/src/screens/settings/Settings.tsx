@@ -10,7 +10,6 @@ import { router } from "../../router";
 import { BackupSection } from "./BackupSection";
 import { CalendarPasswordsSection } from "./CalendarPasswordsSection";
 import { DevicesSection } from "./DevicesSection";
-import { EncryptionSection } from "./EncryptionSection";
 import { FileTrashSection } from "./FileTrashSection";
 import { InvitationsSection } from "./InvitationsSection";
 import { PasskeysSection } from "./PasskeysSection";
@@ -53,7 +52,6 @@ const TABS: SettingsTab[] = [
       ["password", PasswordSection],
       ["passkeys", PasskeysSection],
       ["twoFactor", TwoFactorSection],
-      ["encryption", EncryptionSection],
       ["devices", DevicesSection],
       ["calendarPasswords", CalendarPasswordsSection],
     ],

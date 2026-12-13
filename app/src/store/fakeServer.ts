@@ -1,9 +1,5 @@
-import type { BackupVersion, EncryptionState, Space, WireChange } from "../api/client";
+import type { BackupVersion, Space, WireChange } from "../api/client";
 import { ApiError, OfflineError } from "../api/client";
-import { isSealed } from "../crypto/cipher";
-import { isSealedField } from "../crypto/records";
-import type { FileBody } from "../crypto/files";
-import type { RewriteServer } from "../crypto/rewrite";
 import { MAX_AHEAD_MS, parse } from "./hlc";
 import { apply } from "./merge";
 import type { StoredRecord } from "./db";
@@ -14,7 +10,7 @@ import type { RecordsPage, SyncServer } from "./sync";
  * each space's changes, takes each change once, and can be taken offline, or made to lose its answer after storing a
  * push, as a dropped connection would.
  */
-export class FakeServer implements SyncServer, RewriteServer {
+export class FakeServer implements SyncServer {
   /** Every change, numbered in the order it was stored. */
   readonly log: { seq: number; space: string; change: WireChange }[] = [];
   offline = false;
@@ -30,11 +26,7 @@ export class FakeServer implements SyncServer, RewriteServer {
   readonly others = new Set<string>();
   /** At most this many changes per page of a pull. */
   pageSize = 500;
-  /** The account's encryption, as Account\Encryption keeps it. */
-  encryption: EncryptionState = { state: "off", salt: null, check: null };
-  /** Per space, the pages that have a link (ShareLinks::linkedPages()). */
-  readonly links = new Map<string, string[]>();
-  /** Per space, the last change compacted away (Changes::compact()). */
+  /** Per space, the last change deleted, as servers did while they had encryption (Changes::compacted()). */
   readonly compacted = new Map<string, number>();
 
   constructor(personal = "personal") {
@@ -49,34 +41,12 @@ export class FakeServer implements SyncServer, RewriteServer {
     return Promise.resolve(structuredClone(this.serverConfig));
   }
 
-  spaces(): Promise<{ spaces: Space[]; encryption: EncryptionState }> {
+  spaces(): Promise<{ spaces: Space[] }> {
     if (this.offline) return Promise.reject(new OfflineError("offline"));
-    return Promise.resolve({ spaces: structuredClone([...this.members.values()]), encryption: { ...this.encryption } });
+    return Promise.resolve({ spaces: structuredClone([...this.members.values()]) });
   }
 
-  /** Turns the account's encryption on, as POST /api/encryption/start: its own spaces are encrypted at once. */
-  startEncryption(salt: string, check: string): void {
-    this.encryption = { state: "enabling", salt, check };
-    for (const space of this.members.values()) if (space.role === "owner") space.encrypted = true;
-  }
-
-  finishEncryption(): Promise<EncryptionState> {
-    if (this.encryption.state === "enabling") this.encryption = { ...this.encryption, state: "on" };
-    else if (this.encryption.state === "disabling") this.encryption = { state: "off", salt: null, check: null };
-    return Promise.resolve({ ...this.encryption });
-  }
-
-  markSpace(space: string, encrypted: boolean): Promise<{ encrypted: boolean }> {
-    const member = this.members.get(space);
-    if (!member || member.role !== "owner") return Promise.reject(new ApiError(409, "state"));
-    member.encrypted = encrypted;
-    return Promise.resolve({ encrypted });
-  }
-
-  linkedPages(space: string): Promise<string[]> {
-    return Promise.resolve([...(this.links.get(space) ?? [])]);
-  }
-
+  /** Deletes a space's changes, keeping its records, as servers did while they had encryption. */
   compactSpace(space: string): Promise<{ cursor: number }> {
     const cursor = this.cursor(space);
     this.compacted.set(space, cursor);
@@ -110,38 +80,6 @@ export class FakeServer implements SyncServer, RewriteServer {
     return records;
   }
 
-  /** What Sync\Encryption refuses: plaintext where an encrypted space seals, but under plain pages. */
-  private refusal(space: string, changes: WireChange[]): string | null {
-    if (this.members.get(space)?.encrypted !== true) return null;
-    const records = this.recordsOf(space);
-    for (const change of changes) {
-      const known = records.get(change.record);
-      const type = known?.type ?? change.type;
-      const fields = { ...known?.fields, ...change.set };
-      records.set(change.record, { id: change.record, space, type, fields, stamps: {} });
-      const owner =
-        type === "page"
-          ? change.record
-          : type === "block"
-            ? fields.page
-            : ["property", "view", "calendar"].includes(type)
-              ? fields.database
-              : null;
-      const page = typeof owner === "string" ? records.get(owner) : undefined;
-      const plain =
-        page !== undefined &&
-        page.fields.plain !== undefined &&
-        page.fields.plain !== null &&
-        page.fields.plain !== false;
-      if (type === "calendar" && !plain && fields.deleted !== true) return "encrypted";
-      if (plain) continue;
-      for (const [field, value] of Object.entries(change.set)) {
-        if (isSealedField(type, field) && !isSealed(value)) return "key-required";
-      }
-    }
-    return null;
-  }
-
   push(space: string, changes: WireChange[]): Promise<{ stored: number; now: number }> {
     if (this.offline) return Promise.reject(new OfflineError("offline"));
     this.pushes++;
@@ -152,12 +90,7 @@ export class FakeServer implements SyncServer, RewriteServer {
     if (member?.role === "reader") return Promise.reject(new ApiError(403, "read-only"));
     if (member?.role === "editor" && changes.some((change) => change.type === "space"))
       return Promise.reject(new ApiError(403, "not-owner"));
-    if (!member) {
-      const encrypted = this.encryption.state === "enabling" || this.encryption.state === "on";
-      this.members.set(space, { id: space, role: "owner", personal: false, encrypted });
-    }
-    const refusal = this.refusal(space, changes);
-    if (refusal !== null) return Promise.reject(new ApiError(409, refusal));
+    if (!member) this.members.set(space, { id: space, role: "owner", personal: false });
     let stored = 0;
     for (const change of changes) {
       if (this.log.some((entry) => entry.space === space && entry.change.id === change.id)) continue;
@@ -177,14 +110,13 @@ export class FakeServer implements SyncServer, RewriteServer {
   pushVersions(
     space: string,
     versions: { id: string; page: string; madeAt: number; snapshot: unknown }[],
-    replace = false,
   ): Promise<{ stored: number }> {
     if (this.offline) return Promise.reject(new OfflineError("offline"));
     if (!this.members.has(space)) return Promise.reject(new ApiError(404, "not-found"));
     if (this.members.get(space)?.role === "reader") return Promise.reject(new ApiError(403, "read-only"));
     let stored = 0;
     for (const version of versions) {
-      if (this.versions.has(`${space}/${version.id}`) !== replace) continue;
+      if (this.versions.has(`${space}/${version.id}`)) continue;
       this.versions.set(`${space}/${version.id}`, structuredClone(version));
       stored++;
     }
@@ -202,16 +134,10 @@ export class FakeServer implements SyncServer, RewriteServer {
     space: string,
     id: string,
     file: { name: string; type: string; blob: Blob },
-    replace = false,
   ): Promise<{ stored: boolean }> {
     if (this.offline) return Promise.reject(new OfflineError("offline"));
     if (!this.members.has(space)) return Promise.reject(new ApiError(404, "not-found"));
     if (this.members.get(space)?.role === "reader") return Promise.reject(new ApiError(403, "read-only"));
-    if (replace) {
-      if (!this.files.has(`${space}/${id}`)) return Promise.reject(new ApiError(404, "not-found"));
-      this.files.set(`${space}/${id}`, { name: file.name, type: file.type, blob: file.blob });
-      return Promise.resolve({ stored: true });
-    }
     if (this.files.has(`${space}/${id}`)) return Promise.resolve({ stored: false });
     if (file.blob.size > this.maxFileBytes) return Promise.reject(new ApiError(413, "too-large"));
     if (file.blob.size > this.room) return Promise.reject(new ApiError(413, "no-room", "account"));
@@ -273,27 +199,6 @@ export class FakeServer implements SyncServer, RewriteServer {
       .filter((version) => after === null || version.id > after)
       .sort((a, b) => (a.id < b.id ? -1 : 1));
     return Promise.resolve({ versions, next: null });
-  }
-
-  spaceFiles(
-    space: string,
-    after: string | null,
-  ): Promise<{ files: { id: string; name: string; type: string; size: number }[]; next: string | null }> {
-    const files = [...this.files.entries()]
-      .filter(([key]) => key.startsWith(`${space}/`))
-      .map(([key, file]) => ({
-        id: key.slice(space.length + 1),
-        name: file.name,
-        type: file.type,
-        size: file.blob.size,
-      }))
-      .filter((file) => after === null || file.id > after)
-      .sort((a, b) => (a.id < b.id ? -1 : 1));
-    return Promise.resolve({ files, next: null });
-  }
-
-  downloadStoredFile(space: string, id: string): Promise<FileBody> {
-    return this.downloadFile(space, id);
   }
 
   /** Takes the account out of a space, as its owner would, or as it leaves. */

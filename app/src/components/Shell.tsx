@@ -38,7 +38,6 @@ import { useLocalQuery, useStore } from "../store/useStore";
 import { Favorites } from "./Favorites";
 import { Search } from "./Search";
 import { Spaces } from "./Spaces";
-import { KeyGate } from "./encryption/KeyDialog";
 import { ServerNotices } from "./ServerNotices";
 import { SidebarFooter } from "./SyncStatus";
 import { TabBar } from "./TabBar";
@@ -183,7 +182,6 @@ export function Shell({ session, children }: { session: Session; children: React
         <ShortcutsDialog />
         <FindBar />
         <Reminders />
-        <KeyGate />
       </AppShell>
     </OpenInTab>
   );

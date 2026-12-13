@@ -5,9 +5,9 @@ import { closeLogoutQuestion, logout, syncAndLogout, useLogoutQuestion } from ".
 import { t } from "../i18n";
 
 /**
- * Asks before every logout, which deletes the account's data from this device: its pages, what the device remembers
- * of it, and its encryption key where it has one. Where changes haven't reached the server, it offers to sync them
- * first, or to log out anyway and lose them. Rendered once, at the root.
+ * Asks before every logout, which deletes the account's data from this device: its pages and what the device
+ * remembers of it. Where changes haven't reached the server, it offers to sync them first, or to log out anyway and
+ * lose them. Rendered once, at the root.
  */
 export function LogoutModal() {
   const question = useLogoutQuestion();
@@ -49,7 +49,6 @@ export function LogoutModal() {
     >
       <Stack gap="md">
         <Text size="sm">{t("logout.text")}</Text>
-        {question?.encrypted && <Text size="sm">{t("logout.encrypted")}</Text>}
         {pending > 0 && (
           <Text size="sm" fw={500}>
             {pending === 1 ? t("logout.pendingOne") : t("logout.pending", { count: String(pending) })}

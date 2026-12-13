@@ -7,14 +7,12 @@ namespace Sodeli\Push;
 use Sodeli\Account\AccountSettings;
 use Sodeli\Mail\Emails;
 use Sodeli\Mail\Mailer;
-use Sodeli\Sync\Encryption;
 
 /**
  * Sends the reminders that are due, as Web Push, to every device of the task's space's members that subscribed. A
  * reminder more than a day late (the cron stopped for a while) is dropped rather than sent; one of a page in the
  * trash too. A subscription the push service no longer knows (404, 410) is deleted. Members who asked for their
- * reminders by email in their settings get an email too, where config.php sends emails. A task of an encrypted space
- * is sent with its text sealed, which the service worker opens, and emailed without it.
+ * reminders by email in their settings get an email too, where config.php sends emails.
  */
 final readonly class ReminderSender
 {
@@ -49,17 +47,9 @@ final readonly class ReminderSender
                 continue;
             }
             $result['reminders']++;
-            // An encrypted space's: its title is sealed too, and the text only the devices open.
-            $sealed = $reminder['sealed'] !== null || Encryption::isSealed($title);
             $url = "/spaces/{$reminder['space']}/pages/{$reminder['page']}";
             $tag = "{$reminder['space']}:{$reminder['record']}";
-            $payload = (string) json_encode($sealed ? [
-                'sealed' => $reminder['sealed'],
-                'space' => $reminder['space'],
-                'record' => $reminder['record'],
-                'url' => $url,
-                'tag' => $tag,
-            ] : [
+            $payload = (string) json_encode([
                 'title' => $reminder['text'] !== '' ? $reminder['text'] : $title,
                 'body' => $reminder['text'] !== '' ? $title : '',
                 'url' => $url,
@@ -80,9 +70,7 @@ final readonly class ReminderSender
             if ($this->mailer->enabled()) {
                 $link = $subject . $url;
                 foreach ($this->settings->emailReminderRecipients($reminder['space']) as $recipient) {
-                    $message = $sealed
-                        ? Emails::sealedReminder($recipient['language'], $recipient['email'], $recipient['name'], $link)
-                        : Emails::reminder($recipient['language'], $recipient['email'], $recipient['name'], $reminder['text'], $title, $link);
+                    $message = Emails::reminder($recipient['language'], $recipient['email'], $recipient['name'], $reminder['text'], $title, $link);
                     if ($this->mailer->send($message)) {
                         $result['emailed']++;
                     }

@@ -6,12 +6,10 @@ namespace Sodeli\Http\Action;
 
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use Sodeli\Account\Encryption as AccountEncryption;
 use Sodeli\Http\ClientError;
 use Sodeli\Http\Json;
 use Sodeli\Http\Middleware\AuthenticateMiddleware;
 use Sodeli\Sync\Changes;
-use Sodeli\Sync\Encryption;
 use Sodeli\Sync\Pushes;
 use Sodeli\Sync\Role;
 use Sodeli\Sync\Spaces;
@@ -22,13 +20,11 @@ use Sodeli\Sync\Spaces;
  *
  * POST /api/spaces/{space}/changes, {changes: [{id, record, type, set, hlc}]}: stores the changes the space doesn't
  * have yet, at most Changes::PAGE at once, and answers {stored, now}. A space that doesn't exist yet is made, with
- * the user as owner: a device made it offline; encrypted if the account's encryption is on. 404 for another's space, 403 "read-only" for a reader, and 403
+ * the user as owner: a device made it offline. 404 for another's space, 403 "read-only" for a reader, and 403
  * "not-owner" for an editor's change to the space's name (its record of type "space"), which only owners change.
- * An encrypted space refuses plaintext with 409 "key-required", and a calendar of a database that isn't plain with
- * 409 "encrypted" (Sync\Encryption).
  *
  * GET /api/spaces/{space}/changes?after=N: {changes, cursor, more, now}, the changes after cursor N in pages
- * (Changes::since()), or {reset: true} when they were compacted away: the device starts over from the records. 404
+ * (Changes::since()), or {reset: true} when they were deleted: the device starts over from the records. 404
  * for a space the user isn't a member of.
  */
 final readonly class ChangesAction
@@ -37,8 +33,6 @@ final readonly class ChangesAction
         private Spaces $spaces,
         private Changes $changes,
         private Pushes $pushes,
-        private Encryption $encryption,
-        private AccountEncryption $accounts,
     ) {}
 
     /** @param array{space: string} $args */
@@ -69,10 +63,6 @@ final readonly class ChangesAction
             if ($this->spaces->exists($spaceId) || !$this->spaces->create($spaceId, $user->id)) {
                 throw new ClientError($request, 404, 'not-found');
             }
-            // Made while the account encrypts: encrypted from the start.
-            if (in_array($this->accounts->of($user->id)['state'], [AccountEncryption::ENABLING, AccountEncryption::ON], true)) {
-                $this->accounts->mark($spaceId, $user->id, true);
-            }
         } elseif (!$role->canWrite()) {
             throw new ClientError($request, 403, 'read-only');
         } elseif ($role !== Role::Owner) {
@@ -81,10 +71,6 @@ final readonly class ChangesAction
                     throw new ClientError($request, 403, 'not-owner');
                 }
             }
-        }
-        $refusal = $this->encryption->refusal($spaceId, $changes);
-        if ($refusal !== null) {
-            throw new ClientError($request, 409, $refusal);
         }
         $stored = $this->pushes->push($spaceId, $user->id, AuthenticateMiddleware::deviceId($request), $changes);
 

@@ -15,7 +15,7 @@ use Sodeli\FilesConfig;
  * after config.php's files.trash_days.
  *
  * A record names the files it uses in `files` too, a list of their ids, which the device writes on every record that
- * uses files: in an encrypted space it's all the server can read of them, as is a sealed version's.
+ * uses files.
  *
  * There's no cron: the server looks at the files a push may have changed the use of, as it takes it, and deletes the
  * files whose time is up whenever something is pushed.
@@ -102,20 +102,13 @@ final readonly class FileTrash
     }
 
     /**
-     * The files a version's snapshot uses: those its JSON names, but for its page's cover from before, or those a
-     * sealed one lists in `files`.
+     * The files a version's snapshot uses: those its JSON names, but for its page's cover from before.
      *
      * @return list<string>
      */
     public static function snapshotRefs(string $snapshot): array
     {
         $values = json_decode($snapshot, true);
-        if (is_array($values) && isset($values['enc'])) {
-            return array_values(array_unique(array_filter(
-                is_array($values['files'] ?? null) ? $values['files'] : [],
-                static fn(mixed $id): bool => is_string($id) && preg_match(Files::ID, $id) === 1,
-            )));
-        }
         if (is_array($values)) {
             unset($values['cover']);
             $snapshot = json_encode($values, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);

@@ -16,8 +16,6 @@ import {
 import { IconCloudOff, IconHistory } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
-import { openSnapshot } from "../crypto/files";
-import { loadKeys } from "../crypto/keyStore";
 import { api } from "../api/client";
 import { CellChanges, VersionCells } from "../database/VersionCells";
 import { ReadOnlyBlocks } from "../editor/ReadOnlyBlocks";
@@ -177,15 +175,7 @@ function useSnapshot(store: LocalStore, version: Version | null): Snapshot | nul
       if (cached?.snapshot) return setFetched({ id, snapshot: cached.snapshot });
       try {
         const answer = await api.version(space, id, controller.signal);
-        // One of an encrypted page's is sealed: opened with this device's key, or not at all.
-        const snapshot = (await openSnapshot(
-          await loadKeys(store),
-          space,
-          id,
-          answer.page,
-          answer.snapshot,
-        )) as Snapshot | null;
-        if (snapshot === null) return setFetched({ id, snapshot: null });
+        const snapshot = answer.snapshot as Snapshot;
         await keepSnapshot(store, space, id, snapshot);
         setFetched({ id, snapshot });
       } catch {

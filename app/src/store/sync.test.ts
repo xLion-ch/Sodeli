@@ -27,7 +27,7 @@ describe("push", () => {
     const b1 = await store.write("b", "r2", "block", { text: "2" });
     const a2 = await store.write("a", "r1", "block", { text: "3" });
 
-    expect(await push(store, server)).toEqual({ pushed: 3, refused: false, locked: 0 });
+    expect(await push(store, server)).toEqual({ pushed: 3, refused: false });
 
     expect(server.ids("a")).toEqual([a1.id, a2.id]);
     expect(server.ids("b")).toEqual([b1.id]);
@@ -62,7 +62,7 @@ describe("push", () => {
     try {
       const change = await ahead.write("a", "r1", "block", { text: "1" });
 
-      expect(await push(ahead, server)).toEqual({ pushed: 1, refused: false, locked: 0 });
+      expect(await push(ahead, server)).toEqual({ pushed: 1, refused: false });
 
       const stored = server.log[0]!.change;
       expect(stored.id).toBe(change.id);
@@ -235,7 +235,7 @@ describe("Syncer's status", () => {
     await store.write("shared", "shared", "space", { name: "Mine" });
     const edit = await store.write("shared", "r1", "block", { text: "an edit" });
 
-    expect(await push(store, server)).toEqual({ pushed: 1, refused: true, locked: 0 });
+    expect(await push(store, server)).toEqual({ pushed: 1, refused: true });
     await pull(store, server);
 
     expect(server.ids("shared").at(-1)).toBe(edit.id);
@@ -288,7 +288,7 @@ describe("a space left, or taken away", () => {
     await store.write("shared", "r1", "block", { text: "2" });
     await store.write("personal", "p1", "block", { text: "mine" });
 
-    expect(await push(store, server)).toEqual({ pushed: 1, refused: true, locked: 0 });
+    expect(await push(store, server)).toEqual({ pushed: 1, refused: true });
     expect(await store.get("shared", "r1")).toBeUndefined();
     expect((await store.spaces()).map((space) => space.id)).toEqual(["personal"]);
   });
@@ -315,7 +315,7 @@ describe("pull", () => {
     const mine = await store.write("a", "r2", "block", { text: "2" });
 
     expect(Number(mine.hlc.slice(0, 15))).toBeLessThan(server.time + 60_000);
-    expect(await push(store, server)).toEqual({ pushed: 1, refused: false, locked: 0 });
+    expect(await push(store, server)).toEqual({ pushed: 1, refused: false });
   });
 
   const OTHER = "sodeli-sync-test-other";
@@ -383,6 +383,28 @@ describe("pull", () => {
       expect((await fresh.get("personal", "r1"))?.fields.text).toBe("version 10");
     } finally {
       fresh.close();
+      await deleteDatabase(OTHER);
+    }
+  });
+
+  it("starts over from the records when the server deleted the changes it would pull", async () => {
+    await store.write("personal", "r1", "block", { text: "one" });
+    await push(store, server);
+    await pull(store, server);
+    const other = await LocalStore.openNamed(OTHER);
+    try {
+      await pull(other, server);
+      await other.write("personal", "r1", "block", { text: "two" });
+      await push(other, server);
+      await server.compactSpace("personal");
+      server.recordPulls = 0;
+
+      await pull(store, server);
+      expect(server.recordPulls).toBe(1);
+      expect((await store.get("personal", "r1"))?.fields.text).toBe("two");
+      expect((await store.spaces())[0]?.cursor).toBe(2);
+    } finally {
+      other.close();
       await deleteDatabase(OTHER);
     }
   });

@@ -31,7 +31,7 @@ export function ConfirmIdentity({
       if (await confirm()) onConfirmed();
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === "wrong-password") setError(t("twoFactor.passwordWrong"));
-      else if (caught instanceof ApiError && caught.code === "passkey-failed") setError(t("encryption.passkeyFailed"));
+      else if (caught instanceof ApiError && caught.code === "passkey-failed") setError(t("confirm.passkeyFailed"));
       else setError(formError(caught).message);
     } finally {
       setBusy(false);
@@ -78,7 +78,7 @@ export function ConfirmIdentity({
                 })
               }
             >
-              {t("encryption.confirmPasskey")}
+              {t("confirm.passkey")}
             </Button>
           ) : (
             <span />

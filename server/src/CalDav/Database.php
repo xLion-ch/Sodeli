@@ -63,8 +63,7 @@ final readonly class Database
         $rowsIn = static function (string $database) use ($pages, $stamps): array {
             $rows = [];
             foreach ($pages as $pageId => $fields) {
-                // A row sealed by an encrypted space (Store::records()) isn't served: its fields would be sealed text.
-                if (($fields['parent'] ?? null) === $database && ($fields['deleted'] ?? null) !== true && !isset($fields[Store::SEALED])) {
+                if (($fields['parent'] ?? null) === $database && ($fields['deleted'] ?? null) !== true) {
                     $rows[] = Row::fromFields((string) $pageId, $fields, $stamps[$pageId] ?? []);
                 }
             }

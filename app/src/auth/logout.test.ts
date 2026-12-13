@@ -52,9 +52,7 @@ describe("logout", () => {
 
     const settled = vi.fn();
     void requestLogout().then(settled);
-    await vi.waitFor(() =>
-      expect(useLogoutQuestion()).toEqual(expect.objectContaining({ pending: 0, encrypted: false })),
-    );
+    await vi.waitFor(() => expect(useLogoutQuestion()).toEqual(expect.objectContaining({ pending: 0 })));
     expect(getSession()).not.toBeNull();
 
     await logout();

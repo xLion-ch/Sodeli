@@ -115,11 +115,11 @@ final class ShareLinksTest extends DatabaseTestCase
         self::assertIsString($link['expiresAt']);
         self::assertFalse($link['protected']);
 
-        // An hour on, it leads nowhere, but stays listed, and with the linked pages.
+        // An hour on, it leads nowhere, but stays listed.
         $this->pdo->exec('UPDATE share_links SET expires_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 SECOND)');
         self::assertSame(404, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
         self::assertSame(404, $this->request('GET', "/api/shared/{$token}/records")->getStatusCode());
-        self::assertSame(['pages' => ['trip']], self::json($this->as($this->admin, 'GET', "/api/spaces/{$this->space}/linked-pages")));
+        self::assertCount(1, $this->links('trip'));
 
         self::assertSame(204, $this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/{$link['id']}", ['expiresAt' => null])->getStatusCode());
         self::assertSame(200, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
@@ -205,20 +205,6 @@ final class ShareLinksTest extends DatabaseTestCase
 
         self::assertSame(429, $this->request('POST', "/api/shared/{$token}/unlock", json: ['password' => 'a shared secret'], server: ['REMOTE_ADDR' => '192.0.2.1'])->getStatusCode());
         self::assertSame(200, $this->request('POST', "/api/shared/{$token}/unlock", json: ['password' => 'a shared secret'], server: ['REMOTE_ADDR' => '192.0.2.2'])->getStatusCode());
-    }
-
-    public function testListsTheSpacesLinkedPagesForItsMembers(): void
-    {
-        self::assertSame(['pages' => []], self::json($this->as($this->admin, 'GET', "/api/spaces/{$this->space}/linked-pages")));
-        $this->link('trip');
-        $this->link('trip', true);
-        $this->link('diary');
-
-        self::assertSame(['pages' => ['diary', 'trip']], self::json($this->as($this->admin, 'GET', "/api/spaces/{$this->space}/linked-pages")));
-
-        $grace = $this->setUpUser($this->admin, 'grace@example.com', 'Grace');
-        self::assertSame(404, $this->as($grace['token'], 'GET', "/api/spaces/{$this->space}/linked-pages")->getStatusCode());
-        self::assertSame(404, $this->as($this->admin, 'GET', '/api/spaces/nonsense/linked-pages')->getStatusCode());
     }
 
     public function testOnlyOwnersAndEditorsMakeLinks(): void
@@ -311,14 +297,12 @@ final class ShareLinksTest extends DatabaseTestCase
         self::assertIsString($url);
         $token = basename($url);
         self::assertSame(200, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
-        self::assertSame(['notes'], self::json($this->as($this->admin, 'GET', "/api/spaces/{$shared}/linked-pages"))['pages']);
 
         self::assertSame(204, $this->as($this->admin, 'DELETE', "/api/spaces/{$shared}/members/{$grace['id']}")->getStatusCode());
 
         self::assertSame(404, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
         self::assertSame(404, $this->request('GET', "/api/shared/{$token}/records")->getStatusCode());
         self::assertSame([], self::json($this->as($this->admin, 'GET', "/api/spaces/{$shared}/links?page=notes"))['links']);
-        self::assertSame([], self::json($this->as($this->admin, 'GET', "/api/spaces/{$shared}/linked-pages"))['pages']);
         self::assertSame([0], $this->column('SELECT COUNT(*) FROM share_links'));
     }
 

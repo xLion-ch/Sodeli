@@ -17,13 +17,12 @@ use Sodeli\Http\Middleware\AuthenticateMiddleware;
 use Sodeli\Http\PasskeyInput;
 
 /**
- * Asks who's at a logged-in device again, before it shows what a device left open shouldn't show to anyone: the
- * encryption key. The device keeps the key; this only tells it whether to show it.
+ * Asks who's at a logged-in device again, before it does what a device left open shouldn't let anyone do.
  *
  * POST /api/auth/confirm/options: {challenge, options} for navigator.credentials.get(), for the user's passkeys.
  * POST /api/auth/confirm {password} or {challenge, credential}: 204 when it's the user's password or one of their
  * passkeys; 403 "wrong-password" on "password", or 403 "passkey-failed" (not 401, which logs a device out). Wrong
- * passwords count, as at login. It also gives the device a fresh confirmation (FreshConfirmation), for the admin's
+ * passwords count, as at login. It gives the device a fresh confirmation (FreshConfirmation), for the admin's
  * backup, reset links and removing accounts.
  */
 final readonly class ConfirmAction

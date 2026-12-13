@@ -1,4 +1,4 @@
-import { app, autoUpdater, BrowserWindow, session, shell, systemPreferences } from "electron";
+import { app, autoUpdater, BrowserWindow, session, shell } from "electron";
 import path from "node:path";
 import { isAppUrl } from "./app-url.js";
 import { handleHandoffIpc, receiveLink, registerDeepLinks } from "./handoff.js";
@@ -7,7 +7,6 @@ import { installMenu } from "./menu.js";
 import { APP_URL, handleProtocol, registerScheme } from "./protocol.js";
 import { handleFileIpc } from "./files.js";
 import { handleNotificationIpc } from "./notifications.js";
-import { handleSecretsIpc } from "./secrets.js";
 import { handleServerIpc } from "./server.js";
 import { configuredServerUrl } from "./settings.js";
 import { setLanguage } from "./texts.js";
@@ -53,22 +52,10 @@ if (!app.requestSingleInstanceLock()) {
     handleHandoffIpc((url) => isAppUrl(url, startUrl));
     handleFileIpc((url) => isAppUrl(url, startUrl));
     handleNotificationIpc((url) => isAppUrl(url, startUrl));
-    handleSecretsIpc((url) => isAppUrl(url, startUrl));
-    // No page gets a permission it asks for, but the app's own: writing to the clipboard (a link's Copy button), and
-    // the camera alone, without the microphone, which reads another device's encryption key from its QR code.
-    session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
-      if (!isAppUrl(contents.getURL(), startUrl)) return callback(false);
-      if (permission === "clipboard-sanitized-write") return callback(true);
-      const media = "mediaTypes" in details ? (details.mediaTypes ?? []) : [];
-      if (permission !== "media" || media.length === 0 || media.some((type) => type !== "video"))
-        return callback(false);
-      // macOS asks the user once, for the app, with NSCameraUsageDescription (electron-builder.yml).
-      if (process.platform === "darwin") {
-        void systemPreferences.askForMediaAccess("camera").then(callback, () => callback(false));
-      } else {
-        callback(true);
-      }
-    });
+    // No page gets a permission it asks for, but the app's own writing to the clipboard (a link's Copy button).
+    session.defaultSession.setPermissionRequestHandler((contents, permission, callback) =>
+      callback(permission === "clipboard-sanitized-write" && isAppUrl(contents.getURL(), startUrl)),
+    );
     createWindow();
     void startUpdates();
 

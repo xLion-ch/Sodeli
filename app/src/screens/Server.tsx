@@ -12,7 +12,7 @@ import { deleteAllAccounts, localStores } from "../store/db";
 const route = getRouteApi("/server");
 
 /** What the device still keeps of the server it leaves, which switching deletes. */
-type Leaving = { url: string; server: string; pending: number; encrypted: boolean };
+type Leaving = { url: string; server: string; pending: number };
 
 /**
  * "/server", in the desktop app only: which Sodeli server to use, which the app checks before keeping it. Another
@@ -57,7 +57,6 @@ export function Server() {
           url,
           server: new URL(current.url).host,
           pending: states.reduce((sum, state) => sum + state.pending, 0),
-          encrypted: states.some((state) => state.encrypted),
         });
         return;
       }
@@ -93,7 +92,6 @@ export function Server() {
       <Modal opened={leaving !== null} onClose={() => setLeaving(null)} title={t("server.switchTitle")} centered>
         <Stack gap="md">
           <Text size="sm">{t("server.switchText", { server: leaving?.server ?? "" })}</Text>
-          {leaving?.encrypted && <Text size="sm">{t("server.switchEncrypted")}</Text>}
           {(leaving?.pending ?? 0) > 0 && (
             <Text size="sm" fw={500}>
               {leaving?.pending === 1

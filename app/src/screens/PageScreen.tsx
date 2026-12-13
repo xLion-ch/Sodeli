@@ -39,7 +39,6 @@ import { useContext, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { History } from "../components/History";
 import { FileProblemAlert } from "../components/FileProblemAlert";
-import { PageLock } from "../components/encryption/PageLock";
 import { PdfExportDialog } from "../components/PdfExportDialog";
 import { PageOutline } from "../components/PageOutline";
 import { OUTLINE_ROOM, useOutline } from "../components/outline";
@@ -174,7 +173,6 @@ export function PageScreen() {
       <Group justify="space-between" gap="sm" wrap="nowrap" mb="md" display={phoneApp ? "none" : undefined}>
         <PagePath space={space} ancestors={state.ancestors} page={state.page} />
         <Group gap={6} wrap="nowrap">
-          <PageLock space={space} page={id} />
           <Menu position="bottom-end" withArrow>
             <Menu.Target>
               <Tooltip label={t("export.title")} withArrow>
@@ -364,7 +362,6 @@ function PhoneHeader({
           {pageTitle(page)}
         </Text>
       </Group>
-      <PageLock space={space} page={page.id} />
       <Menu position="bottom-end">
         <Menu.Target>
           <ActionIcon variant="subtle" color="gray" aria-label={t("pages.actions", { title: pageTitle(page) })}>

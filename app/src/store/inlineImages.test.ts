@@ -25,6 +25,6 @@ describe("a block's files", () => {
   it("names the files of the images in its text, for the server's file trash", () => {
     const id = "A".repeat(22);
     const fields = { kind: "paragraph", props: {}, content: [image(id)] };
-    expect(derivedFields("block", undefined, fields, false).files).toEqual([id]);
+    expect(derivedFields("block", undefined, fields).files).toEqual([id]);
   });
 });

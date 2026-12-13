@@ -9,8 +9,7 @@ use Sodeli\Sync\Files;
 /**
  * Takes an account off the server, as its admin does:
  *
- * - Spaces no one else is a member of go, with their pages, versions and files (its encrypted ones among them, which
- *   only ever have one member).
+ * - Spaces no one else is a member of go, with their pages, versions and files.
  * - In spaces shared with others, they keep everything. Where the account was the last owner, the member there longest
  *   becomes owner, so no space is left without one.
  * - Its links go (ShareLinks), and with the account its devices, calendar passwords, passkeys, and the rest that's

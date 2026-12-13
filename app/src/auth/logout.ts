@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 import { api } from "../api/client";
-import { loadStoredEncryption } from "../crypto/keyStore";
 import { flushOpenPages } from "../editor/pageSync";
 import { forgetPush } from "../reminders/push";
 import { forgetAccountKeys } from "../store/accountKeys";
@@ -12,12 +11,12 @@ import { getSession, setSession } from "./session";
 
 /**
  * Logging out deletes the account's local store from this device, and what localStorage keeps of it
- * (store/accountKeys.ts), so requestLogout() asks first, in LogoutModal: it says so, and that the encryption key goes
- * too where the account has one; where changes aren't pushed yet, it offers to sync them first, or to lose them.
+ * (store/accountKeys.ts), so requestLogout() asks first, in LogoutModal: it says so, and where changes aren't pushed
+ * yet, it offers to sync them first, or to lose them.
  */
 
-/** A logout waiting for an answer: how many changes wait, whether the key goes too, and what settles requestLogout(). */
-type Ask = { pending: number; encrypted: boolean; resolve: () => void } | null;
+/** A logout waiting for an answer: how many changes wait, and what settles requestLogout(). */
+type Ask = { pending: number; resolve: () => void } | null;
 
 let asking: Ask = null;
 const listeners = new Set<() => void>();
@@ -44,8 +43,8 @@ export async function requestLogout(): Promise<void> {
   if (!session) return;
   // What's typed in an open page and not saved yet goes into the store first, so that it counts as waiting.
   await flushOpenPages();
-  const { pending, encrypted } = await localState(databaseName(session.user.id));
-  return new Promise((resolve) => setAsking({ pending, encrypted, resolve }));
+  const { pending } = await localState(databaseName(session.user.id));
+  return new Promise((resolve) => setAsking({ pending, resolve }));
 }
 
 /** Pushes the outbox, then logs out. Throws, still logged in, when the push fails. */
@@ -93,16 +92,16 @@ export async function logout(): Promise<void> {
   }
 }
 
-/** How many changes an account's local store has that the server doesn't, and whether it holds a key. */
-export async function localState(name: string): Promise<{ pending: number; encrypted: boolean }> {
+/** How many changes an account's local store has that the server doesn't. */
+export async function localState(name: string): Promise<{ pending: number }> {
   try {
     const store = await LocalStore.openNamed(name);
     try {
-      return { pending: await store.pending(), encrypted: (await loadStoredEncryption(store)) !== null };
+      return { pending: await store.pending() };
     } finally {
       store.close();
     }
   } catch {
-    return { pending: 0, encrypted: false };
+    return { pending: 0 };
   }
 }
