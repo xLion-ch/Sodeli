@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { markAsDownloaded } from "./quarantine.js";
 import { t } from "./texts.js";
 
 /** The largest file the page may have saved: an export of everything, or a file in a page, with room to spare. */
@@ -9,7 +10,7 @@ const MAX_BYTES = 512 * 1024 * 1024;
 /**
  * The page saves files, such as the Markdown or PDF export or a file in a page, through window.sodeli.files (preload.cts): a save dialog, where
  * the user picks the place, starting in Downloads with the file's name. Only the app's own page may ask, with a name
- * and the file's bytes, of a kind the dialog knows.
+ * and the file's bytes, of a kind the dialog knows. The saved file is marked as a download (quarantine.ts).
  */
 export function handleFileIpc(isAppPage: (url: string) => boolean): void {
   ipcMain.handle("sodeli:save-file", async (event, file: unknown): Promise<boolean> => {
@@ -42,6 +43,7 @@ export function handleFileIpc(isAppPage: (url: string) => boolean): void {
       : await dialog.showSaveDialog(options);
     if (canceled || !filePath) return false;
     await writeFile(filePath, data);
+    await markAsDownloaded(filePath);
     return true;
   });
 }
