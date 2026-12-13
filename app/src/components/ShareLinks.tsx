@@ -21,7 +21,7 @@ import { IconAlertCircle, IconCheck, IconCopy, IconLink, IconLock } from "@table
 import { useEffect, useState } from "react";
 import { api, LINK_OPTIONS_API, LINK_PASSWORD_MIN, type LinkOptions, type ShareLink } from "../api/client";
 import { language, t } from "../i18n";
-import { dayOf, endOfDay, localDay, today } from "./linkDates";
+import { dayOf, endOfDay, localDay, today, yearAhead } from "./linkDates";
 import { timeAgo } from "../i18n/time";
 import { formError } from "./formErrors";
 
@@ -29,7 +29,8 @@ import { formError } from "./formErrors";
  * A page's links: whoever has one sees the page and its subpages without an account (SharedScreen), and edits them
  * too where the link was made editable (off unless chosen). The space's owners and editors make them, and revoke
  * them; a link shows once, as it's made, since the server keeps only its hash. From API level 3 on
- * (LINK_OPTIONS_API), a link may end on a day and ask for a password, both optional, and both can be changed later.
+ * (LINK_OPTIONS_API), a link ends on a day, a year ahead at most, which it does by default, and may ask for a
+ * password; both can be changed later.
  * It needs the server.
  */
 export function ShareLinks({
@@ -62,7 +63,7 @@ function LinksList({ space, page, editable }: { space: string; page: string; edi
   const [error, setError] = useState<string | null>(null);
   // Whether the server takes a link's end and password (LINK_OPTIONS_API): an older one would make it without them.
   const [options, setOptions] = useState(false);
-  const [ends, setEnds] = useState<string | null>(null);
+  const [ends, setEnds] = useState<string | null>(() => yearAhead());
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
   // The link whose end and password are being changed.
@@ -106,7 +107,7 @@ function LinksList({ space, page, editable }: { space: string; page: string; edi
         : {};
       setCreated((await api.createLink(space, page, editing, chosen)).url);
       setError(null);
-      setEnds(null);
+      setEnds(yearAhead());
       setPassword("");
     } catch (caught) {
       setError(formError(caught).message);
@@ -232,8 +233,8 @@ function LinksList({ space, page, editable }: { space: string; page: string; edi
               <DatePickerInput
                 label={t("links.expires")}
                 description={t("links.expiresText")}
-                clearable
                 minDate={today()}
+                maxDate={yearAhead()}
                 value={ends}
                 onChange={(value) => setEnds(asDay(value))}
               />
@@ -287,7 +288,8 @@ function EndBadge({ expiresAt, now }: { expiresAt: string; now: number }) {
  */
 function LinkEditor({ space, link, onDone }: { space: string; link: ShareLink; onDone: () => void }) {
   const before = link.expiresAt ? dayOf(link.expiresAt) : null;
-  const [ends, setEnds] = useState<string | null>(before);
+  // A link without an end, which only servers before made, gets one.
+  const [ends, setEnds] = useState<string | null>(before ?? yearAhead());
   const [asks, setAsks] = useState(link.protected ?? false);
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -327,8 +329,8 @@ function LinkEditor({ space, link, onDone }: { space: string; link: ShareLink; o
         <DatePickerInput
           label={t("links.expires")}
           description={t("links.expiresText")}
-          clearable
           minDate={today()}
+          maxDate={yearAhead()}
           value={ends}
           onChange={(value) => setEnds(asDay(value))}
         />

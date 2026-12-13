@@ -61,6 +61,7 @@ Run the checks of every side you changed before calling work done.
 - Servers update themselves from GitHub releases signed by the approved release job; every push to `main` waits for approval to become a release.
 - The web app opens from its service worker's copy; a newer build waits for a reload.
 - Accounts, logins, resets, devices, links and the cron work as they do now; change them only by decision.
+- Links end a year ahead at most; one without an end ends a year after it was made.
 - Wrong passwords count by address, alone or with the account or link, never by account or link alone, which anyone could fill.
 - OTP secrets are sealed with a key the server makes in `var/secret-key`; backups carry it beside the tables.
 - No encryption: removed after v0.2.121, with what was encrypted; migration 0019's columns stay, unused, and so does the reset of pulls before `compacted_seq`.

@@ -6,7 +6,6 @@ namespace Sodeli\Tests;
 
 use Psr\Http\Message\ResponseInterface;
 use Sodeli\Http\Action\SharedUnlockAction;
-use Sodeli\Http\Action\ShareLinksAction;
 
 final class ShareLinksTest extends DatabaseTestCase
 {
@@ -121,16 +120,56 @@ final class ShareLinksTest extends DatabaseTestCase
         self::assertSame(404, $this->request('GET', "/api/shared/{$token}/records")->getStatusCode());
         self::assertCount(1, $this->links('trip'));
 
-        self::assertSame(204, $this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/{$link['id']}", ['expiresAt' => null])->getStatusCode());
+        $tomorrow = $now + 86_400_000;
+        self::assertSame(204, $this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/{$link['id']}", ['expiresAt' => $tomorrow])->getStatusCode());
         self::assertSame(200, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
-        self::assertNull($this->links('trip')[0]['expiresAt']);
+        self::assertSame(gmdate('Y-m-d\TH:i:s', intdiv($tomorrow, 1000)), substr((string) $this->links('trip')[0]['expiresAt'], 0, 19));
 
-        // Not a time past, nor too far ahead.
-        foreach ([$now - 1000, $now + (ShareLinksAction::MAX_DAYS + 1) * 86_400_000, 'tomorrow'] as $wrong) {
+        // Not a time past.
+        foreach ([$now - 1000, 'tomorrow'] as $wrong) {
             $response = $this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/{$link['id']}", ['expiresAt' => $wrong]);
             self::assertSame('expiresAt', self::json($response)['field']);
             self::assertSame('expiresAt', self::json($this->as($this->admin, 'POST', "/api/spaces/{$this->space}/links", ['page' => 'trip', 'expiresAt' => $wrong]))['field']);
         }
+    }
+
+    public function testEndsAYearAheadAtMost(): void
+    {
+        $yearAhead = static fn(): int => (new \DateTimeImmutable('+1 year'))->getTimestamp();
+        $ends = fn(): int => (int) strtotime((string) $this->links('trip')[0]['expiresAt']);
+
+        // Made without an end, by an app from before, or with one years ahead: a year from now.
+        foreach ([[], ['expiresAt' => null], ['expiresAt' => (int) floor(microtime(true) * 1000) + 5 * 366 * 86_400_000]] as $options) {
+            $this->link('trip', options: $options);
+            self::assertEqualsWithDelta($yearAhead(), $ends(), 5, json_encode($options) ?: '');
+        }
+        $id = $this->links('trip')[0]['id'];
+        self::assertSame(204, $this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/{$id}", ['expiresAt' => null])->getStatusCode());
+        self::assertEqualsWithDelta($yearAhead(), $ends(), 5);
+
+        // The end of the day a year ahead, in a time zone ahead of UTC, as the app gives it: as chosen.
+        $endOfDay = ((new \DateTimeImmutable('+1 year', new \DateTimeZone('Pacific/Kiritimati')))->setTime(0, 0)->modify('+1 day')->getTimestamp());
+        self::assertSame(204, $this->as($this->admin, 'PUT', "/api/spaces/{$this->space}/links/{$id}", ['expiresAt' => $endOfDay * 1000])->getStatusCode());
+        self::assertSame($endOfDay, $ends());
+
+        // A link from before, without an end, ends a year after it was made.
+        $this->pdo->exec('UPDATE share_links SET expires_at = NULL, created_at = UTC_TIMESTAMP() - INTERVAL 1 YEAR - INTERVAL 1 SECOND');
+        $token = basename($this->link('diary'));
+        $this->pdo->exec("UPDATE share_links SET expires_at = NULL, created_at = UTC_TIMESTAMP() - INTERVAL 1 YEAR - INTERVAL 1 SECOND WHERE page_id = 'diary'");
+        self::assertSame(404, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
+        $this->pdo->exec("UPDATE share_links SET created_at = UTC_TIMESTAMP() - INTERVAL 364 DAY WHERE page_id = 'diary'");
+        self::assertSame(200, $this->request('GET', "/api/shared/{$token}")->getStatusCode());
+
+        // The update gives those a year from then, as it does those that ended further ahead.
+        $this->pdo->exec("UPDATE share_links SET expires_at = UTC_TIMESTAMP() + INTERVAL 9 YEAR WHERE page_id = 'trip'");
+        $statements = require dirname(__DIR__) . '/migrations/0026_end_share_links_within_a_year.php';
+        self::assertIsArray($statements);
+        foreach ($statements as $statement) {
+            self::assertIsString($statement);
+            $this->pdo->exec($statement);
+        }
+        self::assertSame([0], $this->column('SELECT COUNT(*) FROM share_links WHERE expires_at IS NULL OR expires_at > UTC_TIMESTAMP() + INTERVAL 1 YEAR'));
+        self::assertEqualsWithDelta($yearAhead(), $ends(), 5);
     }
 
     public function testAsksForItsPasswordFirst(): void

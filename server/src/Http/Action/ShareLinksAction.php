@@ -21,24 +21,22 @@ use Sodeli\Sync\Spaces;
  * editors make, change and revoke them, readers get 403 "read-only". 404 for a space the user isn't a member of.
  *
  * GET /api/spaces/{space}/links?page=<id>: {links: [{id, createdAt, createdBy, editable, expiresAt, protected}]},
- * newest first, those that ended too; `expiresAt` is ISO 8601 or null, `protected` whether it asks for a password.
+ * newest first, those that ended too; `expiresAt` is ISO 8601, `protected` whether it asks for a password.
  * POST /api/spaces/{space}/links {page, editable?, expiresAt?, password?}: a new link, {id, url}, on this server's own
  * address; its url shows this once. It only shows the pages unless `editable` is true. It ends at `expiresAt`
- * (milliseconds since 1970, null or missing for never), and asks for `password` first where given.
+ * (milliseconds since 1970), a year from now at most (ShareLinks::MAX_AHEAD), and asks for `password` first where
+ * given. Older apps send null, or nothing, for never, and may send an end years ahead: those end a year from now.
  * 422 "invalid" on `page` for a page the space doesn't have, or has in the trash.
- * PUT /api/spaces/{space}/links/{id} {expiresAt?, password?}: changes each that the body names: a new end, or null
- * for never; a new password, or null for none, which either way ends every unlock (ShareLinks).
+ * PUT /api/spaces/{space}/links/{id} {expiresAt?, password?}: changes each that the body names: a new end, as POST
+ * takes it; a new password, or null for none, which either way ends every unlock (ShareLinks).
  * DELETE /api/spaces/{space}/links/{id}: revokes one, which then leads nowhere.
  *
- * 422 "invalid" on `expiresAt` for a time past or beyond MAX_DAYS, on `password` for one shorter than MIN_PASSWORD.
+ * 422 "invalid" on `expiresAt` for a time past, on `password` for one shorter than MIN_PASSWORD.
  * `expiresAt`, `password` and PUT from API level 3 on.
  */
 final readonly class ShareLinksAction
 {
     public const int MIN_PASSWORD = 8;
-
-    /** How far ahead a link may end, at most. */
-    public const int MAX_DAYS = 10 * 366;
 
     public function __construct(
         private Spaces $spaces,
@@ -103,16 +101,21 @@ final readonly class ShareLinksAction
         return Json::respond($response, ['id' => $link['id'], 'url' => "{$uri->getScheme()}://{$uri->getAuthority()}/shared/{$link['token']}"], 201);
     }
 
-    /** `expiresAt`, in milliseconds since 1970, ahead of now and at most MAX_DAYS; null for never. */
-    private function expiresAt(ServerRequestInterface $request, Input $input): ?int
+    /**
+     * `expiresAt`, in milliseconds since 1970, ahead of now. A year from now for none, and for one beyond: up to the
+     * end of the day a year ahead, in any time zone, it stays as chosen.
+     */
+    private function expiresAt(ServerRequestInterface $request, Input $input): int
     {
-        $expiresAt = $input->nullableInt('expiresAt');
-        $now = (int) floor(microtime(true) * 1000);
-        if ($expiresAt !== null && ($expiresAt <= $now || $expiresAt > $now + self::MAX_DAYS * 86_400_000)) {
+        $expiresAt = $input->has('expiresAt') ? $input->nullableInt('expiresAt') : null;
+        $now = new \DateTimeImmutable();
+        $millis = static fn(\DateTimeImmutable $time): int => (int) $time->format('Uv');
+        if ($expiresAt !== null && $expiresAt <= $millis($now)) {
             throw new ClientError($request, 422, 'invalid', 'expiresAt');
         }
+        $latest = $now->add(new \DateInterval(ShareLinks::MAX_AHEAD));
 
-        return $expiresAt;
+        return $expiresAt === null || $expiresAt > $millis($latest->modify('+2 days')) ? $millis($latest) : $expiresAt;
     }
 
     /** `password`'s hash, or null for none. */

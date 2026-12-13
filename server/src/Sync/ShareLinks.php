@@ -14,7 +14,9 @@ use Sodeli\Account\Tokens;
  * A link lasts while its maker is a member of its space: one who leaves, or is taken out, takes their links along
  * (Spaces::removeMember()), and a link whose maker isn't a member leads nowhere, nor is it listed.
  *
- * A link may end at a time, after which it leads nowhere but stays listed, to extend; and it may ask for a password
+ * A link ends at a time, a year ahead at most (MAX_AHEAD), after which it leads nowhere but stays listed, to extend:
+ * one made with no end, as servers before allowed, or by one of them after a rollback, ends a year after it was made
+ * (END). And it may ask for a password
  * first, kept hashed: whoever types it gets an unlock token for UNLOCK_SECONDS, or until the link ends, kept as its
  * SHA-256. A new password, or none, ends every unlock, and so does revoking the link.
  */
@@ -23,10 +25,16 @@ final readonly class ShareLinks
     /** How long a password's unlock lasts. */
     public const int UNLOCK_SECONDS = 30 * 24 * 60 * 60;
 
+    /** How far ahead a link may end, at most, as a DateInterval. */
+    public const string MAX_AHEAD = 'P1Y';
+
+    /** A link's end, in SQL, for a link `l`. */
+    private const string END = 'COALESCE(l.expires_at, l.created_at + INTERVAL 1 YEAR)';
+
     public function __construct(private \PDO $pdo) {}
 
     /**
-     * @param int|null    $expiresAt    when it ends, in milliseconds since 1970; null for never
+     * @param int|null    $expiresAt    when it ends, in milliseconds since 1970; null for a year from now (END)
      * @param string|null $passwordHash Passwords::hash() of the password it asks for; null for none
      *
      * @return array{id: int, token: string} the new link's id, and its token, which is shown this once
@@ -45,7 +53,7 @@ final readonly class ShareLinks
     }
 
     /**
-     * Changes a link's end (null for never) and its password (a Passwords::hash(), or null for none), each where
+     * Changes a link's end and its password (a Passwords::hash(), or null for none), each where
      * given. A password changed or removed ends every unlock.
      *
      * @param array{expiresAt?: int|null, passwordHash?: string|null} $changes
@@ -113,7 +121,7 @@ final readonly class ShareLinks
     public function forPage(string $spaceId, string $pageId): array
     {
         $statement = $this->pdo->prepare(
-            'SELECT l.id, l.created_at, l.editable, l.expires_at, l.password_hash IS NOT NULL AS protected, u.name FROM share_links l JOIN users u ON u.id = l.created_by'
+            'SELECT l.id, l.created_at, l.editable, ' . self::END . ' AS expires_at, l.password_hash IS NOT NULL AS protected, u.name FROM share_links l JOIN users u ON u.id = l.created_by'
             . ' JOIN space_members m ON m.space_id = l.space_id AND m.user_id = l.created_by'
             . ' WHERE l.space_id = ? AND l.page_id = ? ORDER BY l.id DESC',
         );
@@ -145,7 +153,7 @@ final readonly class ShareLinks
 
     /**
      * The link a token leads to, unless it ended: its id, its page, whether it edits, who made it (null once their
-     * account is gone), when it ends (a DATETIME, or null), and its password's hash (or null).
+     * account is gone), when it ends (a DATETIME), and its password's hash (or null).
      *
      * @return array{id: int, space: string, page: string, editable: bool, createdBy: int|null, expiresAt: string|null, passwordHash: string|null}|null
      */
@@ -155,9 +163,9 @@ final readonly class ShareLinks
             return null;
         }
         $statement = $this->pdo->prepare(
-            'SELECT l.id, l.space_id, l.page_id, l.editable, l.created_by, l.expires_at, l.password_hash FROM share_links l'
+            'SELECT l.id, l.space_id, l.page_id, l.editable, l.created_by, ' . self::END . ' AS expires_at, l.password_hash FROM share_links l'
             . ' JOIN space_members m ON m.space_id = l.space_id AND m.user_id = l.created_by'
-            . ' WHERE l.token_hash = ? AND (l.expires_at IS NULL OR l.expires_at > UTC_TIMESTAMP())',
+            . ' WHERE l.token_hash = ? AND ' . self::END . ' > UTC_TIMESTAMP()',
         );
         $statement->execute([Tokens::hash($token)]);
         $row = $statement->fetch();

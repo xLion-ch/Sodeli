@@ -21,6 +21,11 @@ export function localDay(date: Date): string {
     .join("-");
 }
 
+/** The last day a link may end on: a year from today, as the server allows. */
+export function yearAhead(now: Date = new Date()): string {
+  return localDay(new Date(now.getFullYear() + 1, now.getMonth(), now.getDate()));
+}
+
 /** Today, as the date pickers give a day. */
 export function today(now: Date = new Date()): string {
   return localDay(now);
