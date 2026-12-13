@@ -21,11 +21,17 @@ for (const [name, viewport] of [
 
     // Upright, the sidebar is open beside the page; narrower, behind the burger.
     const burger = page.getByRole("button", { name: "Show or hide the sidebar" });
+    const narrow = await burger.isVisible();
     const sidebar = async () => {
-      if (await burger.isVisible()) await burger.tap();
+      if (narrow) await burger.tap();
+    };
+    // Narrower, the sidebar covers the page, and slides away once a page opens from it: until then, a tap meets it.
+    const sidebarGone = async () => {
+      if (narrow) await expect(page.getByRole("navigation")).not.toBeInViewport();
     };
     await sidebar();
     await page.getByRole("button", { name: "New page" }).tap();
+    await sidebarGone();
     await title.fill("Garden");
     await page.locator(".bn-editor").tap();
     await page.keyboard.type("Plums");
@@ -36,6 +42,7 @@ for (const [name, viewport] of [
     await page.getByRole("button", { name: "New database" }).tap();
     await expect(page.locator("[data-database-table]")).toBeVisible();
     await expect(page.locator("[data-cards]")).toHaveCount(0);
+    await sidebarGone();
     await page.getByRole("button", { name: "Filter" }).tap();
     await expect(page.locator("[data-filters]")).toBeVisible();
     await expect(page.locator("[data-sheet]")).toHaveCount(0);
