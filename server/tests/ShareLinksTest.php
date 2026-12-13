@@ -207,6 +207,16 @@ final class ShareLinksTest extends DatabaseTestCase
         self::assertSame(200, $this->request('POST', "/api/shared/{$token}/unlock", json: ['password' => 'a shared secret'], server: ['REMOTE_ADDR' => '192.0.2.2'])->getStatusCode());
     }
 
+    public function testManyAddressesGuessingDontLockALinkOut(): void
+    {
+        $token = basename($this->link('trip', options: ['password' => 'a shared secret']));
+        for ($i = 0; $i < 150; ++$i) {
+            $this->request('POST', "/api/shared/{$token}/unlock", json: ['password' => "guess {$i}"], server: ['REMOTE_ADDR' => "10.0.0.{$i}"]);
+        }
+
+        self::assertSame(200, $this->request('POST', "/api/shared/{$token}/unlock", json: ['password' => 'a shared secret'], server: ['REMOTE_ADDR' => '192.0.2.2'])->getStatusCode());
+    }
+
     public function testOnlyOwnersAndEditorsMakeLinks(): void
     {
         $shared = str_repeat('r', 22);

@@ -23,13 +23,12 @@ use Sodeli\Sync\ShareLinks;
  * until ShareLinks::UNLOCK_SECONDS from now or the link's end. 403 "wrong-password" for another password; 409
  * "not-protected" for a link without one; 404 "not-found" for a link that was revoked, ended or never was.
  *
- * Wrong passwords count by address and link (MAX_FAILURES_PER_ADDRESS) and by link (MAX_FAILURES_PER_LINK), in
- * Throttle's window, then 429 "too-many-attempts".
+ * Wrong passwords count by address and link (MAX_FAILURES_PER_ADDRESS), in Throttle's window, then 429
+ * "too-many-attempts". Not by link alone, which would let anyone with the link lock out everyone else.
  */
 final readonly class SharedUnlockAction
 {
     public const int MAX_FAILURES_PER_ADDRESS = 10;
-    public const int MAX_FAILURES_PER_LINK = 100;
 
     public function __construct(
         private ShareLinks $links,
@@ -47,7 +46,6 @@ final readonly class SharedUnlockAction
         }
         $attempt = $this->throttle->attempt([
             new Limit("link-unlock:{$link['id']}:" . ClientAddress::of($request), self::MAX_FAILURES_PER_ADDRESS),
-            new Limit("link-unlock:{$link['id']}", self::MAX_FAILURES_PER_LINK),
         ]) ?? throw new ClientError($request, 429, 'too-many-attempts');
         if (!$this->passwords->verify($password, $link['passwordHash'])) {
             throw new ClientError($request, 403, 'wrong-password', 'password');

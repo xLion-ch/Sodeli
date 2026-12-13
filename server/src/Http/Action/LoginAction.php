@@ -21,18 +21,17 @@ use Sodeli\Http\Json;
  * POST /api/auth/login {email, password, deviceName}: logs a new device in, answering {token, user}. For an account
  * with two-factor login, it answers {twoFactor: true, ticket} instead, which LoginCodeAction takes with the code.
  *
- * Failures count three ways, each in Throttle's window, and past any of them it answers 429 "too-many-attempts" for a
- * while: by the address they come from (20; an IPv6 address by its /64, ClientAddress), by the account and that
- * address together (10), and by the account from all addresses (200). Each attempt counts before its password is
- * checked, so that many at once can't all get through. So one address can't keep guessing, and many can't guess one account fast, while a stranger
- * who knows an address can't lock its owner out: their failures hold up their own address alone, until a botnet's
- * reach the account's high cap. A wrong address and a wrong password get the same answer, in about the same time.
+ * Failures count two ways, each in Throttle's window, and past either it answers 429 "too-many-attempts" for a while:
+ * by the address they come from (20; an IPv6 address by its /64, ClientAddress), and by the account and that address
+ * together (10). Each attempt counts before its password is checked, so that many at once can't all get through. So
+ * one address can't keep guessing, while a stranger who knows an account's address can't lock its owner out: their
+ * failures hold up their own addresses alone. There's no cap by account from all addresses, which anyone could fill.
+ * A wrong address and a wrong password get the same answer, in about the same time.
  */
 final readonly class LoginAction
 {
     public const int MAX_FAILURES_PER_ADDRESS = 20;
     public const int MAX_FAILURES_PER_ACCOUNT_FROM_ADDRESS = 10;
-    public const int MAX_FAILURES_PER_ACCOUNT = 200;
 
     public function __construct(
         private Users $users,
@@ -52,11 +51,9 @@ final readonly class LoginAction
         $address = ClientAddress::of($request);
         $byAddress = 'login-address:' . $address;
         $byAccountFromAddress = "login-account-address:{$email} {$address}";
-        $byAccount = 'login-account:' . $email;
         $attempt = $this->throttle->attempt([
             new Limit($byAddress, self::MAX_FAILURES_PER_ADDRESS),
             new Limit($byAccountFromAddress, self::MAX_FAILURES_PER_ACCOUNT_FROM_ADDRESS),
-            new Limit($byAccount, self::MAX_FAILURES_PER_ACCOUNT),
         ]) ?? throw new ClientError($request, 429, 'too-many-attempts');
 
         $account = $this->users->findForLogin($email);
@@ -68,7 +65,6 @@ final readonly class LoginAction
         }
         $attempt->succeeded();
         $this->throttle->clear($byAccountFromAddress);
-        $this->throttle->clear($byAccount);
 
         $user = $account['user'];
         if ($this->passwords->needsRehash($account['passwordHash'])) {

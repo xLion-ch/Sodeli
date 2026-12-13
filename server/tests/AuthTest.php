@@ -100,16 +100,14 @@ final class AuthTest extends DatabaseTestCase
         self::assertSame(200, $this->login('admin@example.com', 'a long password')->getStatusCode());
     }
 
-    public function testSlowsDownGuessingOneAccountFromManyAddresses(): void
+    public function testManyAddressesGuessingDontLockTheOwnerOut(): void
     {
         $this->setUpAdmin();
-        for ($i = 0; $i < LoginAction::MAX_FAILURES_PER_ACCOUNT; ++$i) {
+        for ($i = 0; $i < 300; ++$i) {
             $this->login('admin@example.com', "guess {$i}", '10.0.' . intdiv($i, 250) . '.' . ($i % 250));
         }
 
-        self::assertSame(429, $this->login('admin@example.com', 'a long password', '10.1.0.1')->getStatusCode());
-        // Other accounts aren't held up.
-        self::assertSame(401, $this->login('other@example.com', 'a long password', '10.1.0.1')->getStatusCode());
+        self::assertSame(200, $this->login('admin@example.com', 'a long password', '10.1.0.1')->getStatusCode());
     }
 
     public function testSlowsDownGuessingFromOneAddress(): void
