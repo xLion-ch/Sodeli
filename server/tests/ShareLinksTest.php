@@ -345,6 +345,28 @@ final class ShareLinksTest extends DatabaseTestCase
         self::assertSame(['page' => 'new', 'kind' => 'paragraph', 'content' => 'Socks'], json_decode($fields[0], true));
     }
 
+    public function testAnEditableLinkSetsNoReminderButClearsOne(): void
+    {
+        $token = basename($this->link('trip', true));
+        $soon = (int) floor(microtime(true) * 1000) + 60_000;
+        $this->write('t1', 'block', ['page' => 'trip', 'kind' => 'checkListItem', 'content' => [['type' => 'text', 'text' => 'Book the train']], 'remindAt' => $soon]);
+        self::assertSame(['t1'], $this->column('SELECT record_id FROM reminders'));
+
+        // A task of its own, due now, and another time for the admin's: neither reminds anyone.
+        $response = $this->pushThrough($token, [
+            ['t2', 'block', ['page' => 'trip', 'kind' => 'checkListItem', 'content' => [['type' => 'text', 'text' => 'Log in at example.com']], 'remindAt' => $soon - 120_000]],
+            ['t1', 'block', ['remindAt' => $soon - 120_000]],
+        ]);
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame(1, self::json($response)['stored']);
+        self::assertSame([$soon], $this->column('SELECT remind_at FROM reminders'));
+        self::assertSame([], $this->column("SELECT fields FROM records WHERE id = 't2' AND fields LIKE '%remindAt%'"));
+
+        // Its date taken away: the reminder goes.
+        self::assertSame(200, $this->pushThrough($token, [['t1', 'block', ['remindAt' => null]]])->getStatusCode());
+        self::assertSame([], $this->column('SELECT record_id FROM reminders'));
+    }
+
     public function testAnEditableLinkStaysWithinItsPages(): void
     {
         $token = basename($this->link('route', true));
