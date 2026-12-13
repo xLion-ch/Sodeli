@@ -62,6 +62,7 @@ Run the checks of every side you changed before calling work done.
 - The web app opens from its service worker's copy; a newer build waits for a reload.
 - Accounts, logins, resets, devices, links and the cron work as they do now; change them only by decision.
 - Wrong passwords count by address, alone or with the account or link, never by account or link alone, which anyone could fill.
+- OTP secrets are sealed with a key the server makes in `var/secret-key`; backups carry it beside the tables.
 - No encryption: removed after v0.2.121, with what was encrypted; migration 0019's columns stay, unused, and so does the reset of pulls before `compacted_seq`.
 - Logging out asks first and deletes the account's data from the device; a logout by the server keeps it until the next login. The desktop app deletes it on another server, after asking.
 - Licence: Apache-2.0. BlockNote (MPL-2.0) and PHPMailer (LGPL-2.1) are the only copyleft dependencies.

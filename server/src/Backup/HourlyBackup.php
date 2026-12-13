@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Sodeli\Backup;
 
+use Sodeli\Account\TwoFactor;
 use Sodeli\Paths;
 
 /**
@@ -22,6 +23,7 @@ final readonly class HourlyBackup
     public function __construct(
         private ServerBackup $backup,
         private Paths $paths,
+        private TwoFactor $twoFactor,
     ) {}
 
     /**
@@ -74,6 +76,7 @@ final readonly class HourlyBackup
      */
     private function start(string $hour, \DateTimeImmutable $now): array
     {
+        $this->twoFactor->seal();
         $next = $this->paths->backup() . '/next';
         self::remove($next);
         if (!@mkdir($next . '/tables', 0o750, true)) {

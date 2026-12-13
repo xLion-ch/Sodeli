@@ -6,6 +6,8 @@ declare(strict_types=1);
 // (Sodeli\Backup\HourlyBackup), into server/var/backup/, which development's server shares: web/backup.spec.ts
 // deletes it before and after. With SODELI_CONFIG naming the tests' config.php, never the database of config.php.
 
+use Sodeli\Account\SecretKey;
+use Sodeli\Account\TwoFactor;
 use Sodeli\Backup\HourlyBackup;
 use Sodeli\Backup\ServerBackup;
 use Sodeli\Config;
@@ -21,7 +23,8 @@ if (!is_string($file) || !str_contains($file, '/e2e/')) {
     exit(1);
 }
 $pdo = ConnectionFactory::create(Config::fromFile($file)->db);
-$result = (new HourlyBackup(new ServerBackup($pdo), new Paths($server)))->run(time() + 60);
+$paths = new Paths($server);
+$result = (new HourlyBackup(new ServerBackup($pdo), $paths, new TwoFactor($pdo, SecretKey::load($paths))))->run(time() + 60);
 if ($result !== 'done') {
     fwrite(STDERR, "The hourly backup answered {$result}\n");
     exit(1);

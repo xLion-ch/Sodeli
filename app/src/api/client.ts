@@ -494,6 +494,7 @@ export const api = {
       "GET",
       `admin/backup/tables/${encodeURIComponent(table)}${after === null ? "" : `?after=${encodeURIComponent(JSON.stringify(after))}`}`,
     ),
+  serverBackupKey: () => request<{ key: string }>("GET", "admin/backup/key"),
   serverBackupFile: (space: string, id: string) =>
     download(`admin/backup/files/${encodeURIComponent(space)}/${encodeURIComponent(id)}`),
   installCode: (code: string) => request<void>("POST", "setup/code", { code }),
@@ -527,6 +528,8 @@ export const api = {
       headers: { "X-Restore-Token": token, "Content-Type": "application/octet-stream" },
       body: data,
     }).then(() => undefined),
+  restoreKey: (token: string, key: string) =>
+    request<void>("POST", "setup/restore/key", { key }, undefined, { "X-Restore-Token": token }),
   restoreFinish: (token: string) =>
     request<void>("POST", "setup/restore/finish", undefined, undefined, { "X-Restore-Token": token }),
   invitations: (signal?: AbortSignal) =>

@@ -8,6 +8,9 @@ namespace Sodeli\Account;
  * A user's optional second factor: an OTP from an authenticator app (Totp), or one of ten one-time recovery codes for
  * when the app is lost. Turned on in two steps: begin() makes a pending secret, which enable() confirms with a code
  * from the app, so nobody gets locked out by a secret their app never read.
+ *
+ * The secret is kept sealed with the server's key (SecretKey) in totp_sealed. Servers before kept it in the clear in
+ * totp_secret, which seal() moves over, as any use of a second factor and every backup begin with.
  */
 final readonly class TwoFactor
 {
@@ -15,7 +18,10 @@ final readonly class TwoFactor
 
     private const string RECOVERY_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 
-    public function __construct(private \PDO $pdo) {}
+    public function __construct(
+        private \PDO $pdo,
+        private SecretKey $key,
+    ) {}
 
     public function isEnabled(int $userId): bool
     {
@@ -30,8 +36,8 @@ final readonly class TwoFactor
     {
         $secret = Totp::createSecret();
         $this->pdo
-            ->prepare('UPDATE users SET totp_secret = ?, totp_last_step = NULL WHERE id = ? AND totp_enabled_at IS NULL')
-            ->execute([$secret, $userId]);
+            ->prepare('UPDATE users SET totp_sealed = ?, totp_secret = NULL, totp_last_step = NULL WHERE id = ? AND totp_enabled_at IS NULL')
+            ->execute([$this->key->seal($secret), $userId]);
 
         return $secret;
     }
@@ -39,10 +45,11 @@ final readonly class TwoFactor
     /** @return list<string>|null the recovery codes, or null when the code isn't the pending secret's */
     public function enable(int $userId, string $code): ?array
     {
-        $statement = $this->pdo->prepare('SELECT totp_secret FROM users WHERE id = ? AND totp_enabled_at IS NULL');
+        $this->seal();
+        $statement = $this->pdo->prepare('SELECT totp_sealed FROM users WHERE id = ? AND totp_enabled_at IS NULL');
         $statement->execute([$userId]);
-        $secret = $statement->fetchColumn();
-        $step = is_string($secret) ? Totp::verify($secret, $code, time()) : null;
+        $secret = $this->secret($statement->fetchColumn());
+        $step = $secret !== null ? Totp::verify($secret, $code, time()) : null;
         if ($step === null) {
             return null;
         }
@@ -56,7 +63,7 @@ final readonly class TwoFactor
     public function disable(int $userId): void
     {
         $this->pdo
-            ->prepare('UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL WHERE id = ?')
+            ->prepare('UPDATE users SET totp_secret = NULL, totp_sealed = NULL, totp_enabled_at = NULL, totp_last_step = NULL WHERE id = ?')
             ->execute([$userId]);
         $this->pdo->prepare('DELETE FROM recovery_codes WHERE user_id = ?')->execute([$userId]);
     }
@@ -64,14 +71,17 @@ final readonly class TwoFactor
     /** Whether $code is the user's current OTP or an unused recovery code, either of which then works no more. */
     public function verify(int $userId, string $code): bool
     {
-        $statement = $this->pdo->prepare('SELECT totp_secret, totp_last_step FROM users WHERE id = ? AND totp_enabled_at IS NOT NULL');
+        $this->seal();
+        $statement = $this->pdo->prepare('SELECT totp_sealed, totp_last_step FROM users WHERE id = ? AND totp_enabled_at IS NOT NULL');
         $statement->execute([$userId]);
         $row = $statement->fetch();
-        if (!is_array($row) || !is_string($row['totp_secret'])) {
+        if (!is_array($row)) {
             return false;
         }
+        // A secret the key can't open, as after a restore without the backup's key, leaves the recovery codes.
+        $secret = $this->secret($row['totp_sealed']);
         $lastStep = is_numeric($row['totp_last_step']) ? (int) $row['totp_last_step'] : null;
-        $step = Totp::verify($row['totp_secret'], $code, time(), $lastStep);
+        $step = $secret !== null ? Totp::verify($secret, $code, time(), $lastStep) : null;
         if ($step !== null) {
             // Only one request can move the step on, so a code can't be used twice at once either.
             $use = $this->pdo->prepare('UPDATE users SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)');
@@ -84,6 +94,17 @@ final readonly class TwoFactor
         $use->execute([$userId, self::hashRecoveryCode($code)]);
 
         return $use->rowCount() === 1;
+    }
+
+    /** Seals the secrets servers before kept in the clear, and empties their column. */
+    public function seal(): void
+    {
+        $plain = $this->pdo->query('SELECT id, totp_secret FROM users WHERE totp_secret IS NOT NULL');
+        $move = $this->pdo->prepare('UPDATE users SET totp_sealed = ?, totp_secret = NULL WHERE id = ? AND totp_secret = ?');
+        foreach ($plain === false ? [] : $plain->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+            assert(is_array($row) && is_string($row['totp_secret']));
+            $move->execute([$this->key->seal($row['totp_secret']), $row['id'], $row['totp_secret']]);
+        }
     }
 
     /** @return list<string> ten new recovery codes, which replace the old ones */
@@ -117,5 +138,10 @@ final readonly class TwoFactor
     private static function hashRecoveryCode(string $code): string
     {
         return hash('sha256', preg_replace('/[\s-]+/', '', strtolower($code)) ?? '');
+    }
+
+    private function secret(mixed $sealed): ?string
+    {
+        return is_string($sealed) ? $this->key->open($sealed) : null;
     }
 }

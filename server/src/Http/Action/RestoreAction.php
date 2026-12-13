@@ -6,6 +6,7 @@ namespace Sodeli\Http\Action;
 
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Sodeli\Account\SecretKey;
 use Sodeli\Account\Setup;
 use Sodeli\Backup\RestoreToken;
 use Sodeli\Backup\ServerBackup;
@@ -13,6 +14,7 @@ use Sodeli\Http\ClientError;
 use Sodeli\Http\Input;
 use Sodeli\Http\InstallGate;
 use Sodeli\Http\Json;
+use Sodeli\Paths;
 use Sodeli\Sync\Files;
 use Sodeli\Sync\Spaces;
 
@@ -24,6 +26,8 @@ use Sodeli\Sync\Spaces;
  * 409 "schema-differs" otherwise. Answers {token}, for the requests that follow, in X-Restore-Token.
  * POST /api/setup/restore/rows {table, rows}: puts rows back into a table, in ServerBackup::TABLES' order.
  * PUT /api/setup/restore/files/{space}/{file}: a file's contents, the request's body.
+ * POST /api/setup/restore/key {key}: the backup's key (Account\SecretKey), in place of the server's, so that the
+ * second factors restored work.
  * POST /api/setup/restore/finish: ends the restore; the server is the backup's from now on, and the install code goes.
  *
  * Without a restore under way, or with a wrong token: 403 "no-restore".
@@ -36,6 +40,7 @@ final readonly class RestoreAction
         private RestoreToken $token,
         private ServerBackup $backup,
         private Files $files,
+        private Paths $paths,
     ) {}
 
     /** @param array{step?: string, space?: string, file?: string} $args */
@@ -64,6 +69,14 @@ final readonly class RestoreAction
         }
 
         $body = $request->getParsedBody();
+        if ($step === 'key') {
+            $key = is_array($body) ? ($body['key'] ?? null) : null;
+            if (!is_string($key) || !SecretKey::restore($this->paths, $key)) {
+                throw new ClientError($request, 422, 'invalid', 'key');
+            }
+
+            return $response->withStatus(204);
+        }
         $table = is_array($body) ? ($body['table'] ?? null) : null;
         $rows = is_array($body) ? ($body['rows'] ?? null) : null;
         if (!is_string($table) || !isset(ServerBackup::TABLES[$table])) {

@@ -6,13 +6,17 @@ import { backupName, FORMAT, MANIFEST, readBackup, readJson, readManifest, type 
 /** Rows go back to the server in requests of about this many bytes of JSON, below a shared webspace's limits. */
 const BATCH_BYTES = 1_000_000;
 
+/** The server's key in the ZIP, as in the hourly backup's WebDAV. */
+const KEY = "secret-key";
+
 /** How far a backup or a restore of the server is: done of total steps, a table or a file each. */
 export type Progress = (done: number, total: number) => void;
 
 /**
  * The admin's backup of the whole server: every table the server names, a page of rows at a time, into
- * `tables/<table>.json`, and every file's contents, into `files/<space>/<id>`. The server does nothing long; the app
- * fetches and zips. Answers the ZIP, and how many files the server didn't have.
+ * `tables/<table>.json`, every file's contents, into `files/<space>/<id>`, and the server's key, which the tables'
+ * second-factor secrets are sealed with, into `secret-key` (servers before it have none). The server does nothing
+ * long; the app fetches and zips. Answers the ZIP, and how many files the server didn't have.
  */
 export async function backUpServer(
   progress: Progress = () => {},
@@ -44,6 +48,11 @@ export async function backUpServer(
     if (table === "files") files = rows;
     entries.push({ path: `tables/${table}.json`, content: JSON.stringify(rows) });
   }
+  try {
+    entries.push({ path: KEY, content: `${(await api.serverBackupKey()).key}\n` });
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 404)) throw error;
+  }
   let missing = 0;
   for (const [index, file] of files.entries()) {
     progress(tables.length + index / files.length, tables.length + 1);
@@ -63,7 +72,7 @@ export async function backUpServer(
 
 /**
  * Restores the admin's backup onto an empty server, with its setup code: the tables in their order, in batches, then
- * the files. Interrupted, it can run again from the start, which empties what it restored. Throws NotABackup for a
+ * the files, and the server's key where the backup has one. Interrupted, it can run again from the start, which empties what it restored. Throws NotABackup for a
  * file that isn't one, and the server's ApiError for a wrong code ("wrong-setup-code"), a server that isn't empty
  * ("setup-done"), or one of another version ("schema-differs").
  */
@@ -95,6 +104,8 @@ export async function restoreServer(archive: Uint8Array, code: string, progress:
     const data = files.get(path)!;
     await api.restoreFile(token, space!, id!, new Uint8Array(data));
   }
+  const key = files.get(KEY);
+  if (key) await api.restoreKey(token, new TextDecoder().decode(key).trim());
   await api.restoreFinish(token);
   progress(total, total);
 }

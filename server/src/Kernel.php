@@ -10,6 +10,7 @@ use Psr\Http\Message\ResponseFactoryInterface;
 use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Routing\RouteCollectorProxy;
+use Sodeli\Account\SecretKey;
 use Sodeli\Database\ConnectionFactory;
 use Sodeli\Database\Migrator;
 use Sodeli\Http\Action\AppFileAction;
@@ -116,6 +117,7 @@ final class Kernel
                 // PHP-DI passes a factory's parameters by their types.
                 Migrator::class => static fn(\PDO $pdo): Migrator => new Migrator($pdo, $paths->migrations()),
                 VapidKeys::class => static fn(): VapidKeys => VapidKeys::load($paths),
+                SecretKey::class => static fn(): SecretKey => SecretKey::load($paths),
                 ReleaseFeed::class => static fn(): ReleaseFeed => ReleaseFeed::of($config),
                 PushTransport::class => \DI\get(HttpPushTransport::class),
                 MailTransport::class => \DI\get(PhpMailerTransport::class),
@@ -132,7 +134,7 @@ final class Kernel
             $api->get('/setup', SetupStatusAction::class);
             $api->post('/setup', SetupAction::class);
             $api->post('/setup/code', InstallCodeAction::class);
-            $api->post('/setup/restore[/{step:rows|finish}]', RestoreAction::class);
+            $api->post('/setup/restore[/{step:rows|key|finish}]', RestoreAction::class);
             $api->put('/setup/restore/files/{space}/{file}', RestoreAction::class);
             $api->post('/auth/login', LoginAction::class);
             $api->post('/auth/login/code', LoginCodeAction::class);
@@ -190,6 +192,7 @@ final class Kernel
                     $admin->delete('/admin/users/{id:[0-9]+}', RemoveUserAction::class);
                     $admin->get('/admin/backup', BackupAction::class);
                     $admin->get('/admin/backup/tables/{table}', BackupAction::class);
+                    $admin->get('/admin/backup/{key:key}', BackupAction::class);
                     $admin->get('/admin/backup/files/{space}/{file}', BackupAction::class);
                     $admin->get('/admin/server', ServerAction::class);
                     $admin->post('/admin/update/{action:check|start|folder|step|rollback}', UpdateAction::class);

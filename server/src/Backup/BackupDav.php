@@ -10,8 +10,8 @@ use Sodeli\Sync\Spaces;
 
 /**
  * The hourly backup as WebDAV shows it, read-only, at /backup/, laid out as the admin's ZIP is: sodeli-backup.json and
- * tables/<table>.json from the last complete backup (HourlyBackup), and files/<space>/<id> from var/files/ as they
- * are now. A sync tool that copies it into a folder makes that folder the backup; zipped, it restores as the ZIP does.
+ * tables/<table>.json from the last complete backup (HourlyBackup), files/<space>/<id> from var/files/ as they
+ * are now, and secret-key, the key the tables' second-factor secrets are sealed with (Account\SecretKey). A sync tool that copies it into a folder makes that folder the backup; zipped, it restores as the ZIP does.
  * Files are never copied, so a file comes over once.
  */
 final readonly class BackupDav
@@ -43,6 +43,7 @@ final readonly class BackupDav
             count($segments) === 2 && $segments[0] === 'tables' && $current !== null
                 && preg_match('/^([a-z_]+)\.json$/', $segments[1], $match) === 1 && isset(ServerBackup::TABLES[$match[1]])
                 && is_file("{$current}/tables/{$segments[1]}") => self::file(self::ROOT . "tables/{$segments[1]}", "{$current}/tables/{$segments[1]}"),
+            $segments === ['secret-key'] && is_file($this->paths->secretKey()) => self::file(self::ROOT . 'secret-key', $this->paths->secretKey()),
             $segments === ['files'] => self::folder(self::ROOT . 'files/', 'files'),
             count($segments) === 2 && $segments[0] === 'files' && preg_match(Spaces::ID, $segments[1]) === 1
                 && is_dir($this->paths->files() . "/{$segments[1]}") => self::folder(self::ROOT . "files/{$segments[1]}/", $segments[1]),
@@ -64,7 +65,7 @@ final readonly class BackupDav
     {
         $current = $this->backup->current();
         $names = match (true) {
-            $folder['href'] === self::ROOT => $current === null ? ['files/'] : ['sodeli-backup.json', 'tables/', 'files/'],
+            $folder['href'] === self::ROOT => $current === null ? ['files/', 'secret-key'] : ['sodeli-backup.json', 'tables/', 'files/', 'secret-key'],
             $folder['href'] === self::ROOT . 'tables/' => array_map(static fn(string $table): string => "{$table}.json", array_keys(ServerBackup::TABLES)),
             $folder['href'] === self::ROOT . 'files/' => array_map(static fn(string $space): string => "{$space}/", self::names($this->paths->files(), Spaces::ID)),
             default => self::names($this->paths->files() . '/' . $folder['name'], Files::ID),

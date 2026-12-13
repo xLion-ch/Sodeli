@@ -121,6 +121,12 @@ final readonly class Paths
         return $this->root . '/var/push-key.pem';
     }
 
+    /** The key that seals the accounts' second-factor secrets in the database (Account\SecretKey), made on first use. */
+    public function secretKey(): string
+    {
+        return $this->root . '/var/secret-key';
+    }
+
     /**
      * The files that hold the code that unlocks the installer, for whoever can read the server's files
      * (Install\InstallCode): var/install-code-<random>, so that nobody finds it by its name where var/ is served after

@@ -42,7 +42,7 @@ final class BackupTest extends DatabaseTestCase
         self::assertIsString($login['token']);
         $phone = $login['token'];
 
-        foreach (['/api/admin/backup', '/api/admin/backup/tables/users', "/api/admin/backup/files/{$this->space}/" . self::file()] as $path) {
+        foreach (['/api/admin/backup', '/api/admin/backup/tables/users', '/api/admin/backup/key', "/api/admin/backup/files/{$this->space}/" . self::file()] as $path) {
             $refused = $this->as($phone, 'GET', $path);
             self::assertSame(403, $refused->getStatusCode(), $path);
             self::assertSame('confirm-needed', self::json($refused)['error']);
@@ -80,10 +80,14 @@ final class BackupTest extends DatabaseTestCase
         }
         $file = $this->as($this->admin, 'GET', "/api/admin/backup/files/{$this->space}/" . self::file());
         self::assertSame('the tent', (string) $file->getBody());
+        $key = self::json($this->as($this->admin, 'GET', '/api/admin/backup/key'))['key'];
+        self::assertIsString($key);
+        self::assertSame(trim((string) file_get_contents("{$this->root}/var/secret-key")), $key);
 
-        // An empty server, of the same schema.
+        // An empty server, of the same schema, with a key of its own.
         (new ServerBackup($this->pdo))->clear();
         unlink("{$this->root}/var/files/{$this->space}/" . self::file());
+        unlink("{$this->root}/var/secret-key");
         $this->putInstallCode();
 
         self::assertSame(403, $this->request('POST', '/api/setup/restore/rows', ['X-Restore-Token' => str_repeat('x', 43)], ['table' => 'users', 'rows' => []])->getStatusCode());
@@ -99,6 +103,9 @@ final class BackupTest extends DatabaseTestCase
         }
         $put = $this->request('PUT', "/api/setup/restore/files/{$this->space}/" . self::file(), ['X-Restore-Token' => $token, 'Content-Type' => 'application/octet-stream'], body: 'the tent');
         self::assertSame(204, $put->getStatusCode());
+        self::assertSame(422, $this->request('POST', '/api/setup/restore/key', ['X-Restore-Token' => $token], ['key' => 'not a key'])->getStatusCode());
+        self::assertSame(204, $this->request('POST', '/api/setup/restore/key', ['X-Restore-Token' => $token], ['key' => $key])->getStatusCode());
+        self::assertSame(trim((string) file_get_contents("{$this->root}/var/secret-key")), $key);
         self::assertSame(204, $this->request('POST', '/api/setup/restore/finish', ['X-Restore-Token' => $token])->getStatusCode());
         self::assertNull($this->installCodeFile());
 

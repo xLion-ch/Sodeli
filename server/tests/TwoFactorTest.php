@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sodeli\Tests;
 
 use Psr\Http\Message\ResponseInterface;
+use Sodeli\Account\SecretKey;
 use Sodeli\Account\Totp;
 use Sodeli\Config;
 use Sodeli\DatabaseConfig;
@@ -158,6 +159,45 @@ final class TwoFactorTest extends DatabaseTestCase
 
         self::assertIsString(self::json($this->login())['token']);
         self::assertSame([], $this->column('SELECT id FROM recovery_codes'));
+    }
+
+    public function testKeepsTheSecretSealedWithTheServersKey(): void
+    {
+        $secret = $this->enable();
+
+        $statement = $this->pdo->query('SELECT totp_secret, totp_sealed FROM users WHERE id = ' . $this->adminId());
+        self::assertNotFalse($statement);
+        $row = $statement->fetch(\PDO::FETCH_ASSOC);
+        self::assertIsArray($row);
+        self::assertNull($row['totp_secret']);
+        self::assertIsString($row['totp_sealed']);
+        self::assertStringNotContainsString($secret, $row['totp_sealed']);
+        self::assertSame($secret, SecretKey::load($this->paths())->open($row['totp_sealed']));
+    }
+
+    public function testSealsASecretAServerBeforeKeptInTheClear(): void
+    {
+        $secret = $this->enable();
+        $this->pdo->exec("UPDATE users SET totp_secret = '{$secret}', totp_sealed = NULL");
+
+        $login = $this->code($this->ticket(), Totp::code($secret, Totp::step(time()) + 1));
+
+        self::assertSame(200, $login->getStatusCode(), (string) $login->getBody());
+        self::assertSame([null], $this->column('SELECT totp_secret FROM users WHERE id = ' . $this->adminId()));
+    }
+
+    public function testLeavesTheRecoveryCodesWhenTheKeyCantOpenTheSecret(): void
+    {
+        $secret = self::json($this->post('setup', ['password' => 'a long password']))['secret'];
+        self::assertIsString($secret);
+        $codes = self::json($this->post('enable', ['code' => Totp::code($secret, Totp::step(time()))]))['recoveryCodes'];
+        self::assertIsArray($codes);
+        self::assertIsString($codes[0]);
+        // As after a restore that didn't bring the backup's key.
+        file_put_contents($this->paths()->secretKey(), base64_encode(random_bytes(32)));
+
+        self::assertSame('wrong-code', self::json($this->code($this->ticket(), Totp::code($secret, Totp::step(time()) + 1)))['error']);
+        self::assertSame(200, $this->code($this->ticket(), $codes[0])->getStatusCode());
     }
 
     /** @return string the secret */

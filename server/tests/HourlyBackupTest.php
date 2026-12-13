@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Sodeli\Tests;
 
 use Psr\Http\Message\ResponseInterface;
+use Sodeli\Account\SecretKey;
+use Sodeli\Account\TwoFactor;
 use Sodeli\Backup\HourlyBackup;
 use Sodeli\Backup\ServerBackup;
 use Sodeli\BackupDavConfig;
@@ -79,7 +81,7 @@ final class HourlyBackupTest extends DatabaseTestCase
 
     public function testGoesOnWhereItStoppedAndStartsOverTheNextHour(): void
     {
-        $hourly = new HourlyBackup(new ServerBackup($this->pdo), new Paths($this->root));
+        $hourly = new HourlyBackup(new ServerBackup($this->pdo), new Paths($this->root), new TwoFactor($this->pdo, SecretKey::load(new Paths($this->root))));
         $start = new \DateTimeImmutable('2026-12-05 14:01');
 
         self::assertSame('under-way', $hourly->run(time(), $start));
@@ -97,6 +99,20 @@ final class HourlyBackupTest extends DatabaseTestCase
         self::assertStringContainsString('2026-12-0', (string) file_get_contents("{$this->root}/var/backup/current/sodeli-backup.json"));
     }
 
+    public function testHoldsNoSecondFactorsSecretInTheClear(): void
+    {
+        $this->pdo->exec("UPDATE users SET totp_secret = 'JBSWY3DPEHPK3PXP'");
+
+        $this->request('POST', '/api/cron', ['Authorization' => 'Bearer ' . self::TOKEN]);
+
+        $users = (string) file_get_contents("{$this->root}/var/backup/current/tables/users.json");
+        self::assertStringNotContainsString('JBSWY3DPEHPK3PXP', $users);
+        $sealed = $this->column('SELECT totp_sealed FROM users');
+        self::assertIsString($sealed[0]);
+        self::assertStringContainsString($sealed[0], $users);
+        self::assertSame('JBSWY3DPEHPK3PXP', SecretKey::load(new Paths($this->root))->open($sealed[0]));
+    }
+
     public function testServesTheBackupByWebDavReadOnly(): void
     {
         $this->request('POST', '/api/cron', ['Authorization' => 'Bearer ' . self::TOKEN]);
@@ -107,7 +123,8 @@ final class HourlyBackupTest extends DatabaseTestCase
 
         $root = $this->dav('PROPFIND', '/backup/', headers: ['Depth' => '1']);
         self::assertSame(207, $root->getStatusCode());
-        self::assertSame(['/backup/', '/backup/sodeli-backup.json', '/backup/tables/', '/backup/files/'], self::hrefs($root));
+        self::assertSame(['/backup/', '/backup/sodeli-backup.json', '/backup/tables/', '/backup/files/', '/backup/secret-key'], self::hrefs($root));
+        self::assertSame(file_get_contents("{$this->root}/var/secret-key"), (string) $this->dav('GET', '/backup/secret-key')->getBody());
         self::assertSame(['/backup/files/', "/backup/files/{$this->space}/"], self::hrefs($this->dav('PROPFIND', '/backup/files/', headers: ['Depth' => '1'])));
         $space = (string) $this->dav('PROPFIND', "/backup/files/{$this->space}/", headers: ['Depth' => '1'])->getBody();
         self::assertStringContainsString("/backup/files/{$this->space}/" . self::file(), $space);

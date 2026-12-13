@@ -144,6 +144,7 @@ test("the hourly backup, synced by WebDAV and zipped as a folder, restores onto 
     // The manifest, every table, and the image, among the files of development's server, which shares var/files/.
     const copied = await syncByWebDav(folder);
     expect(copied).toContain("sodeli-backup.json");
+    expect(copied).toContain("secret-key");
     expect(copied.filter((file) => file.startsWith("tables/"))).toHaveLength(13);
     expect(copied.filter((file) => file.startsWith("files/")).length).toBeGreaterThan(0);
     // Read-only.
