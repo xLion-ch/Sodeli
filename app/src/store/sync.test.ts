@@ -243,6 +243,17 @@ describe("Syncer's status", () => {
     expect((await store.get("shared", "r1"))?.fields.text).toBe("an edit");
   });
 
+  it("takes back an editor's change to the space's record named as another type", async () => {
+    server.members.set("shared", { id: "shared", role: "owner", personal: false });
+    await store.write("shared", "shared", "space", { name: "Family" });
+    await push(store, server);
+    server.members.set("shared", { id: "shared", role: "editor", personal: false });
+    await store.write("shared", "shared", "page", { name: "Mine" });
+
+    expect(await push(store, server)).toEqual({ pushed: 0, refused: true });
+    expect(await store.pending()).toBe(0);
+  });
+
   it("keeps the changes still waiting when a space starts over", async () => {
     server.members.set("shared", { id: "shared", role: "editor", personal: false });
     await store.write("shared", "shared", "space", { name: "Mine" });

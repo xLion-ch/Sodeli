@@ -21,7 +21,8 @@ use Sodeli\Sync\Spaces;
  * POST /api/spaces/{space}/changes, {changes: [{id, record, type, set, hlc}]}: stores the changes the space doesn't
  * have yet, at most Changes::PAGE at once, and answers {stored, now}. A space that doesn't exist yet is made, with
  * the user as owner: a device made it offline. 404 for another's space, 403 "read-only" for a reader, and 403
- * "not-owner" for an editor's change to the space's name (its record of type "space"), which only owners change.
+ * "not-owner" for an editor's change to the space's name: its record of type "space", whose id is the space's, by
+ * whatever type the change names, since a record keeps the type it was made with (Changes::merge()).
  *
  * GET /api/spaces/{space}/changes?after=N: {changes, cursor, more, now}, the changes after cursor N in pages
  * (Changes::since()), or {reset: true} when they were deleted: the device starts over from the records. 404
@@ -67,7 +68,7 @@ final readonly class ChangesAction
             throw new ClientError($request, 403, 'read-only');
         } elseif ($role !== Role::Owner) {
             foreach ($changes as $change) {
-                if ($change->type === 'space') {
+                if ($change->type === 'space' || $change->record === $spaceId) {
                     throw new ClientError($request, 403, 'not-owner');
                 }
             }

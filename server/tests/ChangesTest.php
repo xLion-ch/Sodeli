@@ -172,11 +172,18 @@ final class ChangesTest extends DatabaseTestCase
         $this->pdo->exec("INSERT INTO spaces (id, created_at) VALUES ('{$shared}', UTC_TIMESTAMP())");
         $this->pdo->exec("INSERT INTO space_members (space_id, user_id, role, created_at) VALUES ('{$shared}', 1, 'editor', UTC_TIMESTAMP())");
 
+        $this->pdo->exec("INSERT INTO records (space_id, id, type, fields, stamps, updated_seq) VALUES ('{$shared}', '{$shared}', 'space', '{\"name\":\"Family\"}', '{\"name\":\"000000000000001-0000-0000000000000001\"}', 1)");
+
         $rename = $this->push($shared, [self::change('c1', $shared, 1, '{"name":"Mine now"}', 'space')]);
-        $edit = $this->push($shared, [self::change('c2', 'r1', 2, '{"text":"x"}')]);
+        // The same, named as another type: the record stays a space's, which merging would change.
+        $disguised = $this->push($shared, [self::change('c2', $shared, 2, '{"name":"Mine now"}', 'page')]);
+        $edit = $this->push($shared, [self::change('c3', 'r1', 3, '{"text":"x"}')]);
 
         self::assertSame(403, $rename->getStatusCode());
         self::assertSame('not-owner', self::json($rename)['error']);
+        self::assertSame(403, $disguised->getStatusCode());
+        self::assertSame('not-owner', self::json($disguised)['error']);
+        self::assertSame(['{"name":"Family"}'], $this->column("SELECT fields FROM records WHERE id = '{$shared}'"));
         self::assertSame(200, $edit->getStatusCode());
     }
 

@@ -128,7 +128,7 @@ async function refused(store: LocalStore, space: string, error: unknown): Promis
     return true;
   }
   if (error.code === "not-owner") {
-    await store.refuse(space, (entry) => entry.type === "space");
+    await store.refuse(space, (entry) => entry.type === "space" || entry.record === space);
     return true;
   }
   return false;

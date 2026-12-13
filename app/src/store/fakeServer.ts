@@ -88,7 +88,7 @@ export class FakeServer implements SyncServer {
     const member = this.members.get(space);
     if (!member && this.others.has(space)) return Promise.reject(new ApiError(404, "not-found"));
     if (member?.role === "reader") return Promise.reject(new ApiError(403, "read-only"));
-    if (member?.role === "editor" && changes.some((change) => change.type === "space"))
+    if (member?.role === "editor" && changes.some((change) => change.type === "space" || change.record === space))
       return Promise.reject(new ApiError(403, "not-owner"));
     if (!member) this.members.set(space, { id: space, role: "owner", personal: false });
     let stored = 0;
