@@ -448,3 +448,30 @@ test("on macOS, closing the window hides it, so that reminders go on, and the Do
     await app.close();
   }
 });
+
+test("the menu speaks the language chosen in the settings", async () => {
+  const { app, page } = await launchDesktop({ serverUrl: BASE_URL });
+  const labels = () =>
+    app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()!
+        .items.flatMap((menu) => menu.submenu?.items ?? [])
+        .map((item) => item.label.replace("&", "")),
+    );
+  try {
+    await enterInstallCode(page);
+    await page.getByLabel("Name").fill(ADMIN.name);
+    await page.getByLabel("Email address").fill(ADMIN.email);
+    await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+    await page.getByRole("button", { name: "Create the admin account" }).click();
+    await expect(page.getByText(`Welcome, ${ADMIN.name}`)).toBeVisible();
+    expect(await labels()).toContain("Settings…");
+
+    await page.goto(new URL("/settings", page.url()).href);
+    await page.getByRole("combobox", { name: "Language" }).click();
+    await page.getByRole("option", { name: "Deutsch" }).click();
+    await expect(page.getByRole("heading", { name: "Einstellungen", exact: true })).toBeVisible();
+    await expect.poll(labels).toContain("Einstellungen…");
+  } finally {
+    await app.close();
+  }
+});

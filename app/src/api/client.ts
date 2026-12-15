@@ -1,3 +1,4 @@
+import { language } from "../i18n";
 import { getSession, setSession } from "../auth/session";
 
 /**
@@ -49,7 +50,12 @@ async function send(
   path: string,
   { headers = {}, body, signal }: { headers?: Record<string, string>; body?: BodyInit; signal?: AbortSignal },
 ): Promise<Response> {
-  const all: Record<string, string> = { Accept: "application/json", ...headers };
+  const all: Record<string, string> = {
+    Accept: "application/json",
+    // The page's language, which may be another than the browser's: the server's emails are written in it.
+    "Accept-Language": language,
+    ...headers,
+  };
   const token = getSession()?.token;
   if (token) all.Authorization = `Bearer ${token}`;
 

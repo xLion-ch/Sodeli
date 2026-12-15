@@ -1,3 +1,5 @@
+import { readLanguage } from "../i18n/chosen";
+import type { Language } from "../i18n/texts";
 import { personalSpace } from "./favorites";
 import type { LocalStore } from "./store";
 
@@ -7,6 +9,8 @@ import type { LocalStore } from "./store";
  * devices keeps both.
  */
 export interface AccountSettings {
+  /** The app's language, or null for each device's own. */
+  appLanguage: Language | null;
   /** How many of the last edited pages Home lists: 0 to RECENT_MAX. */
   recentPages: number;
   /**
@@ -24,6 +28,7 @@ export interface AccountSettings {
 
 export const RECENT_MAX = 5;
 export const DEFAULT_SETTINGS: AccountSettings = {
+  appLanguage: null,
   recentPages: RECENT_MAX,
   hideCompletedTasks: false,
   emailReminders: false,
@@ -43,8 +48,9 @@ const ID = "settings";
 export async function loadAccountSettings(store: LocalStore): Promise<AccountSettings> {
   const personal = await personalSpace(store);
   const fields = personal === null ? {} : ((await store.get(personal, ID))?.fields ?? {});
-  const { recentPages, hideCompletedTasks, emailReminders, replacementsOff, ownReplacements } = fields;
+  const { appLanguage, recentPages, hideCompletedTasks, emailReminders, replacementsOff, ownReplacements } = fields;
   return {
+    appLanguage: readLanguage(appLanguage),
     recentPages:
       typeof recentPages === "number" && Number.isInteger(recentPages)
         ? Math.min(Math.max(recentPages, 0), RECENT_MAX)
@@ -76,7 +82,7 @@ function readOwnReplacements(value: unknown): { from: string; to: string }[] {
 
 /**
  * Changes some of the account's settings. False while the device doesn't know where they go. `language`, the
- * device's ("en", "de", "fr", "it"), is what the server writes the account's emails in.
+ * account's choice, else the device's, is what the server writes the account's emails in.
  */
 export async function changeAccountSettings(
   store: LocalStore,

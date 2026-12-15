@@ -31,6 +31,9 @@ contextBridge.exposeInMainWorld("sodeli", {
       path: String(message.path),
     }),
 
+  /** Tells the page's language, "en", "de", "fr" or "it", which the menu and the dialogs follow. */
+  setLanguage: (language: string) => ipcRenderer.invoke("sodeli:set-language", String(language)),
+
   /** Calls back with "markdown" or "pdf" when the menu asks to export. Answers a function that stops it. */
   onExport: (callback: (format: "markdown" | "pdf") => void) => {
     const listener = (_event: unknown, format: unknown) => callback(format === "pdf" ? "pdf" : "markdown");

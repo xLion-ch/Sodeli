@@ -51,6 +51,7 @@ Run the checks of every side you changed before calling work done.
 - Sync: Sodeli's own operation log of records, a hybrid logical clock, latest stamp wins per field, fractional positions. Spaces are the unit of sync and sharing.
 - Editor: BlockNote's MPL packages only, never `@blocknote/xl-*`. One record per block. Databases are pages, rows are pages.
 - Completed tasks are shown or hidden per page, the account's own choice, kept in its personal space.
+- Language: the account's own choice, kept in its personal space, else each device's; choosing reloads the page, and other devices follow at their next start.
 - Icons: a Tabler icon in a theme colour. No covers.
 - Sidebar: every space a section of its own, with its pages and its menu, no switcher; pages made without a place go into the space of the page last opened.
 - The spaces' order is the account's own, kept in its personal space; spaces it hasn't placed follow, personal first, then by name.

@@ -20,6 +20,7 @@ import { StatusBarBackdrop } from "./components/StatusBarBackdrop";
 import { theme } from "./theme";
 
 document.documentElement.lang = language;
+void desktop?.setLanguage(language).catch(() => {});
 
 // On the web, a service worker keeps the page, so that it opens at once, also without the server, and tells of a newer
 // build (public/sw.js, pageUpdate.ts). The desktop app ships the page, and development serves it fresh.

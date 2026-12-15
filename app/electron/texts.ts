@@ -338,9 +338,15 @@ export function pickLanguage(preferred: readonly string[]): Language {
 
 let language: Language = "en";
 
-/** Called once the app is ready, with app.getPreferredSystemLanguages(). */
-export function setLanguage(preferred: readonly string[]): void {
+/** Called once the app is ready, with the system's languages, then with the page's. Whether that changed it. */
+export function setLanguage(preferred: readonly string[]): boolean {
+  const before = language;
   language = pickLanguage(preferred);
+  return language !== before;
+}
+
+export function isLanguage(value: unknown): value is Language {
+  return LANGUAGES.some((language) => language === value);
 }
 
 export function t(id: TextId, values: Record<string, string> = {}): string {

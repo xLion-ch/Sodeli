@@ -3,6 +3,7 @@ import path from "node:path";
 import { isAppUrl } from "./app-url.js";
 import { handleHandoffIpc, receiveLink, registerDeepLinks } from "./handoff.js";
 import { linkInArgv } from "./handoff-link.js";
+import { handleLanguageIpc } from "./language.js";
 import { installMenu } from "./menu.js";
 import { APP_URL, handleProtocol, registerScheme } from "./protocol.js";
 import { handleFileIpc } from "./files.js";
@@ -44,7 +45,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    // Chromium's locale first, which the page's navigator.languages follow, so menus and page speak alike.
+    // Chromium's locale first, which the page's navigator.languages follow, so menus and page speak alike until the page tells its own.
     setLanguage([app.getLocale(), ...app.getPreferredSystemLanguages()]);
     installMenu();
     handleProtocol(path.join(app.getAppPath(), "dist", "index.html"), configuredServerUrl);
@@ -52,6 +53,7 @@ if (!app.requestSingleInstanceLock()) {
     handleHandoffIpc((url) => isAppUrl(url, startUrl));
     handleFileIpc((url) => isAppUrl(url, startUrl));
     handleNotificationIpc((url) => isAppUrl(url, startUrl));
+    handleLanguageIpc((url) => isAppUrl(url, startUrl));
     // No page gets a permission it asks for, but the app's own writing to the clipboard (a link's Copy button).
     session.defaultSession.setPermissionRequestHandler((contents, permission, callback) =>
       callback(permission === "clipboard-sanitized-write" && isAppUrl(contents.getURL(), startUrl)),

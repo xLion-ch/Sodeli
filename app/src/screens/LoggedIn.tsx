@@ -2,6 +2,7 @@ import { Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { api } from "../api/client";
 import { getSession, setSession, useSession } from "../auth/session";
+import { RememberLanguage } from "../components/RememberLanguage";
 import { Shell } from "../components/Shell";
 import { StoreProvider } from "../store/StoreProvider";
 
@@ -32,6 +33,7 @@ export function LoggedIn() {
 
   return session ? (
     <StoreProvider key={session.user.id} userId={session.user.id}>
+      <RememberLanguage />
       <Shell session={session}>
         <Outlet />
       </Shell>

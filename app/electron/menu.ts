@@ -61,11 +61,9 @@ function actionItem(action: MenuAction, label: TextId): MenuItemConstructorOptio
   };
 }
 
-const settingsItem: MenuItemConstructorOptions = {
-  label: t("menu.settings"),
-  accelerator: "CmdOrCtrl+,",
-  click: () => navigate("/settings"),
-};
+function settingsItem(): MenuItemConstructorOptions {
+  return { label: t("menu.settings"), accelerator: "CmdOrCtrl+,", click: () => navigate("/settings") };
+}
 
 function template(): MenuItemConstructorOptions[] {
   return [
@@ -75,7 +73,7 @@ function template(): MenuItemConstructorOptions[] {
         { role: "about", label: t("menu.about", { app: app.name }) },
         ...updateMenuItems(),
         { type: "separator" },
-        settingsItem,
+        settingsItem(),
         { type: "separator" },
         { role: "services", label: t("menu.services") },
         { type: "separator" },
@@ -108,7 +106,7 @@ function template(): MenuItemConstructorOptions[] {
         // apps have Quit, with the role's Ctrl+Q.
         ...onWindowsAndLinux<MenuItemConstructorOptions>(
           { type: "separator" },
-          settingsItem,
+          settingsItem(),
           { type: "separator" },
           { role: "quit", label: isLinux ? t("menu.quit") : t("menu.exit") },
         ),

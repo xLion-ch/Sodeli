@@ -16,6 +16,9 @@ export interface DesktopApi {
   /** A native notification, a task's reminder, which opens `path` in the app when clicked. */
   notify(message: { title: string; body: string; path: string }): Promise<boolean>;
 
+  /** The page's language, which the menu and the native dialogs follow. */
+  setLanguage(language: string): Promise<void>;
+
   /** The menu's File › Export as Markdown… and Export as PDF…. */
   onExport(callback: (format: "markdown" | "pdf") => void): () => void;
   /** The menu's items that have keyboard shortcuts, as the page's actions (src/shortcuts/shortcuts.ts). */

@@ -39,7 +39,12 @@ function EmailReminders() {
       description={t("reminders.emailText", { email: session?.user.email ?? "" })}
       checked={settings.emailReminders}
       disabled={!personal}
-      onChange={(event) => void changeAccountSettings(store, { emailReminders: event.currentTarget.checked, language })}
+      onChange={(event) =>
+        void changeAccountSettings(store, {
+          emailReminders: event.currentTarget.checked,
+          language: settings.appLanguage ?? language,
+        })
+      }
     />
   );
 }

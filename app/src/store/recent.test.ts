@@ -62,6 +62,7 @@ describe("account settings", () => {
     expect(await changeAccountSettings(store, { recentPages: 2 })).toBe(true);
     await changeAccountSettings(store, { hideCompletedTasks: true });
     expect(await loadAccountSettings(store)).toEqual({
+      appLanguage: null,
       recentPages: 2,
       hideCompletedTasks: true,
       emailReminders: false,
