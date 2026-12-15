@@ -268,6 +268,17 @@ export async function purgePage(store: LocalStore, space: string, id: string): P
 }
 
 /**
+ * A page's own subpages, databases included, outside the trash and in the sidebar's order. None for a database, whose
+ * subpages are its rows.
+ */
+export async function subpagesOf(store: LocalStore, space: string, page: string): Promise<Page[]> {
+  const pages = await listPages(store, space);
+  if (pages.find((candidate) => candidate.id === page)?.kind === "database") return [];
+  const parents = effectiveParents(pages);
+  return pages.filter((candidate) => !candidate.deleted && parents.get(candidate.id) === page).sort(compare);
+}
+
+/**
  * The pages that link to a page: those with a block outside the trash that links to it, by their title. Not the page
  * itself, and not pages in the trash.
  */

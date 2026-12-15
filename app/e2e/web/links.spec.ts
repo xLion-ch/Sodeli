@@ -35,3 +35,22 @@ test("links pages with @, opens them, and shows the pages that link here", async
   await expect(page.locator(".bn-editor [data-page-link]")).toHaveText("Cookbook");
   await expect(page.locator(".bn-editor")).toContainText("Ingredients for Cookbook today");
 });
+
+test("shows a page's subpages under it, and opens them", async ({ page }) => {
+  await setUpAdmin(page);
+  await newPage(page, "Trips");
+  const trips = page.url();
+  await expect(page.locator("[data-subpages]")).toHaveCount(0);
+
+  await page.getByRole("treeitem", { name: "Trips" }).hover();
+  await page.getByRole("button", { name: "Actions for Trips" }).click();
+  await page.getByRole("menuitem", { name: "Add a subpage" }).click();
+  await expect(page).not.toHaveURL(trips);
+  await page.getByRole("textbox", { name: "Title" }).fill("Lisbon");
+  const lisbon = page.url();
+
+  await page.getByRole("treeitem", { name: "Trips" }).getByText("Trips").click();
+  await expect(page).toHaveURL(trips);
+  await page.locator("[data-subpages]").getByRole("link", { name: "Lisbon" }).click();
+  await expect(page).toHaveURL(lisbon);
+});

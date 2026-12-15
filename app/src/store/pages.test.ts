@@ -14,6 +14,7 @@ import {
   renamePage,
   setPageIcon,
   restorePage,
+  subpagesOf,
   trashedPages,
   trashPage,
 } from "./pages";
@@ -191,6 +192,27 @@ describe("pages", () => {
     expect((await linkingPages(store, SPACE, target)).map((page) => page.title)).toEqual(["A"]);
     await store.write(SPACE, "block-a2", "block", { links: [] });
     expect(await linkingPages(store, SPACE, target)).toEqual([]);
+  });
+
+  it("lists a page's own subpages in their order, outside the trash, and none for a database", async () => {
+    store = await LocalStore.openNamed(NAME);
+    const parent = await createPage(store, SPACE, null);
+    const b = await createPage(store, SPACE, parent);
+    const a = await createPage(store, SPACE, parent);
+    const below = await createPage(store, SPACE, a);
+    const titles = async () => (await subpagesOf(store, SPACE, parent)).map((page) => page.title);
+    await renamePage(store, SPACE, a, "A");
+    await renamePage(store, SPACE, b, "B");
+    await renamePage(store, SPACE, below, "Below A");
+    expect(await titles()).toEqual(["B", "A"]);
+
+    await movePage(store, SPACE, a, parent, null, b);
+    expect(await titles()).toEqual(["A", "B"]);
+    await trashPage(store, SPACE, b);
+    expect(await titles()).toEqual(["A"]);
+
+    await store.write(SPACE, parent, "page", { kind: "database" });
+    expect(await titles()).toEqual([]);
   });
 
   it("gives a page an icon, and takes it away", async () => {

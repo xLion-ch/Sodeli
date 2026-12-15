@@ -61,7 +61,16 @@ import { useExport } from "../export/useExport";
 import { router } from "../router";
 import { desktop } from "../desktop";
 import { t } from "../i18n";
-import { getPage, isTrashed, linkingPages, listPages, type Page, restorePage, setNumberHeadings } from "../store/pages";
+import {
+  getPage,
+  isTrashed,
+  linkingPages,
+  listPages,
+  type Page,
+  restorePage,
+  setNumberHeadings,
+  subpagesOf,
+} from "../store/pages";
 import { useShortcut } from "../shortcuts/useShortcut";
 import { hidesCompletedTasks, setHidesCompletedTasks } from "../store/completedTasks";
 import { isFavorite, setFavorite } from "../store/favorites";
@@ -70,7 +79,7 @@ import { canEdit as roleCanEdit, useSpaceRole } from "../store/useSpaceRole";
 import { useLocalQuery, useStore } from "../store/useStore";
 
 /**
- * A page: its icon, its title, its blocks, and the pages that link to it. Opening it makes its space the current
+ * A page: its icon, its title, its blocks, its subpages, and the pages that link to it. Opening it makes its space the current
  * one, which new pages go into (useCurrentSpace). A page in the trash, and every page of a space the account only reads, is shown read-only.
  */
 export function PageScreen() {
@@ -324,6 +333,7 @@ export function PageScreen() {
               />
             </Box>
           )}
+          {state.page.kind === "page" && <Subpages space={space} page={id} />}
           <LinkedFrom space={space} page={id} />
         </Stack>
         {/* Below a page of blocks, room to scroll its end up to a quarter of the screen's height, with the shell's
@@ -535,26 +545,46 @@ function PagePath({ space, ancestors, page }: { space: string; ancestors: Page[]
   );
 }
 
+/** The page's subpages, under it, if there are any. A database's are its rows, which its views show. */
+function Subpages({ space, page }: { space: string; page: string }) {
+  const pages = useLocalQuery((store) => subpagesOf(store, space, page), [space, page]);
+  return <PageLinks label={t("pages.subpages")} pages={pages} data-subpages />;
+}
+
 /** The pages that link to this one, under it, if there are any. */
 function LinkedFrom({ space, page }: { space: string; page: string }) {
   const pages = useLocalQuery((store) => linkingPages(store, space, page), [space, page]);
+  return <PageLinks label={t("pages.linkedFrom")} pages={pages} data-linked-from />;
+}
+
+/** Links to pages under a label, or nothing without any. */
+function PageLinks({
+  label,
+  pages,
+  ...marks
+}: {
+  label: string;
+  pages: Page[] | undefined;
+  "data-subpages"?: boolean;
+  "data-linked-from"?: boolean;
+}) {
   if (!pages || pages.length === 0) return null;
   return (
-    <Stack gap={4} mt="xl" data-linked-from>
+    <Stack gap={4} mt="xl" {...marks}>
       <Text size="xs" fw={600} c="dimmed">
-        {t("pages.linkedFrom")}
+        {label}
       </Text>
-      {pages.map((source) => (
+      {pages.map((page) => (
         <Anchor
-          key={source.id}
+          key={page.id}
           renderRoot={(props) => (
-            <Link to="/spaces/$space/pages/$page" params={{ space, page: source.id }} {...props} />
+            <Link to="/spaces/$space/pages/$page" params={{ space: page.space, page: page.id }} {...props} />
           )}
           size="sm"
         >
           <Group gap={6} wrap="nowrap">
-            <PageIcon icon={source.icon} database={source.kind === "database"} />
-            {pageTitle(source)}
+            <PageIcon icon={page.icon} database={page.kind === "database"} />
+            {pageTitle(page)}
           </Group>
         </Anchor>
       ))}
